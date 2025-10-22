@@ -66,7 +66,7 @@ void UHealthAppWidget::OnAddHealthClicked()
 {
 	if (PlayerCharacterRef)
 	{
-		PlayerCharacterRef->AddHealth(10.0f);
+		PlayerCharacterRef->AddHealth(5.0f);
 	}
 }
 
@@ -74,7 +74,7 @@ void UHealthAppWidget::OnRemoveHealthClicked()
 {
 	if (PlayerCharacterRef)
 	{
-		PlayerCharacterRef->RemoveHealth(10.0f);
+		PlayerCharacterRef->RemoveHealth(5.0f);
 	}
 }
 
