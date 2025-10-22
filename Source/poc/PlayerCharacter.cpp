@@ -15,7 +15,7 @@ APlayerCharacter::APlayerCharacter()
 	bIsNotesAppOpen = false;
 	bIsHealthAppOpen = false;
 
-	MaxHealth = 100.0f;
+	MaxHealth = 110.0f;
 	CurrentHealth = MaxHealth;
 }
 
