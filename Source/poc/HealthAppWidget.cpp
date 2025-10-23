@@ -66,7 +66,7 @@ void UHealthAppWidget::OnAddHealthClicked()
 {
 	if (PlayerCharacterRef)
 	{
-		PlayerCharacterRef->AddHealth(150000.0f);
+		PlayerCharacterRef->AddHealth(15.0f);
 	}
 }
 
