@@ -26,7 +26,7 @@ git lfs pull
 git lfs track "*.uasset" "*.umap" "*.wav" "*.png" "*.jpg" "*.tga" "*.psd" "*.uplugin" "*.uproject"
 git add .gitattributes
 ```
-- Access directory -> Right click the .uproject file -> Generate visual studio project files (this is fine even if you are not using visual studio) -> Open the .uproject file inside of Unreal Engine 5 to access the project, otherwise you can open the .uproject / .sln file inside of your IDE. For accessing the entire zip, it is recommended that you simply open the repository directory in your IDE rather than just the .sln or .uproject file.
+- Access directory -> Right click the .uproject file -> Generate visual studio project files (this is fine even if you are not using visual studio) -> Open the .uproject file inside of Unreal Engine 5 to access the project, otherwise you can open the .uproject / .sln file inside of your IDE. For accessing the entire project's contents properly, it is recommended that you simply open the repository directory in your IDE rather than just the .sln or .uproject file.
 - Once the project is open in Unreal Engine 5, press Tab to open the assets drawer, select the Maps folder, and select "MainMap".
 - After this level is loaded, simply press the green play button at the top.
 - Note: As development progresses, this section will change and some of these steps may change and will be updated accordingly.
