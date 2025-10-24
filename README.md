@@ -1,7 +1,52 @@
 # WashYourRice
+This is a horror game made in Unreal Engine 5 that incorporates elements from games such as Welcome to the Game 2, Five Nights at Freddy's 4, as well as taking some inspiration in setting from games from the Silent Hill franchise.
+You are a student who is stuck under a contract signed with your life by an evil entity and are being scrutinized in your home as you study by this entity and its companions. In the midst of struggling to study, you are also being thrown challenges by the entity as you try to fight to maintain your sanity. As you progress through the night, the world seems to start spinning around you and hallucinations become common-place. 
 
+Try to survive the night!
 
-This is a commit/push on my branch.
-Another Commit.
+Initial Concepts: https://github.com/SCCapstone/WashYourRice/wiki/Design
 
-by Idonna Collins, Nathan Douangkesone, Hernan Garcia, Bryce Klein, Allan Paiz
+# External Requirements
+### For accessing the project directly in-engine and inspecting code / assets
+- Install [Unreal Engine 5.6.1]https://www.unrealengine.com/en-US/download
+- Install [Rider]https://www.jetbrains.com/rider/download/?section=linux
+- Windows 11
+### For playing the game from a packaged release
+- None! You just need to have a way to unzip a zip file.
+
+# Set-up / Running
+## In Terminal / Development access- You can do this directly on your own terminal, however, doing this in Rider is *heavily* recommended.
+```
+git clone https://github.com/SCCapstone/WashYourRice.git
+cd WashYourRice
+
+// git lfs only necessary once we start uploading assets, as of 10/24/2025 this step is unnecessary.
+git lfs install
+git lfs pull
+git lfs track "*.uasset" "*.umap" "*.wav" "*.png" "*.jpg" "*.tga" "*.psd" "*.uplugin" "*.uproject"
+git add .gitattributes
+```
+- Access directory -> Right click the .uproject file -> Generate visual studio project files (this is fine even if you are not using visual studio) -> Open the .uproject file inside of Unreal Engine 5 to access the project, otherwise you can open the .uproject / .sln file inside of your IDE. For accessing the entire zip, it is recommended that you simply open the repository directory in your IDE rather than just the .sln or .uproject file.
+- Once the project is open in Unreal Engine 5, press Tab to open the assets drawer, select the Maps folder, and select "MainMap".
+- After this level is loaded, simply press the green play button at the top.
+- Note: As development progresses, this section will change and some of these steps may change and will be updated accordingly.
+
+## From .zip Folder (Release Build)
+- Note: This is not the same as downloading the .zip for the repository. The .zip folder mentioned here would be from the Release sidebar once we upload a working release / testable release.
+- Unzip the folder and then simply open the .exe file. Make sure the other contents remain in the same directory, but other than that there is no extra set up to get the game running.
+
+# Deployment
+- For individual deployment, you can simply open the .uproject file in Unreal Engine 5 and select the Package option to choose between development / shipping / etc. builds. This will take a bit, but will provide you with a zip file containing a runnable exe which is exactly what will be used to upload releases.
+
+# Testing
+- Using the Unreal Engine Automation Testing framework, we can do unit testing as well as functional testing.
+- *Unit Testing*: Access Source/WashYourRice/Tests/ using the Spec/Misc framework tab inside of Unreal Engine 5.
+- *Functional Testing*: Use UFunctionalTest actors for map specific tests under /Content/Tests/
+- For inspection using development builds, you can implement functions such as IMPLEMENT_SIMPLE_AUTOMATION_TEST or IMPLEMENT_COMPLEX_AUTOMATION_TEST to set up specific tests that aren't already present.
+- There is also a plugin called "Functional Testing Plugin" that you can search in the plugin marketplace, which our team will also be using.
+# Authors
+Bryce Klein - biklein@email.sc.edu
+Idonna Collins - icollins@email.sc.edu
+Allan Paiz - apaiz@email.sc.edu
+Hernan Garcia - hg30@email.sc.edu
+Nathan Douangkesone - nathansd@email.sc.edu
