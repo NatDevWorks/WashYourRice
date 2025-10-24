@@ -8,8 +8,8 @@ Initial Concepts: https://github.com/SCCapstone/WashYourRice/wiki/Design
 
 # External Requirements
 ### For accessing the project directly in-engine and inspecting code / assets
-- Install [Unreal Engine 5.6.1]https://www.unrealengine.com/en-US/download
-- Install [Rider]https://www.jetbrains.com/rider/download/?section=linux
+- Install [Unreal Engine 5.6.1](https://www.unrealengine.com/en-US/download)
+- Install [Rider](https://www.jetbrains.com/rider/download/?section=linux)
 - Windows 11
 ### For playing the game from a packaged release
 - None! You just need to have a way to unzip a zip file.
