@@ -1,0 +1,27 @@
+﻿# Unreal Engine standard ignores
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+*.suo
+*.user
+*.userprefs
+*.log
+*.pdb
+*.obj
+*.pch
+*.aps
+*.ncb
+*.opensdf
+*.sdf
+*.cache
+*.ilk
+*.exe
+*.dll
+*.lib
+*.app
+*.dSYM/
+
+.idea/
+*.iml
