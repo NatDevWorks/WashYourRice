@@ -1,1 +1,1 @@
-"This is the Branch_smolbean version." 
+"int answer = 42; // Branch_smolbean version" 
