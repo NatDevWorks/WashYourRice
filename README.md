@@ -52,8 +52,10 @@ git add .gitattributes
 - Nathan Douangkesone: nathansd@email.sc.edu
 
 # Legal
-**Code License**: MIT, see [`LICENSE`](./LICENSE)  
-**Assets License**: CC BY-NC-SA, see [`ASSETS-LICENSE`](./ASSETS-LICENSE) 
-**Third-party licenses & attributions:** see [`LICENSES.md`](./LICENSES.md)  
-**UE5 Marketplace Assets**: governed by Unreal Engine's marketplace EULA
+- **Code License**: MIT, see [`LICENSE`](https://github.com/SCCapstone/WashYourRice/blob/main/LICENSE.md)  
+- **Assets License**: CC BY-NC-SA, see [`ASSETS-LICENSE`](https://github.com/SCCapstone/WashYourRice/blob/main/ASSETS-LICENSE.md) 
+- **Third-party licenses & attributions:** see [`LICENSES.md`](https://github.com/SCCapstone/WashYourRice/blob/main/LICENSES.md)  
+- **UE5 Marketplace Assets**: governed by Unreal Engine's marketplace EULA
+- **WashYourRice EULA**: see ['EULA.txt'](https://github.com/SCCapstone/WashYourRice/blob/main/EULA.txt)
+- **WashYourRice Credits**: see ['CREDITS.txt'](https://github.com/SCCapstone/WashYourRice/blob/main/CREDITS.txt)
 
