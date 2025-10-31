@@ -45,8 +45,15 @@ git add .gitattributes
 - For inspection using development builds, you can implement functions such as IMPLEMENT_SIMPLE_AUTOMATION_TEST or IMPLEMENT_COMPLEX_AUTOMATION_TEST to set up specific tests that aren't already present.
 - There is also a plugin called "Functional Testing Plugin" that you can search in the plugin marketplace, which our team will also be using.
 # Authors
-Bryce Klein - biklein@email.sc.edu
-Idonna Collins - icollins@email.sc.edu
-Allan Paiz - apaiz@email.sc.edu
-Hernan Garcia - hg30@email.sc.edu
-Nathan Douangkesone - nathansd@email.sc.edu
+- Bryce Klein: biklein@email.sc.edu
+- Idonna Collins: icollins@email.sc.edu
+- Allan Paiz: apaiz@email.sc.edu
+- Hernan Garcia: hg30@email.sc.edu
+- Nathan Douangkesone: nathansd@email.sc.edu
+
+# Legal
+**Code License**: MIT, see [`LICENSE`](./LICENSE)  
+**Assets License**: CC BY-NC-SA, see [`ASSETS-LICENSE`](./ASSETS-LICENSE) 
+**Third-party licenses & attributions:** see [`LICENSES.md`](./LICENSES.md)  
+**UE5 Marketplace Assets**: governed by Unreal Engine's marketplace EULA
+
