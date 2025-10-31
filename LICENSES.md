@@ -11,3 +11,5 @@ This project uses third-party tools and assets as listed below.
 | “blank” (UE Marketplace) | <marketplace link> | Epic Marketplace EULA | Used in packaged game; no redistribution of source asset files. |
 | Mixamo animations (if used) | https://www.mixamo.com/ | Mixamo ToU | Attribution (if required by ToU): “Characters/animations from Mixamo.com.” |
 | Font: “blank” | <foundry link> | OFL 1.1 (or commercial) | “blank” © <Author>. Used under OFL |
+
+Anything denoted as blank / or is otherwise empty will be filled in as we progress development and find what we are using specifically.
