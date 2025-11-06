@@ -22,3 +22,6 @@ Build/
 *.lib
 *.app
 *.dSYM/
+
+.idea/
+*.iml
