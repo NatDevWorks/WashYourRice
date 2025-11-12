@@ -4,7 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="a55e72ba-8d86-4a2b-99a4-083f62a8ca54" name="Changes" comment="Merged branch_TEST to branch_Nathan" />
+    <list default="true" id="a55e72ba-8d86-4a2b-99a4-083f62a8ca54" name="Changes" comment="Merged branch_Main to branch_Nathan">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Config/DefaultEngine.ini" beforeDir="false" afterPath="$PROJECT_DIR$/Config/DefaultEngine.ini" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/poc.sln" beforeDir="false" afterPath="$PROJECT_DIR$/poc.sln" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -25,6 +29,17 @@
     &quot;accountId&quot;: &quot;79f66232-62c6-4ec7-8ccf-edc049ecb711&quot;
   }
 }</component>
+  <component name="HighlightingSettingsPerFile">
+    <setting file="file://$PROJECT_DIR$/Source/poc.Target.cs" root0="SKIP_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/Source/poc/Screens/SplashGameMode.cpp" root0="SKIP_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/Source/poc/Screens/SplashGameMode.h" root0="SKIP_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/Source/poc/Screens/SplashWidget.cpp" root0="SKIP_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/Source/poc/Screens/SplashWidget.h" root0="SKIP_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/Source/poc/Screens/TitleGameMode.cpp" root0="SKIP_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/Source/poc/Screens/TitleGameMode.h" root0="SKIP_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/Source/poc/Screens/TitleWidget.cpp" root0="SKIP_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/Source/poc/Screens/TitleWidget.h" root0="SKIP_HIGHLIGHTING" />
+  </component>
   <component name="MetaFilesCheckinStateConfiguration" checkMetaFiles="true" />
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 0
@@ -37,6 +52,7 @@
   <component name="PropertiesComponent"><![CDATA[{
   "keyToString": {
     "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
     "RunOnceActivity.git.unshallow": "true",
     "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1": "true",
     "dart.analysis.tool.window.visible": "false",
@@ -48,6 +64,7 @@
     "node.js.selected.package.eslint": "(autodetect)",
     "node.js.selected.package.tslint": "(autodetect)",
     "nodejs_package_manager_path": "npm",
+    "settings.editor.selected.configurable": "SolutionBuilderGeneralOptionsPage",
     "to.speed.mode.migration.done": "true",
     "vue.rearranger.settings.migration": "true"
   }
@@ -60,7 +77,9 @@
       <option name="presentableId" value="Default" />
       <updated>1762481084225</updated>
       <workItem from="1762481088567" duration="932000" />
-      <workItem from="1762482547131" duration="305000" />
+      <workItem from="1762482547131" duration="1022000" />
+      <workItem from="1762483597688" duration="279000" />
+      <workItem from="1762483905031" duration="2286000" />
     </task>
     <task id="LOCAL-00001" summary="Merged branch_TEST to branch_Nathan">
       <option name="closed" value="true" />
@@ -70,7 +89,15 @@
       <option name="project" value="LOCAL" />
       <updated>1762482737209</updated>
     </task>
-    <option name="localTasksCounter" value="2" />
+    <task id="LOCAL-00002" summary="Merged branch_Main to branch_Nathan">
+      <option name="closed" value="true" />
+      <created>1762482925840</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1762482925840</updated>
+    </task>
+    <option name="localTasksCounter" value="3" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -91,6 +118,11 @@
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="Merged branch_TEST to branch_Nathan" />
-    <option name="LAST_COMMIT_MESSAGE" value="Merged branch_TEST to branch_Nathan" />
+    <MESSAGE value="Merged branch_Main to branch_Nathan" />
+    <option name="LAST_COMMIT_MESSAGE" value="Merged branch_Main to branch_Nathan" />
+  </component>
+  <component name="XSLT-Support.FileAssociations.UIState">
+    <expand />
+    <select />
   </component>
 </project>
