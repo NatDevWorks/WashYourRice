@@ -4,43 +4,31 @@
 #include "Blueprint/UserWidget.h"
 #include "HealthAppWidget.generated.h"
 
+class UProgressBar;
+class UButton;
+class UTextBlock;
+class ABryceCharacter;
+
 UCLASS()
 class POC_API UHealthAppWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
-protected:
+public:
 	virtual void NativeConstruct() override;
-	
 	virtual void NativeDestruct() override;
-	
-	UPROPERTY(meta = (BindWidget))
-	class UProgressBar* HealthBar;
 
-	UPROPERTY(meta = (BindWidget))
-	class UButton* AddHealthButton;
+protected:
+	UPROPERTY(meta=(BindWidgetOptional)) UProgressBar* HealthBar = nullptr;
+	UPROPERTY(meta=(BindWidgetOptional)) UTextBlock*   HealthText = nullptr;
+	UPROPERTY(meta=(BindWidgetOptional)) UButton*      AddHealthButton = nullptr;
+	UPROPERTY(meta=(BindWidgetOptional)) UButton*      RemoveHealthButton = nullptr;
+	UPROPERTY(meta=(BindWidgetOptional)) UButton*      BackButton = nullptr;
 
-	UPROPERTY(meta = (BindWidget))
-	class UButton* RemoveHealthButton;
+	UPROPERTY() ABryceCharacter* PlayerCharacterRef = nullptr;
 
-	UPROPERTY(meta = (BindWidget))
-	class UButton* BackButton;
-
-	UPROPERTY(meta = (BindWidget))
-	class UTextBlock* HealthText;
-
-	UPROPERTY()
-	class APlayerCharacter* PlayerCharacterRef;
-
-	UFUNCTION()
-	void OnAddHealthClicked();
-
-	UFUNCTION()
-	void OnRemoveHealthClicked();
-
-	UFUNCTION()
-	void OnBackClicked();
-
-	UFUNCTION()
-	void UpdateHealthUI(float NewHealth);
+	UFUNCTION() void UpdateHealthUI(float NewHealth);
+	UFUNCTION() void OnAddHealthClicked();
+	UFUNCTION() void OnRemoveHealthClicked();
+	UFUNCTION() void OnBackClicked();
 };
