@@ -1,4 +1,3 @@
-// InteractableZone.h
 #pragma once
 
 #include "CoreMinimal.h"
@@ -7,36 +6,36 @@
 
 class UBoxComponent;
 class UTextRenderComponent;
-class UComputerWidget;
+class UUserWidget;
+class APlayerController;
 
 UCLASS()
 class POC_API AInteractableZone : public AActor
 {
-    GENERATED_BODY()
+	GENERATED_BODY()
 
 public:
-    AInteractableZone();
+	AInteractableZone();
 
 protected:
-    virtual void BeginPlay() override;
-    UPROPERTY(VisibleAnywhere, Category = "Zone")
-    UBoxComponent* TriggerBox;
-    UPROPERTY(VisibleAnywhere, Category = "Zone")
-    UTextRenderComponent* PromptText;
-    UPROPERTY(EditAnywhere, Category = "UI")
-    TSubclassOf<UComputerWidget> ComputerWidgetClass;
-    bool bPlayerOverlapping = false;
-    UPROPERTY()
-    UComputerWidget* ActiveWidget = nullptr;
-    UFUNCTION()
-    void OnOverlapBegin(UPrimitiveComponent* OverlappedComp, AActor* OtherActor,
-        UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep,
-        const FHitResult& SweepResult);
-    UFUNCTION()
-    void OnOverlapEnd(UPrimitiveComponent* OverlappedComp, AActor* OtherActor,
-        UPrimitiveComponent* OtherComp, int32 OtherBodyIndex);
-    void OnInteract();
-    void ShowPrompt(bool bShow);
-    void OpenComputerUI();
-    void CloseComputerUIIfOpen();
+	UPROPERTY(VisibleAnywhere) UBoxComponent*        TriggerBox;
+	UPROPERTY(VisibleAnywhere) UTextRenderComponent* PromptText;
+	
+	UPROPERTY(EditAnywhere, Category="UI")
+	TSubclassOf<UUserWidget> ComputerWidgetClass;
+
+	UPROPERTY() UUserWidget* ActiveWidget = nullptr;
+
+	UFUNCTION()
+	void OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
+						int32 OtherBodyIndex, bool bFromSweep, const FHitResult& Sweep);
+
+	UFUNCTION()
+	void OnOverlapEnd(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
+					  int32 OtherBodyIndex);
+
+	UFUNCTION() void OnInteract();
+
+	void OpenUI(APlayerController* PC);
+	void CloseUI(APlayerController* PC);
 };
