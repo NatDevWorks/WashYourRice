@@ -15,6 +15,7 @@ class UVerticalBox;
 class UHorizontalBox;
 class UScrollBox;
 class USizeBox;
+class UEditableTextBox;
 
 UENUM()
 enum class EComputerFile : uint8
@@ -58,6 +59,9 @@ private:
     UPROPERTY() UScrollBox* CodeScroll = nullptr;
     UPROPERTY() UBorder* CodeBgBorder = nullptr;
     UPROPERTY() UTextBlock* FileBodyText = nullptr;
+    UPROPERTY() TArray<UEditableTextBox*> AnswerBoxes;
+    UPROPERTY() UTextBlock* FeedbackText = nullptr;
+    UPROPERTY() UButton* CheckAnswerButton = nullptr;
 
     EComputerFile CurrentFile = EComputerFile::None;
 
@@ -67,8 +71,18 @@ private:
     void ShowHome();
     void ShowEditor(EComputerFile FileToShow);
     void LoadFile(EComputerFile FileToShow);
+    
+    void AddCodeLine(UVerticalBox* Parent, const FString& Code);
+    void AddCodeSegment(UHorizontalBox* Parent, const FString& Code);
+    UEditableTextBox* AddAnswerBox(UHorizontalBox* Parent);
+    
+    bool ValidateAnswers();
+    void ShowFeedback(bool bCorrect);
+    
     UFUNCTION() void OnOpenSumClicked();
     UFUNCTION() void OnOpenFibClicked();
     UFUNCTION() void OnExitClicked();
+    UFUNCTION() void OnCheckAnswerClicked();
+    
     static FLinearColor Hex(const FString& HexStr);
 };
