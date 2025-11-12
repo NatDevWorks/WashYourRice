@@ -5,6 +5,7 @@ void USplashWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
+    // Start timer to switch levels
     GetWorld()->GetTimerManager().SetTimer(
         SplashTimerHandle,
         this,

@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Components/Button.h"
 #include "TitleWidget.generated.h"
 
 UCLASS()
@@ -13,15 +12,30 @@ class POC_API UTitleWidget : public UUserWidget
 protected:
     virtual void NativeConstruct() override;
 
+public:
+    // These must match your Blueprint variable names exactly
+    UPROPERTY(meta = (BindWidget))
+    class UButton* NewGameButton;
+
+    UPROPERTY(meta = (BindWidget))
+    class UButton* LoadGameButton;
+
+    UPROPERTY(meta = (BindWidget))
+    class UButton* SettingGameButton;
+
+    UPROPERTY(meta = (BindWidget))
+    class UButton* ExitGameButton;
+
+private:
     UFUNCTION()
-    void OnStartGameClicked();
+    void OnNewGameClicked();
 
     UFUNCTION()
-    void OnQuitClicked();
+    void OnLoadGameClicked();
 
-    UPROPERTY(meta=(BindWidget))
-    UButton* StartButton;
+    UFUNCTION()
+    void OnSettingsClicked();
 
-    UPROPERTY(meta=(BindWidget))
-    UButton* QuitButton;
+    UFUNCTION()
+    void OnExitClicked();
 };

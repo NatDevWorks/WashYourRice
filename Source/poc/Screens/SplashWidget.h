@@ -15,8 +15,8 @@ protected:
     UFUNCTION()
     void GoToTitleScreen();
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Splash")
-    float DisplayTime = 3.0f;
-
     FTimerHandle SplashTimerHandle;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Splash")
+    float DisplayTime = 3.0f;  // How long splash stays on screen
 };

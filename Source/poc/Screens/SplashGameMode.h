@@ -2,19 +2,25 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
-#include "SplashGameMode.generated.h"
+#include "Blueprint/UserWidget.h"
+
+#include "SplashGameMode.generated.h" 
 
 UCLASS()
 class POC_API ASplashGameMode : public AGameModeBase
 {
     GENERATED_BODY()
 
+public:
+    ASplashGameMode();
+
 protected:
     virtual void BeginPlay() override;
 
-    UPROPERTY(EditAnywhere, Category="UI")
+private:
+    UPROPERTY()
     TSubclassOf<UUserWidget> SplashWidgetClass;
 
-private:
-    UUserWidget* SplashWidget;
+    UFUNCTION()
+    void GoToTitleScreen();
 };
