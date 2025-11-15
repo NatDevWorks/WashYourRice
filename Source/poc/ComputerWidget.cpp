@@ -83,9 +83,13 @@ void UComputerWidget::NativeConstruct()
 	// Load Save (This could cause issues -Allan)
 	UComputerSaveGame* SaveGame = Cast<UComputerSaveGame>(UGameplayStatics::LoadGameFromSlot("ComputerProgress", 0));
 	if (SaveGame) { CurrentProgress = SaveGame->PuzzleProgress; }
-	if (CurrentProgress < 1) { CurrentProgress = 1; }	// Change if adding tutorial file. Defaults to SumCpp
+	if (CurrentProgress < 1) { CurrentProgress = 1; }	// Defaults to SumCpp
 
-    if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
+	// On Home Screen
+	if (ShutDownButton) { ShutDownButton->OnClicked.AddDynamic(this, &UComputerWidget::OnShutDownClicked); }
+
+	// On Editor
+	if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
     if (CheckAnswerButton) { CheckAnswerButton->OnClicked.AddDynamic(this, &UComputerWidget::OnCheckAnswerClicked); }
 
 	PopulateHomeButtons();	
@@ -121,8 +125,27 @@ void UComputerWidget::CloseComputer()
 // Builds Home Screen
 void UComputerWidget::BuildHomeScreen()
 {
-    HomeScreen = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HomeScreen"));
-    ScreenSwitcher->AddChild(HomeScreen);
+	HomeScreen = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HomeScreen"));
+	ScreenSwitcher->AddChild(HomeScreen);
+
+	// Shut Down button
+	ShutDownButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ShutDownButton"));
+	{
+		UCanvasPanelSlot* CanvasSlot = HomeScreen->AddChildToCanvas(ShutDownButton);
+		CanvasSlot->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
+		CanvasSlot->SetAlignment(FVector2D(1.f, 0.f));
+		CanvasSlot->SetPosition(FVector2D(-20.f, 20.f));
+		CanvasSlot->SetSize(FVector2D(150.f, 50.f));
+
+		ShutDownButton->SetBackgroundColor(ColorAccent);
+
+		UTextBlock* ShutDownLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ShutDownLabel"));
+		ShutDownLabel->SetText(FText::FromString(TEXT("Shut Down")));
+		FSlateFontInfo Font = ShutDownLabel->GetFont(); Font.Size = 24; ShutDownLabel->SetFont(Font);
+		ShutDownLabel->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+		ShutDownLabel->SetJustification(ETextJustify::Center);
+		ShutDownButton->AddChild(ShutDownLabel);
+	}
 }
 
 // Builds Editor Screen
@@ -479,6 +502,11 @@ void UComputerWidget::OnExitClicked()
     ShowHome();
 }
 
+void UComputerWidget::OnShutDownClicked()
+{
+	CloseComputer();
+}
+
 // On button click check answer
 void UComputerWidget::OnCheckAnswerClicked()
 {
@@ -486,9 +514,31 @@ void UComputerWidget::OnCheckAnswerClicked()
     ShowFeedback(bCorrect);
 }
 
+// "BYPASS" puzzle cheat answer
+bool UComputerWidget::CheckBypass() const
+{
+	for (const UEditableTextBox* Box : AnswerBoxes)
+	{
+		if (Box)
+		{
+			FString UserAnswer = Box->GetText().ToString().TrimStartAndEnd();
+			UserAnswer = UserAnswer.Replace(TEXT(" "), TEXT(""));
+			if (UserAnswer.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+
 // Validate the answer put in box
 bool UComputerWidget::ValidateAnswers()
 {
+
+	if ( CheckBypass() ) { return true; }
+	
     if (CurrentFile == EComputerFile::SumCpp)
     {
         if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])

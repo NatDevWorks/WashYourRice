@@ -77,7 +77,8 @@ private:
     UPROPERTY() TArray<UEditableTextBox*> AnswerBoxes;
     UPROPERTY() UTextBlock* FeedbackText = nullptr;
     UPROPERTY() UButton* CheckAnswerButton = nullptr;
-	
+	UPROPERTY() UButton* ShutDownButton = nullptr;
+
 	// How we track puzzle progression
 	EComputerFile CurrentFile = EComputerFile::None;
 	int8 CurrentProgress = 1;
@@ -96,10 +97,10 @@ private:
 	
     UFUNCTION() void OnExitClicked();
     UFUNCTION() void OnCheckAnswerClicked();
-    
-
+	
 	// Computer Interface
 	void PopulateHomeButtons();
+	UFUNCTION() void OnShutDownClicked();
 
 public:
 	static FLinearColor Hex(const FString& HexStr);
@@ -109,4 +110,5 @@ public:
 private:
 	// Progress
 	void SaveProgress();
+	bool CheckBypass() const;
 };
