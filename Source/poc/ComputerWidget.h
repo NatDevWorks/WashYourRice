@@ -23,7 +23,7 @@ class UFileButtonWidget;
 UENUM()
 enum class EComputerFile : uint8
 {
-    None,	// Could be used for "Tutorial Puzzle" on new games
+    None,	// Could be used for "Tutorial Puzzle" on new games -Allan
     SumCpp,
     FibCpp,
 	FactCpp,
@@ -78,6 +78,8 @@ private:
     UPROPERTY() UTextBlock* FeedbackText = nullptr;
     UPROPERTY() UButton* CheckAnswerButton = nullptr;
 	UPROPERTY() UButton* ShutDownButton = nullptr;
+	UPROPERTY() UButton* ResetButton = nullptr;
+	UPROPERTY() UTextBlock* ProgressText = nullptr;
 
 	// How we track puzzle progression
 	EComputerFile CurrentFile = EComputerFile::None;
@@ -101,6 +103,7 @@ private:
 	// Computer Interface
 	void PopulateHomeButtons();
 	UFUNCTION() void OnShutDownClicked();
+	UFUNCTION() void OnResetClicked();
 
 public:
 	static FLinearColor Hex(const FString& HexStr);

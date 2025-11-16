@@ -84,15 +84,14 @@ void UComputerWidget::NativeConstruct()
 	UComputerSaveGame* SaveGame = Cast<UComputerSaveGame>(UGameplayStatics::LoadGameFromSlot("ComputerProgress", 0));
 	if (SaveGame) { CurrentProgress = SaveGame->PuzzleProgress; }
 	if (CurrentProgress < 1) { CurrentProgress = 1; }	// Defaults to SumCpp
-
-	// On Home Screen
-	if (ShutDownButton) { ShutDownButton->OnClicked.AddDynamic(this, &UComputerWidget::OnShutDownClicked); }
-
+	
 	// On Editor
 	if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
     if (CheckAnswerButton) { CheckAnswerButton->OnClicked.AddDynamic(this, &UComputerWidget::OnCheckAnswerClicked); }
-
-	PopulateHomeButtons();	
+	
+	// On Home Screen
+	PopulateHomeButtons();
+	
     ShowHome();
 
     if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Purple, TEXT("ComputerWidget: constructed"));
@@ -127,25 +126,52 @@ void UComputerWidget::BuildHomeScreen()
 {
 	HomeScreen = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HomeScreen"));
 	ScreenSwitcher->AddChild(HomeScreen);
+	
+	UHorizontalBox* BottomBar = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HomeBottomBar"));
+	UCanvasPanelSlot* BarSlot = HomeScreen->AddChildToCanvas(BottomBar);
+	BarSlot->SetAnchors(FAnchors(0.f, 1.f, 0.f, 1.f));
+	BarSlot->SetAlignment(FVector2D(0.f, 1.f));
+	BarSlot->SetPosition(FVector2D(20.f, -20.f));
+	BarSlot->SetSize(FVector2D(400.f, 80.f));
 
-	// Shut Down button
+	// ShutDownButton
 	ShutDownButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ShutDownButton"));
-	{
-		UCanvasPanelSlot* CanvasSlot = HomeScreen->AddChildToCanvas(ShutDownButton);
-		CanvasSlot->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
-		CanvasSlot->SetAlignment(FVector2D(1.f, 0.f));
-		CanvasSlot->SetPosition(FVector2D(-20.f, 20.f));
-		CanvasSlot->SetSize(FVector2D(150.f, 50.f));
+	UHorizontalBoxSlot* ShutSlot = BottomBar->AddChildToHorizontalBox(ShutDownButton);
+	ShutSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	ShutDownButton->SetBackgroundColor(ColorAccent);
+	UTextBlock* ShutLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ShutLabel"));
+	ShutLabel->SetText(FText::FromString(TEXT("Shut Down")));
+	FSlateFontInfo ShutFont = ShutLabel->GetFont(); ShutFont.Size = 24; ShutLabel->SetFont(ShutFont);
+	ShutLabel->SetColorAndOpacity(ColorLight);
+	ShutLabel->SetJustification(ETextJustify::Center);
+	ShutDownButton->AddChild(ShutLabel);
+	ShutDownButton->OnClicked.AddDynamic(this, &UComputerWidget::OnShutDownClicked);
 
-		ShutDownButton->SetBackgroundColor(ColorAccent);
+	// ResetButton
+	ResetButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ResetButton"));
+	UHorizontalBoxSlot* ResetSlot = BottomBar->AddChildToHorizontalBox(ResetButton);
+	ResetSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
+	ResetSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	ResetButton->SetBackgroundColor(ColorAccent);
+	UTextBlock* ResetLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ResetLabel"));
+	ResetLabel->SetText(FText::FromString(TEXT("Reset")));
+	FSlateFontInfo ResetFont = ResetLabel->GetFont(); ResetFont.Size = 30; ResetLabel->SetFont(ResetFont);
+	ResetLabel->SetColorAndOpacity(ColorLight);
+	ResetLabel->SetJustification(ETextJustify::Center);
+	ResetButton->AddChild(ResetLabel);
+	ResetButton->OnClicked.AddDynamic(this, &UComputerWidget::OnResetClicked);
 
-		UTextBlock* ShutDownLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ShutDownLabel"));
-		ShutDownLabel->SetText(FText::FromString(TEXT("Shut Down")));
-		FSlateFontInfo Font = ShutDownLabel->GetFont(); Font.Size = 24; ShutDownLabel->SetFont(Font);
-		ShutDownLabel->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
-		ShutDownLabel->SetJustification(ETextJustify::Center);
-		ShutDownButton->AddChild(ShutDownLabel);
-	}
+	// Progress Text
+	ProgressText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ProgressText"));
+	UCanvasPanelSlot* TextSlot = HomeScreen->AddChildToCanvas(ProgressText);
+	TextSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+	TextSlot->SetAlignment(FVector2D(0.5f, 0.f));
+	TextSlot->SetPosition(FVector2D(0.f, 20.f));
+	TextSlot->SetSize(FVector2D(200.f, 50.f));
+	FSlateFontInfo ProgFont = ProgressText->GetFont(); ProgFont.Size = 30; ProgressText->SetFont(ProgFont);
+	ProgressText->SetColorAndOpacity(ColorLight);
+	ProgressText->SetJustification(ETextJustify::Center);
+	
 }
 
 // Builds Editor Screen
@@ -265,7 +291,15 @@ void UComputerWidget::BuildEditorScreen()
 void UComputerWidget::PopulateHomeButtons()
 {
 	if (!HomeScreen) return;
-	HomeScreen->ClearChildren();
+	
+	for (int8 i = HomeScreen->GetChildrenCount() - 1; i >= 0; --i)
+	{
+		UWidget* Child = HomeScreen->GetChildAt(i);
+		if (Child && Child->IsA(UFileButtonWidget::StaticClass()))
+		{
+			HomeScreen->RemoveChildAt(i);
+		}
+	}
     
 	int8 NumPuzzles = CurrentProgress;
 	float Spacing = 160.f;
@@ -277,7 +311,6 @@ void UComputerWidget::PopulateHomeButtons()
 		FString Name = GetFileName(File);
 		if (Name.IsEmpty()) continue;
 
-		// Create custom file button widget
 		UFileButtonWidget* FileButton = CreateWidget<UFileButtonWidget>(this, UFileButtonWidget::StaticClass());
 		FileButton->Setup(File, this);
 
@@ -288,6 +321,12 @@ void UComputerWidget::PopulateHomeButtons()
 		ButtonSlot->SetPosition(FVector2D(0.f, Y));
 		ButtonSlot->SetSize(FVector2D(380.f, 110.f));
 	}
+	
+	if (ProgressText)
+	{
+		ProgressText->SetText(FText::FromString(FString::Printf(TEXT("Progress: %d/4"), CurrentProgress)));
+	}
+
 }
 
 FString UComputerWidget::GetFileName(EComputerFile File)
@@ -298,24 +337,24 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 	case EComputerFile::FibCpp: return TEXT("fib.cpp");
 	case EComputerFile::FactCpp: return TEXT("fact.cpp");
 	case EComputerFile::PrimeCpp: return TEXT("prime.cpp");
-	default: return TEXT("error");
+	default: return TEXT("You Win!");
 	}
 }
 
 // Displays Home Screen
 void UComputerWidget::ShowHome()
 {
+	ScreenSwitcher->SetActiveWidget(HomeScreen);
 	PopulateHomeButtons();
-    if (ScreenSwitcher) { ScreenSwitcher->SetActiveWidgetIndex(0); }
-    CurrentFile = EComputerFile::None;	// If adding tutorial file, this may need to change. -Allan
 }
 
 // Displays file editor
 void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 {
-    LoadFile(FileToShow);
-    if (ScreenSwitcher) { ScreenSwitcher->SetActiveWidgetIndex(1); }
-    CurrentFile = FileToShow;
+	CurrentFile = FileToShow;
+	ScreenSwitcher->SetActiveWidget(EditorScreen);
+	LoadFile(FileToShow);
+	if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
 }
 
 // Opens File
@@ -507,6 +546,14 @@ void UComputerWidget::OnShutDownClicked()
 	CloseComputer();
 }
 
+// Resets Puzzle Progress. For dev purposes now, but could be usefull later. -Allan
+void UComputerWidget::OnResetClicked()
+{
+	CurrentProgress = 1;
+	SaveProgress();
+	PopulateHomeButtons();
+}
+
 // On button click check answer
 void UComputerWidget::OnCheckAnswerClicked()
 {
@@ -536,7 +583,6 @@ bool UComputerWidget::CheckBypass() const
 // Validate the answer put in box
 bool UComputerWidget::ValidateAnswers()
 {
-
 	if ( CheckBypass() ) { return true; }
 	
     if (CurrentFile == EComputerFile::SumCpp)
