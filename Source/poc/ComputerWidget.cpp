@@ -433,7 +433,7 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 		AddCodeLine(CodeVBox, TEXT("#include <bits/stdc++.h>"));
 		AddCodeLine(CodeVBox, TEXT("using namespace std;\n"));
 		AddCodeLine(CodeVBox, TEXT("int fact(int n) {"));
-		AddCodeLine(CodeVBox, TEXT("\tif (n<=1) return 1;"));
+		AddCodeLine(CodeVBox, TEXT("\tif ( n <= 1 ) return 1;"));
 		
 		// First answer line
 		UHorizontalBox* ReturnLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
@@ -467,17 +467,17 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 		// Answer line
 		UHorizontalBox* ForLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		CodeVBox->AddChildToVerticalBox(ForLine);
-		AddCodeSegment(ForLine, TEXT("\tfor(int i=2; i< "));
+		AddCodeSegment(ForLine, TEXT("\tfor (int i=2; i < "));
 		UEditableTextBox* Box = AddAnswerBox(ForLine);
 		AnswerBoxes.Add(Box);
 		AddCodeSegment(ForLine, TEXT("; i++) {"));
-		AddCodeLine(CodeVBox, TEXT("\t\tif(n % i == 0) return false;"));
+		AddCodeLine(CodeVBox, TEXT("\t\tif (n % i == 0) return false;"));
 		AddCodeLine(CodeVBox, TEXT("\t}"));
 		AddCodeLine(CodeVBox, TEXT("\treturn true;"));
 		AddCodeLine(CodeVBox, TEXT("}\n"));
 		AddCodeLine(CodeVBox, TEXT("int main() {"));
 		AddCodeLine(CodeVBox, TEXT("\tint num = 17;"));
-		AddCodeLine(CodeVBox, TEXT("\tif(isPrime(num)) cout << \"Prime\";"));
+		AddCodeLine(CodeVBox, TEXT("\tif (isPrime(num)) cout << \"Prime\";"));
 		AddCodeLine(CodeVBox, TEXT("\telse cout << \"Not Prime\";"));
 		AddCodeLine(CodeVBox, TEXT("\treturn 0;"));
 		AddCodeLine(CodeVBox, TEXT("}"));
