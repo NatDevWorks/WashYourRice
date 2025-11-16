@@ -22,6 +22,8 @@
 #include "InputCoreTypes.h"
 #include "Styling/SlateColor.h"
 #include "Fonts/SlateFontInfo.h"
+#include "FileButtonWidget.h"
+#include "GameFramework/SaveGame.h"
 
 static const int32 Z_OVERLAY = 100;
 
@@ -36,6 +38,7 @@ UComputerWidget::UComputerWidget(const FObjectInitializer& ObjectInitializer)
     ColorAccent = Hex(TEXT("f0b8b8"));
 }
 
+// Converts hex string to FLinearColor from UE5 API
 FLinearColor UComputerWidget::Hex(const FString& HexStr)
 {
     FColor SRGB = FColor::FromHex(HexStr);
@@ -77,16 +80,24 @@ void UComputerWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
-    if (OpenSumButton) { OpenSumButton->OnClicked.AddDynamic(this, &UComputerWidget::OnOpenSumClicked); }
-    if (OpenFibButton) { OpenFibButton->OnClicked.AddDynamic(this, &UComputerWidget::OnOpenFibClicked); }
-    if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
+	// Load Save (This could cause issues -Allan)
+	UComputerSaveGame* SaveGame = Cast<UComputerSaveGame>(UGameplayStatics::LoadGameFromSlot("ComputerProgress", 0));
+	if (SaveGame) { CurrentProgress = SaveGame->PuzzleProgress; }
+	if (CurrentProgress < 1) { CurrentProgress = 1; }	// Defaults to SumCpp
+	
+	// On Editor
+	if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
     if (CheckAnswerButton) { CheckAnswerButton->OnClicked.AddDynamic(this, &UComputerWidget::OnCheckAnswerClicked); }
-
+	
+	// On Home Screen
+	PopulateHomeButtons();
+	
     ShowHome();
 
     if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Purple, TEXT("ComputerWidget: constructed"));
 }
 
+// Exit computer interface with Esc key
 FReply UComputerWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
     if (InKeyEvent.GetKey() == EKeys::Escape)
@@ -97,6 +108,7 @@ FReply UComputerWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyE
     return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
+// Closes Computer Interface
 void UComputerWidget::CloseComputer()
 {
     RemoveFromParent();
@@ -109,45 +121,60 @@ void UComputerWidget::CloseComputer()
     }
 }
 
+// Builds Home Screen
 void UComputerWidget::BuildHomeScreen()
 {
-    HomeScreen = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HomeScreen"));
-    ScreenSwitcher->AddChild(HomeScreen);
-    OpenSumButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("OpenSumButton"));
-    {
-        UCanvasPanelSlot* CanvasSlot = HomeScreen->AddChildToCanvas(OpenSumButton);
-        CanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-        CanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-        CanvasSlot->SetPosition(FVector2D(0.f, -80.f));
-        CanvasSlot->SetSize(FVector2D(380.f, 110.f));
-        OpenSumButton->SetBackgroundColor(ColorPanel);
+	HomeScreen = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HomeScreen"));
+	ScreenSwitcher->AddChild(HomeScreen);
+	
+	UHorizontalBox* BottomBar = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HomeBottomBar"));
+	UCanvasPanelSlot* BarSlot = HomeScreen->AddChildToCanvas(BottomBar);
+	BarSlot->SetAnchors(FAnchors(0.f, 1.f, 0.f, 1.f));
+	BarSlot->SetAlignment(FVector2D(0.f, 1.f));
+	BarSlot->SetPosition(FVector2D(20.f, -20.f));
+	BarSlot->SetSize(FVector2D(400.f, 80.f));
 
-        UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("OpenSumLabel"));
-        Label->SetText(FText::FromString(TEXT(" sum.cpp")));
-        FSlateFontInfo Font = Label->GetFont(); Font.Size = 34; Label->SetFont(Font);
-        Label->SetJustification(ETextJustify::Center);
-        Label->SetColorAndOpacity(ColorLight);
-        OpenSumButton->AddChild(Label);
-    }
+	// ShutDownButton
+	ShutDownButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ShutDownButton"));
+	UHorizontalBoxSlot* ShutSlot = BottomBar->AddChildToHorizontalBox(ShutDownButton);
+	ShutSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	ShutDownButton->SetBackgroundColor(ColorAccent);
+	UTextBlock* ShutLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ShutLabel"));
+	ShutLabel->SetText(FText::FromString(TEXT("Shut Down")));
+	FSlateFontInfo ShutFont = ShutLabel->GetFont(); ShutFont.Size = 24; ShutLabel->SetFont(ShutFont);
+	ShutLabel->SetColorAndOpacity(ColorLight);
+	ShutLabel->SetJustification(ETextJustify::Center);
+	ShutDownButton->AddChild(ShutLabel);
+	ShutDownButton->OnClicked.AddDynamic(this, &UComputerWidget::OnShutDownClicked);
 
-    OpenFibButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("OpenFibButton"));
-    {
-        UCanvasPanelSlot* CanvasSlot = HomeScreen->AddChildToCanvas(OpenFibButton);
-        CanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-        CanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-        CanvasSlot->SetPosition(FVector2D(0.f, 80.f));
-        CanvasSlot->SetSize(FVector2D(380.f, 110.f));
-        OpenFibButton->SetBackgroundColor(ColorPanel);
+	// ResetButton
+	ResetButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ResetButton"));
+	UHorizontalBoxSlot* ResetSlot = BottomBar->AddChildToHorizontalBox(ResetButton);
+	ResetSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
+	ResetSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	ResetButton->SetBackgroundColor(ColorAccent);
+	UTextBlock* ResetLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ResetLabel"));
+	ResetLabel->SetText(FText::FromString(TEXT("Reset")));
+	FSlateFontInfo ResetFont = ResetLabel->GetFont(); ResetFont.Size = 30; ResetLabel->SetFont(ResetFont);
+	ResetLabel->SetColorAndOpacity(ColorLight);
+	ResetLabel->SetJustification(ETextJustify::Center);
+	ResetButton->AddChild(ResetLabel);
+	ResetButton->OnClicked.AddDynamic(this, &UComputerWidget::OnResetClicked);
 
-        UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("OpenFibLabel"));
-        Label->SetText(FText::FromString(TEXT("fib.cpp")));
-        FSlateFontInfo Font = Label->GetFont(); Font.Size = 34; Label->SetFont(Font);
-        Label->SetJustification(ETextJustify::Center);
-        Label->SetColorAndOpacity(ColorLight);
-        OpenFibButton->AddChild(Label);
-    }
+	// Progress Text
+	ProgressText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ProgressText"));
+	UCanvasPanelSlot* TextSlot = HomeScreen->AddChildToCanvas(ProgressText);
+	TextSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+	TextSlot->SetAlignment(FVector2D(0.5f, 0.f));
+	TextSlot->SetPosition(FVector2D(0.f, 20.f));
+	TextSlot->SetSize(FVector2D(200.f, 50.f));
+	FSlateFontInfo ProgFont = ProgressText->GetFont(); ProgFont.Size = 30; ProgressText->SetFont(ProgFont);
+	ProgressText->SetColorAndOpacity(ColorLight);
+	ProgressText->SetJustification(ETextJustify::Center);
+	
 }
 
+// Builds Editor Screen
 void UComputerWidget::BuildEditorScreen()
 {
     EditorScreen = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("EditorScreen"));
@@ -260,39 +287,93 @@ void UComputerWidget::BuildEditorScreen()
     }
 }
 
+// Builds Home screen file buttons based on progress
+void UComputerWidget::PopulateHomeButtons()
+{
+	if (!HomeScreen) return;
+	
+	for (int8 i = HomeScreen->GetChildrenCount() - 1; i >= 0; --i)
+	{
+		UWidget* Child = HomeScreen->GetChildAt(i);
+		if (Child && Child->IsA(UFileButtonWidget::StaticClass()))
+		{
+			HomeScreen->RemoveChildAt(i);
+		}
+	}
+    
+	int8 NumPuzzles = CurrentProgress;
+	float Spacing = 160.f;
+	float StartY = -((NumPuzzles - 1) * Spacing / 2.f);
+    
+	for (int8 i = 1; i <= NumPuzzles; ++i)
+	{
+		EComputerFile File = static_cast<EComputerFile>(i);
+		FString Name = GetFileName(File);
+		if (Name.IsEmpty()) continue;
+
+		UFileButtonWidget* FileButton = CreateWidget<UFileButtonWidget>(this, UFileButtonWidget::StaticClass());
+		FileButton->Setup(File, this);
+
+		UCanvasPanelSlot* ButtonSlot = HomeScreen->AddChildToCanvas(FileButton);
+		ButtonSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		ButtonSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		float Y = StartY + (i - 1) * Spacing;
+		ButtonSlot->SetPosition(FVector2D(0.f, Y));
+		ButtonSlot->SetSize(FVector2D(380.f, 110.f));
+	}
+	
+	if (ProgressText)
+	{
+		ProgressText->SetText(FText::FromString(FString::Printf(TEXT("Progress: %d/4"), CurrentProgress)));
+	}
+
+}
+
+FString UComputerWidget::GetFileName(EComputerFile File)
+{
+	switch (File)
+	{
+	case EComputerFile::SumCpp: return TEXT("sum.cpp");
+	case EComputerFile::FibCpp: return TEXT("fib.cpp");
+	case EComputerFile::FactCpp: return TEXT("fact.cpp");
+	case EComputerFile::PrimeCpp: return TEXT("prime.cpp");
+	default: return TEXT("You Win!");
+	}
+}
+
+// Displays Home Screen
 void UComputerWidget::ShowHome()
 {
-    if (ScreenSwitcher) { ScreenSwitcher->SetActiveWidgetIndex(0); }
-    CurrentFile = EComputerFile::None;
+	ScreenSwitcher->SetActiveWidget(HomeScreen);
+	PopulateHomeButtons();
 }
 
+// Displays file editor
 void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 {
-    LoadFile(FileToShow);
-    if (ScreenSwitcher) { ScreenSwitcher->SetActiveWidgetIndex(1); }
-    CurrentFile = FileToShow;
+	CurrentFile = FileToShow;
+	ScreenSwitcher->SetActiveWidget(EditorScreen);
+	LoadFile(FileToShow);
+	if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
 }
 
+// Opens File
 void UComputerWidget::LoadFile(EComputerFile FileToShow)
 {
     if (!FileBodyText) return;
     
     // Clear previous answer boxes and feedback
-    AnswerBoxes.Empty();
+    AnswerBoxes.Empty();	// If this is off, will we retain previous attempts? -Allan
     if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
+    if (CodeScroll) { CodeScroll->ClearChildren(); }
     
-    if (CodeScroll)
-    {
-        CodeScroll->ClearChildren();
-    }
-
-    if (FileToShow == EComputerFile::SumCpp)
+	// Create vertical box for code lines
+    UVerticalBox* CodeVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CodeVBox"));
+    CodeScroll->AddChild(CodeVBox);
+    
+	if (FileToShow == EComputerFile::SumCpp)
     {
         if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("sum.cpp")));
-        
-        // Create vertical box for code lines
-        UVerticalBox* CodeVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CodeVBox"));
-        CodeScroll->AddChild(CodeVBox);
         
         // Add code lines with embedded answer box
         AddCodeLine(CodeVBox, TEXT("#include <bits/stdc++.h>"));
@@ -316,9 +397,6 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
     else if (FileToShow == EComputerFile::FibCpp)
     {
         if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("fib.cpp")));
-        
-        UVerticalBox* CodeVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CodeVBox"));
-        CodeScroll->AddChild(CodeVBox);
         
         AddCodeLine(CodeVBox, TEXT("#include <bits/stdc++.h>"));
         AddCodeLine(CodeVBox, TEXT("using namespace std;\n"));
@@ -348,6 +426,62 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
         AddCodeLine(CodeVBox, TEXT("\treturn 0;"));
         AddCodeLine(CodeVBox, TEXT("}"));
     }
+	else if (FileToShow == EComputerFile::FactCpp)
+	{
+		if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("fact.cpp")));
+		
+		AddCodeLine(CodeVBox, TEXT("#include <bits/stdc++.h>"));
+		AddCodeLine(CodeVBox, TEXT("using namespace std;\n"));
+		AddCodeLine(CodeVBox, TEXT("int fact(int n) {"));
+		AddCodeLine(CodeVBox, TEXT("\tif ( n <= 1 ) return 1;"));
+		
+		// First answer line
+		UHorizontalBox* ReturnLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		CodeVBox->AddChildToVerticalBox(ReturnLine);
+		AddCodeSegment(ReturnLine, TEXT("\treturn "));
+		UEditableTextBox* ReturnBox = AddAnswerBox(ReturnLine);
+		AnswerBoxes.Add(ReturnBox);
+		AddCodeSegment(ReturnLine, TEXT(";"));
+		AddCodeLine(CodeVBox, TEXT("}\n"));
+		AddCodeLine(CodeVBox, TEXT("int main() {"));
+		
+		// Second answer line
+		UHorizontalBox* NLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		CodeVBox->AddChildToVerticalBox(NLine);
+		AddCodeSegment(NLine, TEXT("\tint n = "));
+		UEditableTextBox* NBox = AddAnswerBox(NLine);
+		AnswerBoxes.Add(NBox);
+		AddCodeSegment(NLine, TEXT(";"));
+		AddCodeLine(CodeVBox, TEXT("\tcout << fact(n);"));
+		AddCodeLine(CodeVBox, TEXT("\treturn 0;"));
+		AddCodeLine(CodeVBox, TEXT("}"));
+	}
+	else if (FileToShow == EComputerFile::PrimeCpp)
+	{
+		if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("prime.cpp")));
+		AddCodeLine(CodeVBox, TEXT("#include <bits/stdc++.h>"));
+		AddCodeLine(CodeVBox, TEXT("using namespace std;\n"));
+		AddCodeLine(CodeVBox, TEXT("bool isPrime(int n) {"));
+		AddCodeLine(CodeVBox, TEXT("\tif (n <= 1) return false;"));
+		
+		// Answer line
+		UHorizontalBox* ForLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		CodeVBox->AddChildToVerticalBox(ForLine);
+		AddCodeSegment(ForLine, TEXT("\tfor (int i=2; i < "));
+		UEditableTextBox* Box = AddAnswerBox(ForLine);
+		AnswerBoxes.Add(Box);
+		AddCodeSegment(ForLine, TEXT("; i++) {"));
+		AddCodeLine(CodeVBox, TEXT("\t\tif (n % i == 0) return false;"));
+		AddCodeLine(CodeVBox, TEXT("\t}"));
+		AddCodeLine(CodeVBox, TEXT("\treturn true;"));
+		AddCodeLine(CodeVBox, TEXT("}\n"));
+		AddCodeLine(CodeVBox, TEXT("int main() {"));
+		AddCodeLine(CodeVBox, TEXT("\tint num = 17;"));
+		AddCodeLine(CodeVBox, TEXT("\tif (isPrime(num)) cout << \"Prime\";"));
+		AddCodeLine(CodeVBox, TEXT("\telse cout << \"Not Prime\";"));
+		AddCodeLine(CodeVBox, TEXT("\treturn 0;"));
+		AddCodeLine(CodeVBox, TEXT("}"));
+	}
 }
 
 
@@ -402,19 +536,22 @@ UEditableTextBox* UComputerWidget::AddAnswerBox(UHorizontalBox* Parent)
     return AnswerBox;
 }
 
-void UComputerWidget::OnOpenSumClicked()
-{
-    ShowEditor(EComputerFile::SumCpp);
-}
-
-void UComputerWidget::OnOpenFibClicked()
-{
-    ShowEditor(EComputerFile::FibCpp);
-}
-
 void UComputerWidget::OnExitClicked()
 {
     ShowHome();
+}
+
+void UComputerWidget::OnShutDownClicked()
+{
+	CloseComputer();
+}
+
+// Resets Puzzle Progress. For dev purposes now, but could be usefull later. -Allan
+void UComputerWidget::OnResetClicked()
+{
+	CurrentProgress = 1;
+	SaveProgress();
+	PopulateHomeButtons();
 }
 
 // On button click check answer
@@ -424,9 +561,30 @@ void UComputerWidget::OnCheckAnswerClicked()
     ShowFeedback(bCorrect);
 }
 
+// "BYPASS" puzzle cheat answer
+bool UComputerWidget::CheckBypass() const
+{
+	for (const UEditableTextBox* Box : AnswerBoxes)
+	{
+		if (Box)
+		{
+			FString UserAnswer = Box->GetText().ToString().TrimStartAndEnd();
+			UserAnswer = UserAnswer.Replace(TEXT(" "), TEXT(""));
+			if (UserAnswer.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+
 // Validate the answer put in box
 bool UComputerWidget::ValidateAnswers()
 {
+	if ( CheckBypass() ) { return true; }
+	
     if (CurrentFile == EComputerFile::SumCpp)
     {
         if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
@@ -456,7 +614,34 @@ bool UComputerWidget::ValidateAnswers()
             return bFirstCorrect && bSecondCorrect;
         }
     }
-    
+	else if (CurrentFile == EComputerFile::FactCpp)
+	{
+		if (AnswerBoxes.Num() >= 2 && AnswerBoxes[0] && AnswerBoxes[1])
+		{
+			FString Answer1 = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
+			Answer1 = Answer1.Replace(TEXT(" "), TEXT(""));
+
+			FString Answer2 = AnswerBoxes[1]->GetText().ToString().TrimStartAndEnd();
+
+			bool bFirstCorrect = (Answer1.Equals(TEXT("n*fact(n-1)"), ESearchCase::IgnoreCase) ||
+								  Answer1.Equals(TEXT("fact(n-1)*n"), ESearchCase::IgnoreCase));
+
+			bool bSecondCorrect = Answer2.IsNumeric() && FCString::Atoi(*Answer2) > 0;
+			
+			return bFirstCorrect && bSecondCorrect;
+		}
+	}
+	else if (CurrentFile == EComputerFile::PrimeCpp)
+	{
+		if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
+		{
+			FString UserAnswer = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
+			UserAnswer = UserAnswer.Replace(TEXT(" "), TEXT(""));
+
+			return UserAnswer.Equals(TEXT("n"), ESearchCase::IgnoreCase);
+		}
+   }
+ 
     return false;
 }
 
@@ -469,10 +654,29 @@ void UComputerWidget::ShowFeedback(bool bCorrect)
     {
         FeedbackText->SetText(FText::FromString(TEXT("✓ Correct!")));
         FeedbackText->SetColorAndOpacity(FLinearColor(0.2f, 1.f, 0.3f, 1.f)); // Green
+		
+		// Updates and saves Puzzle Progress
+		if (static_cast<int8>(CurrentFile) == CurrentProgress)
+		{
+			CurrentProgress++;
+			SaveProgress();
+		}
     }
     else
     {
         FeedbackText->SetText(FText::FromString(TEXT("✗ Incorrect. Try again!")));
         FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f)); // Red
     }
+}
+
+// Save Progress
+void UComputerWidget::SaveProgress()
+{
+	UComputerSaveGame* SaveGame = Cast<UComputerSaveGame>(UGameplayStatics::CreateSaveGameObject(UComputerSaveGame::StaticClass()));
+
+	if ( SaveGame )
+	{
+		SaveGame->PuzzleProgress = CurrentProgress;
+		UGameplayStatics::SaveGameToSlot(SaveGame, "ComputerProgress", 0);
+	}
 }

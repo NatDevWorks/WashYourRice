@@ -3,7 +3,9 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "GameFramework/SaveGame.h"
 #include "ComputerWidget.generated.h"
+
 
 class UCanvasPanel;
 class UWidgetSwitcher;
@@ -16,13 +18,27 @@ class UHorizontalBox;
 class UScrollBox;
 class USizeBox;
 class UEditableTextBox;
+class UFileButtonWidget;
 
 UENUM()
 enum class EComputerFile : uint8
 {
-    None,
+    None,	// Could be used for "Tutorial Puzzle" on new games -Allan
     SumCpp,
-    FibCpp
+    FibCpp,
+	FactCpp,
+	PrimeCpp
+};
+
+// Computer Save Game Class
+UCLASS()
+class POC_API UComputerSaveGame : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(VisibleAnywhere, Category = Basic)
+	int8 PuzzleProgress = 1;	// Puzzle Progress
 };
 
 UCLASS()
@@ -39,6 +55,7 @@ public:
     void CloseComputer();
 
 private:
+	// Computer Color Scheme
     FLinearColor ColorBg;        // #045c8f
     FLinearColor ColorPanel;     // #698aaf
     FLinearColor ColorLight;     // #f1f1f1
@@ -48,8 +65,6 @@ private:
     UPROPERTY() UImage* BackgroundImage = nullptr;
     UPROPERTY() UWidgetSwitcher* ScreenSwitcher = nullptr;
     UPROPERTY() UCanvasPanel* HomeScreen = nullptr;
-    UPROPERTY() UButton* OpenSumButton = nullptr;
-    UPROPERTY() UButton* OpenFibButton = nullptr;
     UPROPERTY() UCanvasPanel* EditorScreen = nullptr;
     UPROPERTY() USizeBox* EditorSizeBox = nullptr;
     UPROPERTY() UBorder* EditorPanelBorder = nullptr;
@@ -62,14 +77,17 @@ private:
     UPROPERTY() TArray<UEditableTextBox*> AnswerBoxes;
     UPROPERTY() UTextBlock* FeedbackText = nullptr;
     UPROPERTY() UButton* CheckAnswerButton = nullptr;
+	UPROPERTY() UButton* ShutDownButton = nullptr;
+	UPROPERTY() UButton* ResetButton = nullptr;
+	UPROPERTY() UTextBlock* ProgressText = nullptr;
 
-    EComputerFile CurrentFile = EComputerFile::None;
+	// How we track puzzle progression
+	EComputerFile CurrentFile = EComputerFile::None;
+	int8 CurrentProgress = 1;
 
-private:
     void BuildHomeScreen();
     void BuildEditorScreen();
     void ShowHome();
-    void ShowEditor(EComputerFile FileToShow);
     void LoadFile(EComputerFile FileToShow);
     
     void AddCodeLine(UVerticalBox* Parent, const FString& Code);
@@ -78,11 +96,22 @@ private:
     
     bool ValidateAnswers();
     void ShowFeedback(bool bCorrect);
-    
-    UFUNCTION() void OnOpenSumClicked();
-    UFUNCTION() void OnOpenFibClicked();
+	
     UFUNCTION() void OnExitClicked();
     UFUNCTION() void OnCheckAnswerClicked();
-    
-    static FLinearColor Hex(const FString& HexStr);
+	
+	// Computer Interface
+	void PopulateHomeButtons();
+	UFUNCTION() void OnShutDownClicked();
+	UFUNCTION() void OnResetClicked();
+
+public:
+	static FLinearColor Hex(const FString& HexStr);
+	FString GetFileName(EComputerFile File);
+	void ShowEditor(EComputerFile FileToShow);
+
+private:
+	// Progress
+	void SaveProgress();
+	bool CheckBypass() const;
 };
