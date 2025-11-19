@@ -89,4 +89,6 @@ protected:
     UPROPERTY() AInteractableZone* ActiveMoveZone = nullptr;
     FVector ApproachDirWorld = FVector::ZeroVector;
     float ComputeFaceYawFromApproach(AInteractableZone* Zone, const FVector& ApproachDir) const;
+
+    float ArrivalYawDeg = 0.f;
 };

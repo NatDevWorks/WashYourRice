@@ -2,6 +2,7 @@
 
 #include "Camera/CameraComponent.h"
 #include "CollisionQueryParams.h"
+#include "CollisionShape.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "DrawDebugHelpers.h"
@@ -17,14 +18,17 @@ ABryceCharacter::ABryceCharacter()
 {
     PrimaryActorTick.bCanEverTick = true;
 
+    // spring arm for camera stuff
     SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
     SpringArm->SetupAttachment(GetCapsuleComponent());
-    SpringArm->TargetArmLength = 0.f;
+    SpringArm->TargetArmLength = 0.f;                 // FP feel
     SpringArm->bUsePawnControlRotation = true;
 
+    // got to reuse base class since we use it in PlayerCharacter already and we're inheriting
     if (Camera)
     {
         Camera->SetupAttachment(SpringArm);
+        // keep bUsePawnControlRotation = true as set in APlayerCharacter 
     }
 
     bUseControllerRotationYaw   = true;
@@ -32,7 +36,7 @@ ABryceCharacter::ABryceCharacter()
     GetCharacterMovement()->bOrientRotationToMovement = false;
     GetCharacterMovement()->MaxWalkSpeed = RunSpeed;
 
-    AutoPossessPlayer = EAutoReceiveInput::Player0;
+    AutoPossessPlayer = EAutoReceiveInput::Player0;    // for testing
 }
 
 void ABryceCharacter::BeginPlay()
@@ -47,10 +51,11 @@ void ABryceCharacter::BeginPlay()
 
     if (APlayerController* PC = Cast<APlayerController>(GetController()))
     {
-        PC->bShowMouseCursor = false;
+        PC->bShowMouseCursor = false;                // keep visible for click move
         PC->SetInputMode(FInputModeGameOnly());
     }
 
+    // crosshair
     if (CrosshairClass)
     {
         if (APlayerController* PC = Cast<APlayerController>(GetController()))
@@ -58,7 +63,7 @@ void ABryceCharacter::BeginPlay()
             CrosshairInstance = CreateWidget<UCrosshairWidget>(PC, CrosshairClass);
             if (CrosshairInstance)
             {
-                CrosshairInstance->AddToViewport(100);
+                CrosshairInstance->AddToViewport(100); // below other UI
                 CrosshairInstance->SetCrosshairVisible(true);
             }
         }
@@ -67,13 +72,15 @@ void ABryceCharacter::BeginPlay()
 
 void ABryceCharacter::RefreshCrosshairVisibility()
 {
-    const bool bUIBlockingAim = bIsPhoneOpen;
+    const bool bUIBlockingAim = bIsPhoneOpen /* or ComputerWidgetOpen */ ;
     if (CrosshairInstance)
         CrosshairInstance->SetCrosshairVisible(!bUIBlockingAim);
 }
 
 void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 {
+    // note!!!! DO NOT CALL SUPER
+    // we still want tab button for phone from the base class:
     IC->BindAction("TogglePhone", IE_Pressed, this, &APlayerCharacter::TogglePhone);
 
     IC->BindAction("FaceForward", IE_Pressed,  this, &ABryceCharacter::FaceForwardPressed);
@@ -108,10 +115,16 @@ void ABryceCharacter::FaceRightReleased(){ if (bRequireKeyRepress) bRequireKeyRe
 
 bool ABryceCharacter::ComputeDesiredYawFromKeys(float& OutYawDeg) const
 {
-    const int32 vx = (bW ? 1 : 0) + (bS ? -1 : 0);
-    const int32 vy = (bD ? 1 : 0) + (bA ? -1 : 0);
-    if (vx == 0 && vy == 0) { OutYawDeg = BaseYawDeg; return true; }
-    const float angle = FMath::RadiansToDegrees(FMath::Atan2((float)vy, (float)vx));
+    const int32 vx = (bW ? 1 : 0) + (bS ? -1 : 0); // forward/back
+    const int32 vy = (bD ? 1 : 0) + (bA ? -1 : 0); // right/left
+
+    if (vx == 0 && vy == 0)
+    {
+        OutYawDeg = BaseYawDeg;
+        return true;
+    }
+
+    const float angle   = FMath::RadiansToDegrees(FMath::Atan2((float)vy, (float)vx));
     const int32 snapped = FMath::RoundToInt(angle / 45.f) * 45;
     OutYawDeg = BaseYawDeg + (float)snapped;
     return true;
@@ -122,12 +135,19 @@ bool ABryceCharacter::TraceCenter(FHitResult& OutHit, const TArray<AActor*>& Act
     if (APlayerController* PC = Cast<APlayerController>(GetController()))
     {
         int32 SX=0, SY=0; PC->GetViewportSize(SX,SY);
+
         FVector Origin, Dir;
-        if (!PC->DeprojectScreenPositionToWorld(float(SX)*0.5f, float(SY)*0.5f, Origin, Dir)) return false;
+        if (!PC->DeprojectScreenPositionToWorld(float(SX)*0.5f, float(SY)*0.5f, Origin, Dir))
+            return false;
+
         const FVector Start = Origin;
         const FVector End   = Start + Dir * 20000.f;
+
         FCollisionQueryParams Params(SCENE_QUERY_STAT(BryceTrace), true, this);
-        for (AActor* Ign : ActorsToIgnore) { if (Ign) Params.AddIgnoredActor(Ign); }
+        for (AActor* Ign : ActorsToIgnore)
+        {
+            if (Ign) Params.AddIgnoredActor(Ign);
+        }
         return GetWorld()->LineTraceSingleByChannel(OutHit, Start, End, ECC_Visibility, Params);
     }
     return false;
@@ -137,7 +157,11 @@ AInteractableZone* ABryceCharacter::GetOverlappedZone() const
 {
     TArray<AActor*> Overlaps;
     GetOverlappingActors(Overlaps, AInteractableZone::StaticClass());
-    for (AActor* A : Overlaps) { if (AInteractableZone* Z = Cast<AInteractableZone>(A)) return Z; }
+    for (AActor* A : Overlaps)
+    {
+        if (AInteractableZone* Z = Cast<AInteractableZone>(A))
+            return Z;
+    }
     return nullptr;
 }
 
@@ -147,12 +171,10 @@ float ABryceCharacter::ComputeFaceYawFromApproach(AInteractableZone* Zone, const
 
     const FTransform T = Zone->GetActorTransform();
 
-   
     const FVector Local = T.InverseTransformVectorNoScale(ApproachDir.GetSafeNormal());
     const float ax = FMath::Abs(Local.X);
     const float ay = FMath::Abs(Local.Y);
 
-  
     FVector LocalFaceNormal(0,0,0);
     if (ax >= ay)
     {
@@ -162,13 +184,10 @@ float ABryceCharacter::ComputeFaceYawFromApproach(AInteractableZone* Zone, const
     {
         LocalFaceNormal = (Local.Y >= 0.f) ? FVector(0,1,0) : FVector(0,-1,0);
     }
-    
-    const FVector WorldTowardFace = T.TransformVectorNoScale(-LocalFaceNormal);
+
+    const FVector WorldTowardFace = T.TransformVectorNoScale(LocalFaceNormal);
     return WorldTowardFace.Rotation().Yaw;
 }
-
-
-
 
 void ABryceCharacter::ClickInteract()
 {
@@ -195,14 +214,16 @@ void ABryceCharacter::ClickInteract()
 
     ActiveMoveZone    = ClickedZone;
     ApproachDirWorld  = ActiveMoveZone->GetActorLocation() - GetActorLocation(); // ZONE -> PLAYER
-    TravelYawDeg      = ComputeFaceYawFromApproach(ActiveMoveZone, ApproachDirWorld);
+
+    FVector ToDest = Dest - GetActorLocation(); ToDest.Z = 0.f;
+    TravelYawDeg   = ToDest.IsNearlyZero() ? GetControlRotation().Yaw : ToDest.Rotation().Yaw;
+    ArrivalYawDeg  = ComputeFaceYawFromApproach(ActiveMoveZone, ApproachDirWorld);
 
     MoveTarget         = Dest;
     bMoving            = true;
     bRequireKeyRepress = true;
     bW=bA=bS=bD=false;
 }
-
 
 void ABryceCharacter::CancelMove()
 {
@@ -226,7 +247,7 @@ void ABryceCharacter::UpdateRotations(float DT)
 
     if (bMoving)
     {
-        DesiredYaw = TravelYawDeg + LookYawOffset;
+        DesiredYaw = TravelYawDeg + LookYawOffset; // face travel direction during move
     }
     else
     {
@@ -245,6 +266,13 @@ void ABryceCharacter::Tick(float DT)
 {
     Super::Tick(DT);
 
+    if (APlayerController* PC0 = Cast<APlayerController>(GetController()))
+    {
+        const bool WantCursor = bIsPhoneOpen;
+        if (PC0->bShowMouseCursor != WantCursor)
+            PC0->bShowMouseCursor = WantCursor;
+    }
+
     UpdateRotations(DT);
 
     if (bMoving)
@@ -252,19 +280,64 @@ void ABryceCharacter::Tick(float DT)
         FVector To = MoveTarget - GetActorLocation();
         FVector Flat = To; Flat.Z = 0.f;
 
+        if (!Flat.IsNearlyZero())
+        {
+            FVector Dir = Flat.GetSafeNormal();
+            TravelYawDeg = Dir.Rotation().Yaw;
+
+            float Step = GetCharacterMovement()->MaxWalkSpeed * DT;
+            UCapsuleComponent* Cap = GetCapsuleComponent();
+            float Radius, Half;
+            Cap->GetScaledCapsuleSize(Radius, Half);
+
+            FHitResult Hit;
+            FCollisionQueryParams Params(SCENE_QUERY_STAT(BryceMoveSweep), false, this);
+            bool bHit = GetWorld()->SweepSingleByChannel(
+                Hit,
+                GetActorLocation(),
+                GetActorLocation() + Dir * Step,
+                FQuat::Identity,
+                ECC_Pawn,
+                FCollisionShape::MakeCapsule(Radius, Half),
+                Params
+            );
+
+            if (bHit && Hit.bBlockingHit)
+            {
+                bMoving = false;
+
+                if (ActiveMoveZone)
+                {
+                    BaseYawDeg = ArrivalYawDeg;
+                    ActiveMoveZone = nullptr;
+                }
+                else
+                {
+                    BaseYawDeg = GetControlRotation().Yaw;
+                }
+
+                if (APlayerController* PC = Cast<APlayerController>(GetController()))
+                {
+                    PC->bShowMouseCursor = false;
+                    PC->SetInputMode(FInputModeGameOnly());
+                }
+
+                return;
+            }
+        }
+
         if (Flat.Size() <= AcceptanceRadius)
         {
             bMoving = false;
 
             if (ActiveMoveZone)
             {
-               
-                BaseYawDeg = TravelYawDeg;
+                BaseYawDeg = ArrivalYawDeg;
                 ActiveMoveZone = nullptr;
             }
             else
             {
-                BaseYawDeg = TravelYawDeg;
+                BaseYawDeg = ArrivalYawDeg;
             }
 
             if (APlayerController* PC = Cast<APlayerController>(GetController()))
@@ -273,10 +346,16 @@ void ABryceCharacter::Tick(float DT)
                 PC->SetInputMode(FInputModeGameOnly());
             }
 
+            if (AController* C = GetController())
+            {
+                FRotator Final = C->GetControlRotation();
+                Final.Yaw   = BaseYawDeg;
+                Final.Pitch = IdlePitch;
+                C->SetControlRotation(Final);
+            }
+
             return;
         }
-
-
 
         AddMovementInput(Flat.GetSafeNormal(), 1.f);
     }
