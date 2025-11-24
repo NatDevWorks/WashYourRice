@@ -603,8 +603,16 @@ bool UComputerWidget::ValidateAnswers()
 {
     TArray<bool> BoxResults;
     bool bAllCorrect = false;
-
-	if ( CheckBypass() ) { return true; }
+	
+	if ( CheckBypass() )
+	{
+		for (int32 i = 0; i < AnswerBoxes.Num(); ++i) // Mark all boxes as correct easier than duplicating code below for each question 
+		{
+			BoxResults.Add(true);
+		}
+		ShowFeedback(true, BoxResults);
+		return true;
+	}
 	
     if (CurrentFile == EComputerFile::SumCpp)
     {

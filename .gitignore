@@ -22,7 +22,9 @@ Build/
 *.lib
 *.app
 *.dSYM/
+*.sln
 
 .idea/
 *.iml
 .vscode/
+.vs/
