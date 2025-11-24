@@ -1,4 +1,4 @@
-# Unreal Engine standard ignores
+﻿# Unreal Engine standard ignores
 Binaries/
 DerivedDataCache/
 Intermediate/
@@ -22,7 +22,6 @@ Build/
 *.lib
 *.app
 *.dSYM/
-*.sln
 
 .idea/
 *.iml
