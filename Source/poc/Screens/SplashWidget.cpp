@@ -19,4 +19,3 @@ void USplashWidget::GoToTitleScreen() {
         this, FName("TitleScreen")
     );
 }
-``
