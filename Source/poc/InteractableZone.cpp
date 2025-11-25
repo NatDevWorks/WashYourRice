@@ -1,3 +1,4 @@
+
 #include "InteractableZone.h"
 
 #include "Blueprint/UserWidget.h"
@@ -7,6 +8,8 @@
 #include "Engine/Engine.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
+#include "BryceCharacter.h"
+
 
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
 
@@ -106,6 +109,13 @@ void AInteractableZone::OpenUI(APlayerController* PC)
 {
     if (!PC || ActiveWidget || !ComputerWidgetClass) return;
 
+    // turn off crosshair before the widget appears
+    if (APawn* P = PC->GetPawn())
+    {
+        if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
+            BC->CrosshairOff();
+    }
+
     ActiveWidget = CreateWidget<UUserWidget>(PC, ComputerWidgetClass);
     if (!ActiveWidget) return;
 
@@ -125,8 +135,16 @@ void AInteractableZone::CloseUI(APlayerController* PC)
         ActiveWidget->RemoveFromParent();
         ActiveWidget = nullptr;
     }
+
+    // turn crosshair back on when UI closes
     if (PC)
     {
+        if (APawn* P = PC->GetPawn())
+        {
+            if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
+                BC->CrosshairOn();
+        }
+
         PC->bShowMouseCursor = true;
         PC->SetInputMode(FInputModeGameOnly());
     }

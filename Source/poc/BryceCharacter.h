@@ -18,11 +18,22 @@ class POC_API ABryceCharacter : public APlayerCharacter
 public:
     ABryceCharacter();
 
+    // crosshair stuff
+    UFUNCTION(BlueprintCallable, Category="UI")
+    void CrosshairOff();
+
+    UFUNCTION(BlueprintCallable, Category="UI")
+    void CrosshairOn();
+
+ 
+    UFUNCTION(BlueprintCallable, Category="UI")
+    void SetComputerUIOpen(bool bOpen);
+
 protected:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
-
+    bool GetZoneDockFromPlayerSide(const class AInteractableZone* Zone, FVector& OutPos, float& OutYaw) const;
     UPROPERTY(VisibleAnywhere, Category="Camera")
     USpringArmComponent* SpringArm = nullptr;
 
@@ -47,6 +58,8 @@ protected:
 
     UPROPERTY(EditAnywhere, Category="Move|Tuning") float RunSpeed         = 600.f;
     UPROPERTY(EditAnywhere, Category="Move|Tuning") float AcceptanceRadius = 60.f;
+
+    UPROPERTY(EditAnywhere, Category="Move|Tuning") float ZoneOverlapDepth = 6.f;
 
     bool    bMoving       = false;
     FVector MoveTarget    = FVector::ZeroVector;
@@ -91,4 +104,6 @@ protected:
     float ComputeFaceYawFromApproach(AInteractableZone* Zone, const FVector& ApproachDir) const;
 
     float ArrivalYawDeg = 0.f;
+    
+    bool bIsComputerOpen = false;
 };

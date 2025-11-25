@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -39,3 +40,4 @@ protected:
 	void OpenUI(APlayerController* PC);
 	void CloseUI(APlayerController* PC);
 };
+
