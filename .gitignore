@@ -28,3 +28,7 @@ Build/
 *.iml
 .vscode/
 .vs/
+*.VC.db*
+*.db
+*.db-wal
+*.db-shm

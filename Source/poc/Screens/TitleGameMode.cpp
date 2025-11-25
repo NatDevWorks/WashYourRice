@@ -1,58 +1,77 @@
+// Handles title screen logic: loads UI, shows widget, binds exit button.
+
 #include "TitleGameMode.h"
 #include "Blueprint/UserWidget.h"
 #include "Kismet/GameplayStatics.h"
+#include "Components/Button.h"
+#include "TitleWidget.h"
 
-ATitleGameMode::ATitleGameMode()
-{
-    // Dynamically loads the Title Screen widget class at runtime.
-    // The path refers to the generated Blueprint class for WBP_TitleScreen.
+ATitleGameMode::ATitleGameMode() {
+    // Loads the title screen widget Blueprint class so it can be
+    // created when the level begins.
     TitleWidgetClass = LoadClass<UUserWidget>(
         nullptr,
-        TEXT("/Game/Ui/UserInterface/WBP_TitleScreen.WBP_TitleScreen_C")
+        TEXT("/Game/Ui/UserInterface/"
+             "WBP_TitleScreen.WBP_TitleScreen_C")
     );
 
-    // Logs whether the widget was successfully loaded.
-    if (TitleWidgetClass)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("Loaded TitleScreen widget class successfully!"));
-    }
-    else
-    {
-        UE_LOG(LogTemp, Error, TEXT("Failed to load TitleScreen widget class! Check path."));
-    }
-
-    // Removes the default pawn so the player doesn't spawn into the world.
+    // Prevents a pawn from spawning on the title screen.
     DefaultPawnClass = nullptr;
 
-    // Sets the player controller class to a standard controller for UI interaction.
+    // Ensures a controller exists for UI interaction.
     PlayerControllerClass = APlayerController::StaticClass();
 }
 
-void ATitleGameMode::BeginPlay()
-{
+/* Runs when the title level begins play.
+   Creates the widget, shows it, activates UI-only input,
+   and binds the exit button event if the widget contains it. */
+void ATitleGameMode::BeginPlay() {
     Super::BeginPlay();
 
-    // Retrieves the first player controller in the game world.
-    APlayerController* PC = GetWorld()->GetFirstPlayerController();
+    // Finds the player controller so the widget can own input.
+    APlayerController* PC = GetWorld()
+        ->GetFirstPlayerController();
+    if (!PC || !TitleWidgetClass) return;
 
-    // Ensures a valid player controller and a valid widget class before creating the widget.
-    if (PC && TitleWidgetClass)
-    {
-        // Creates an instance of the Title Screen widget for the player controller.
-        UUserWidget* TitleWidget = CreateWidget<UUserWidget>(PC, TitleWidgetClass);
+    // Creates the title widget instance.
+    CreatedTitleWidget = CreateWidget<UUserWidget>(
+        PC, TitleWidgetClass
+    );
+    if (!CreatedTitleWidget) return;
 
-        // Adds the widget to the viewport when successfully created.
-        if (TitleWidget)
-        {
-            TitleWidget->AddToViewport();
+    // Shows the widget on screen.
+    CreatedTitleWidget->AddToViewport();
+    PC->bShowMouseCursor = true;           // Enable cursor.
+    PC->SetInputMode(FInputModeUIOnly());  // UI-only input.
 
-            // Shows the mouse cursor so the user can interact with the UI.
-            PC->bShowMouseCursor = true;
+    // Attempts to access buttons from the widget.
+    if (UTitleWidget* TW = Cast<UTitleWidget>(
+        CreatedTitleWidget
+    )) {
+        // Binds the exit button click event if it exists.
+        if (TW->btn_exit) {
+            TW->btn_exit->OnClicked.AddDynamic(
+                this,
+                &ATitleGameMode::OnExitButtonClicked
+            );
+        }
+    }
+}
 
-            // Sets input mode to UI-only to disable world movement and allow menu navigation.
-            PC->SetInputMode(FInputModeUIOnly());
+/* Called when the exit button is pressed.
+   Hides the SettingsWindow if the widget contains it. */
+void ATitleGameMode::OnExitButtonClicked() {
+    if (!CreatedTitleWidget) return;
 
-            UE_LOG(LogTemp, Warning, TEXT("Title Screen widget added to viewport"));
+    // Casts to access widget elements like SettingsWindow.
+    if (UTitleWidget* TW = Cast<UTitleWidget>(
+        CreatedTitleWidget
+    )) {
+        if (TW->SettingsWindow) {
+            // Collapses the entire settings window UI.
+            TW->SettingsWindow->SetVisibility(
+                ESlateVisibility::Collapsed
+            );
         }
     }
 }
