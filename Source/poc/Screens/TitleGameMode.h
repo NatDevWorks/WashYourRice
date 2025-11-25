@@ -1,35 +1,33 @@
 #pragma once
-#include "CoreMinimal.h"
-#include "GameFramework/GameModeBase.h"
-#include "Blueprint/UserWidget.h"
-#include "TitleGameMode.generated.h"
+#include "CoreMinimal.h"                 // Core UE types and macros.
+#include "GameFramework/GameModeBase.h"  // Base class for game modes.
+#include "TitleGameMode.generated.h"     // Auto-generated header.
 
+/* Game mode used for the title screen. Handles setup and creation of
+   the title widget. */
 UCLASS()
 class POC_API ATitleGameMode : public AGameModeBase {
     GENERATED_BODY()
 
 public:
-    // Constructor: loads the title widget class and sets defaults.
+    /* Loads the title widget class and configures default values
+       for the game mode. */
     ATitleGameMode();
 
 protected:
-    // Called when the title level starts. Creates the widget,
-    // displays it, and enables UI-only interaction.
+    /* Creates and displays the title screen widget when the level
+       begins play. */
     virtual void BeginPlay() override;
 
 private:
-    // Pointer to the created title widget instance so its
-    // elements (like buttons) can be accessed later.
+    /* Pointer to the widget instance created at runtime. Stored so
+       it remains valid and accessible while the title screen is
+       active. */
     UPROPERTY()
-    UUserWidget* CreatedTitleWidget;
+    class UUserWidget* CreatedTitleWidget;
 
-    // Blueprint widget class for the title screen UI. Loaded
-    // in the constructor and used to build the widget.
+    /* Blueprint widget class used to instantiate the title UI. This
+       is loaded in the constructor so it can be created in BeginPlay. */
     UPROPERTY()
-    TSubclassOf<UUserWidget> TitleWidgetClass;
-
-    // Called when the exit button is pressed. Used to hide the
-    // settings window or handle other exit logic.
-    UFUNCTION()
-    void OnExitButtonClicked();
+    TSubclassOf<class UUserWidget> TitleWidgetClass;
 };

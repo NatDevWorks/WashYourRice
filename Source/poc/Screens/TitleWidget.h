@@ -1,97 +1,96 @@
 #pragma once
-#include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
-#include "Components/ComboBoxString.h"
-#include "Components/Slider.h"
-#include "Components/Button.h"
-#include "Components/Border.h"
-#include "Components/Widget.h"
-#include "TitleWidget.generated.h"
+#include "CoreMinimal.h"                 // Core engine types.
+#include "Blueprint/UserWidget.h"        // Base widget class.
+#include "Components/Button.h"           // Button component.
+#include "Components/Widget.h"           // Generic widget type.
+#include "TitleWidget.generated.h"       // Generated header.
 
+/* Widget for the title screen UI. Handles menu buttons, settings
+   controls, and interaction logic. */
 UCLASS()
 class POC_API UTitleWidget : public UUserWidget {
     GENERATED_BODY()
 
 public:
-    // Exit button exposed in WBP.
-    UPROPERTY(meta=(BindWidget))
-    UButton* btn_exit;
-
-    // Settings window container.
-    UPROPERTY(meta=(BindWidget))
-    UBorder* SettingsWindow;
-
-protected:
-    // Called when widget builds. Binds all UI callbacks.
+    /* Initializes the widget and binds all UI controls to their
+       handler functions. */
     virtual void NativeConstruct() override;
 
-    // Handles "New Game".
-    UFUNCTION()
-    void OnNewGameClicked();
-
-    // Handles "Load Game".
-    UFUNCTION()
-    void OnLoadGameClicked();
-
-    // Shows settings UI.
-    UFUNCTION()
-    void OnSettingsClicked();
-
-    // Handles "Exit Game".
+    /* Runs when the main menu exit button is clicked. */
     UFUNCTION()
     void OnExitClicked();
 
-    // Resolution dropdown changed.
+    /* Runs when the settings menu exit button is clicked. */
     UFUNCTION()
-    void OnResolutionChanged(FString Item,
-        ESelectInfo::Type Type);
+    void OnExitSettingsClicked();
 
-    // Brightness slider changed.
+    /* Runs when the new game button is clicked. */
+    UFUNCTION()
+    void OnNewGameClicked();
+
+    /* Runs when the load game button is clicked. */
+    UFUNCTION()
+    void OnLoadGameClicked();
+
+    /* Shows the settings window when the settings button is clicked. */
+    UFUNCTION()
+    void OnSettingsClicked();
+
+    /* Adjusts resolution when a new option is selected. */
+    UFUNCTION()
+    void OnResolutionChanged(FString SelectedItem,
+        ESelectInfo::Type SelectionType);
+
+    /* Adjusts brightness when the slider value changes. */
     UFUNCTION()
     void OnBrightnessChanged(float Value);
 
-    // Volume slider changed.
+    /* Adjusts volume when the slider value changes. */
     UFUNCTION()
     void OnVolumeChanged(float Value);
 
-    // Resets all settings to defaults.
+    /* Resets all settings back to their default values. */
     UFUNCTION()
     void OnResetDefault();
 
-private:
-    // "New Game" button.
-    UPROPERTY(meta=(BindWidget))
+public:
+    /* Reference to the New Game button. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UButton* NewGameButton;
 
-    // "Load Game" button.
-    UPROPERTY(meta=(BindWidget))
+    /* Reference to the Load Game button. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UButton* LoadGameButton;
 
-    // Opens settings.
-    UPROPERTY(meta=(BindWidget))
+    /* Reference to the Settings button. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UButton* SettingGameButton;
 
-    // Quits game.
-    UPROPERTY(meta=(BindWidget))
+    /* Reference to the Exit Game button on the main menu. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UButton* ExitGameButton;
 
-    // Settings overlay widget.
-    UPROPERTY(meta=(BindWidget))
+    /* Reference to the Exit button inside the settings window. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+    UButton* Btn_Exit;
+
+    /* Reference to the resolution dropdown menu. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+    class UComboBoxString* ResolutionDropdown;
+
+    /* Reference to the entire settings overlay window. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UWidget* SettingsOverlay;
 
-    // Resolution selector.
-    UPROPERTY(meta=(BindWidget))
-    UComboBoxString* ResolutionDropdown;
+    /* Reference to the brightness slider. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+    class USlider* BrightnessSlider;
 
-    // Brightness slider.
-    UPROPERTY(meta=(BindWidget))
-    USlider* BrightnessSlider;
+    /* Reference to the volume slider. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+    class USlider* VolumeSlider;
 
-    // Volume slider.
-    UPROPERTY(meta=(BindWidget))
-    USlider* VolumeSlider;
-
-    // "Reset Defaults" button.
-    UPROPERTY(meta=(BindWidget))
+    /* Reference to the reset-to-default button. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UButton* Btn_ResetDefault;
 };

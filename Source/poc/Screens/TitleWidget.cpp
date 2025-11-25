@@ -1,110 +1,218 @@
-#include "TitleWidget.h"
-#include "Components/Button.h"
-#include "Kismet/GameplayStatics.h"
-#include "Kismet/KismetSystemLibrary.h"
+#include "TitleWidget.h"                // Header for this widget.
+#include "Kismet/GameplayStatics.h"     // Gameplay helper functions.
+#include "Kismet/KismetSystemLibrary.h" // Console command utilities.
+#include "Components/ComboBoxString.h"  // For resolution dropdown.
+#include "Components/Slider.h"          // For volume/brightness sliders.
 
-/* Runs when the widget is created. Binds buttons, sliders, and
-   dropdown events used by the title screen. */
-void UTitleWidget::NativeConstruct() {
+/* Runs when the widget is created. Sets up all UI event bindings and
+   logs each binding for debugging. */
+void UTitleWidget::NativeConstruct()
+{
     Super::NativeConstruct();
+    UE_LOG(LogTemp, Error,
+        TEXT("[TitleWidget] NativeConstruct ran"));
 
-    if (NewGameButton)
+    /* Binds New Game button if found. */
+    if (NewGameButton) {
         NewGameButton->OnClicked.AddDynamic(
-            this, &UTitleWidget::OnNewGameClicked);
+            this,
+            &UTitleWidget::OnNewGameClicked);
+        UE_LOG(LogTemp, Error,
+            TEXT("[TitleWidget] Binding NewGameButton"));
+    }
 
-    if (LoadGameButton)
+    /* Binds Load Game button if found. */
+    if (LoadGameButton) {
         LoadGameButton->OnClicked.AddDynamic(
-            this, &UTitleWidget::OnLoadGameClicked);
+            this,
+            &UTitleWidget::OnLoadGameClicked);
+        UE_LOG(LogTemp, Error,
+            TEXT("[TitleWidget] Binding LoadGameButton"));
+    }
 
-    if (SettingGameButton)
+    /* Binds Settings button if found. */
+    if (SettingGameButton) {
         SettingGameButton->OnClicked.AddDynamic(
-            this, &UTitleWidget::OnSettingsClicked);
+            this,
+            &UTitleWidget::OnSettingsClicked);
+        UE_LOG(LogTemp, Error,
+            TEXT("[TitleWidget] Binding SettingGameButton"));
+    }
 
-    if (ExitGameButton)
+    /* Binds Exit Game button if found. */
+    if (ExitGameButton) {
         ExitGameButton->OnClicked.AddDynamic(
-            this, &UTitleWidget::OnExitClicked);
+            this,
+            &UTitleWidget::OnExitClicked);
+        UE_LOG(LogTemp, Error,
+            TEXT("[TitleWidget] Binding ExitGameButton"));
+    }
 
-    if (ResolutionDropdown)
+    /* Binds the settings exit button inside the settings menu. */
+    if (Btn_Exit) {
+        Btn_Exit->OnClicked.AddDynamic(
+            this,
+            &UTitleWidget::OnExitSettingsClicked);
+        UE_LOG(LogTemp, Error,
+            TEXT("[TitleWidget] Binding Btn_Exit"));
+    }
+
+    /* Binds resolution dropdown change events. */
+    if (ResolutionDropdown) {
         ResolutionDropdown->OnSelectionChanged.AddDynamic(
-            this, &UTitleWidget::OnResolutionChanged);
+            this,
+            &UTitleWidget::OnResolutionChanged);
+        UE_LOG(LogTemp, Error,
+            TEXT("[TitleWidget] Binding ResolutionDropdown"));
+    }
 
-    if (BrightnessSlider)
+    /* Binds brightness slider change events. */
+    if (BrightnessSlider) {
         BrightnessSlider->OnValueChanged.AddDynamic(
-            this, &UTitleWidget::OnBrightnessChanged);
+            this,
+            &UTitleWidget::OnBrightnessChanged);
+        UE_LOG(LogTemp, Error,
+            TEXT("[TitleWidget] Binding BrightnessSlider"));
+    }
 
-    if (VolumeSlider)
+    /* Binds volume slider change events. */
+    if (VolumeSlider) {
         VolumeSlider->OnValueChanged.AddDynamic(
-            this, &UTitleWidget::OnVolumeChanged);
+            this,
+            &UTitleWidget::OnVolumeChanged);
+        UE_LOG(LogTemp, Error,
+            TEXT("[TitleWidget] Binding VolumeSlider"));
+    }
 
-    if (Btn_ResetDefault)
+    /* Binds reset-to-default button events. */
+    if (Btn_ResetDefault) {
         Btn_ResetDefault->OnClicked.AddDynamic(
-            this, &UTitleWidget::OnResetDefault);
+            this,
+            &UTitleWidget::OnResetDefault);
+        UE_LOG(LogTemp, Error,
+            TEXT("[TitleWidget] Binding Btn_ResetDefault"));
+    }
 }
 
-/* Called when "New Game" is pressed. */
-void UTitleWidget::OnNewGameClicked() {
-    UE_LOG(LogTemp, Warning, TEXT("New Game clicked"));
+/* Runs when the New Game button is clicked. Only logs the action. */
+void UTitleWidget::OnNewGameClicked()
+{
+    UE_LOG(LogTemp, Error,
+        TEXT("New Game clicked"));
+    UGameplayStatics::OpenLevel(
+    this,
+    FName("/Game/Maps/MainMap")
+);
 }
 
-/* Called when "Load Game" is pressed. */
-void UTitleWidget::OnLoadGameClicked() {
-    UE_LOG(LogTemp, Warning, TEXT("Load Game clicked"));
+/* Runs when the Load Game button is clicked. Only logs the action. */
+void UTitleWidget::OnLoadGameClicked()
+{
+    UE_LOG(LogTemp, Error,
+        TEXT("Load Game clicked"));
 }
 
-/* Shows the settings UI overlay. */
-void UTitleWidget::OnSettingsClicked() {
-    if (SettingsOverlay)
+/* Shows the settings overlay when the Settings button is clicked. */
+void UTitleWidget::OnSettingsClicked()
+{
+    if (SettingsOverlay) {
         SettingsOverlay->SetVisibility(
             ESlateVisibility::Visible);
+    }
 }
 
-/* Handles resolution dropdown selection. */
-void UTitleWidget::OnResolutionChanged(
-    FString Sel, ESelectInfo::Type Type
-) {
+/* Called when the main menu's Exit Game button is clicked. */
+void UTitleWidget::OnExitClicked()
+{
+    UE_LOG(LogTemp, Error,
+        TEXT("Exit Game clicked"));
+}
+
+/* Hides the settings overlay when its Exit button is clicked. */
+void UTitleWidget::OnExitSettingsClicked()
+{
+    UE_LOG(LogTemp, Error,
+        TEXT("Settings Exit clicked"));
+
+    if (SettingsOverlay) {
+        SettingsOverlay->SetVisibility(
+            ESlateVisibility::Collapsed);
+        UE_LOG(LogTemp, Error,
+            TEXT("SettingsOverlay collapsed"));
+    }
+}
+
+/* Runs when the resolution dropdown is changed. Applies selected
+   resolution via console command. */
+void UTitleWidget::OnResolutionChanged(FString Sel,
+    ESelectInfo::Type Type)
+{
     FString Cmd = "r.SetRes " + Sel + "f";
     UKismetSystemLibrary::ExecuteConsoleCommand(
-        this, Cmd);
+        this,
+        Cmd);
 }
 
-/* Adjusts brightness with gamma console command. */
-void UTitleWidget::OnBrightnessChanged(float V) {
-    float G = FMath::Lerp(0.5f, 3.0f, V);
-    FString Cmd = "r.gamma "
-        + FString::SanitizeFloat(G);
+/* Runs when the brightness slider changes. Applies gamma based on
+   slider value. */
+void UTitleWidget::OnBrightnessChanged(float V)
+{
+    float Gamma = FMath::Lerp(0.5f, 3.0f, V);
+    FString Cmd = "r.gamma " +
+        FString::SanitizeFloat(Gamma);
+
     UKismetSystemLibrary::ExecuteConsoleCommand(
-        this, Cmd);
+        this,
+        Cmd);
 }
 
-/* Adjusts master volume using sound mix override. */
-void UTitleWidget::OnVolumeChanged(float V) {
+/* Runs when the volume slider changes. Updates the master volume. */
+void UTitleWidget::OnVolumeChanged(float V)
+{
     UGameplayStatics::SetSoundMixClassOverride(
-        this, nullptr, nullptr, V, 1.0f, 0.1f);
+        this,
+        nullptr,
+        nullptr,
+        V,
+        1.0f,
+        0.1f);
 }
 
 /* Resets all settings to default values and reapplies them. */
-void UTitleWidget::OnResetDefault() {
-    if (ResolutionDropdown)
+void UTitleWidget::OnResetDefault()
+{
+    /* Set default resolution in dropdown. */
+    if (ResolutionDropdown) {
         ResolutionDropdown->SetSelectedOption(
             "1920x1080");
+    }
 
-    if (BrightnessSlider)
+    /* Reset brightness slider to midpoint. */
+    if (BrightnessSlider) {
         BrightnessSlider->SetValue(0.5f);
+    }
 
-    if (VolumeSlider)
+    /* Reset volume slider to default volume. */
+    if (VolumeSlider) {
         VolumeSlider->SetValue(0.75f);
+    }
 
+    /* Apply default resolution. */
     UKismetSystemLibrary::ExecuteConsoleCommand(
-        this, "r.SetRes 1920x1080f");
+        this,
+        "r.SetRes 1920x1080f");
 
+    /* Apply default gamma brightness. */
     UKismetSystemLibrary::ExecuteConsoleCommand(
-        this, "r.gamma 1.0");
+        this,
+        "r.gamma 1.0");
 
+    /* Apply default volume override. */
     UGameplayStatics::SetSoundMixClassOverride(
-        this, nullptr, nullptr, 0.75f, 1.0f, 0.1f);
-}
-
-/* Called when "Exit Game" is pressed. */
-void UTitleWidget::OnExitClicked() {
-    UE_LOG(LogTemp, Warning, TEXT("Exit clicked"));
+        this,
+        nullptr,
+        nullptr,
+        0.75f,
+        1.0f,
+        0.1f);
 }
