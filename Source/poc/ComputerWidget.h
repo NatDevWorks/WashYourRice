@@ -90,6 +90,12 @@ private:
     void ShowHome();
     void LoadFile(EComputerFile FileToShow);
     
+    // Per-File Build Functions
+    void BuildSumCpp(UVerticalBox* CodeVBox);
+	void BuildFibCpp(UVerticalBox* CodeVBox);
+	void BuildFactCpp(UVerticalBox* CodeVBox);
+	void BuildPrimeCpp(UVerticalBox* CodeVBox);
+    
     void AddCodeLine(UVerticalBox* Parent, const FString& Code);
     void AddCodeSegment(UHorizontalBox* Parent, const FString& Code);
     UEditableTextBox* AddAnswerBox(UHorizontalBox* Parent);
