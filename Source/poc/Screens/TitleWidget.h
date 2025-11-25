@@ -1,104 +1,97 @@
 #pragma once
-
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/ComboBoxString.h"
 #include "Components/Slider.h"
 #include "Components/Button.h"
+#include "Components/Border.h"
 #include "Components/Widget.h"
 #include "TitleWidget.generated.h"
 
 UCLASS()
-class POC_API UTitleWidget : public UUserWidget
-{
+class POC_API UTitleWidget : public UUserWidget {
     GENERATED_BODY()
 
-protected:
+public:
+    // Exit button exposed in WBP.
+    UPROPERTY(meta=(BindWidget))
+    UButton* btn_exit;
 
-    // Called when the widget is first constructed and added to the viewport.
-    // Used to bind UI elements to their handlers.
+    // Settings window container.
+    UPROPERTY(meta=(BindWidget))
+    UBorder* SettingsWindow;
+
+protected:
+    // Called when widget builds. Binds all UI callbacks.
     virtual void NativeConstruct() override;
 
-    // Called when the "New Game" button is clicked.
+    // Handles "New Game".
     UFUNCTION()
     void OnNewGameClicked();
 
-    // Called when the "Load Game" button is clicked.
+    // Handles "Load Game".
     UFUNCTION()
     void OnLoadGameClicked();
 
-    // Called when the "Settings" button is clicked and shows the settings window.
+    // Shows settings UI.
     UFUNCTION()
     void OnSettingsClicked();
 
-    // Called when the "Exit Game" button is clicked.
+    // Handles "Exit Game".
     UFUNCTION()
     void OnExitClicked();
 
-    // ============================
-    // SETTINGS FUNCTION HANDLERS
-    // ============================
-
-    // Called when a new resolution is selected in the dropdown.
-    // Sends a console command to adjust the game's screen resolution.
+    // Resolution dropdown changed.
     UFUNCTION()
-    void OnResolutionChanged(FString SelectedItem, ESelectInfo::Type SelectionType);
+    void OnResolutionChanged(FString Item,
+        ESelectInfo::Type Type);
 
-    // Called when the brightness slider value changes.
-    // Sends a console command to adjust gamma (brightness).
+    // Brightness slider changed.
     UFUNCTION()
     void OnBrightnessChanged(float Value);
 
-    // Called when the volume slider value changes.
-    // Applies a volume override to the project's default sound mix.
+    // Volume slider changed.
     UFUNCTION()
     void OnVolumeChanged(float Value);
 
-    // Called when the "Reset to Default" button is clicked.
-    // Restores resolution, brightness, and volume to default values.
+    // Resets all settings to defaults.
     UFUNCTION()
     void OnResetDefault();
 
 private:
+    // "New Game" button.
+    UPROPERTY(meta=(BindWidget))
+    UButton* NewGameButton;
 
-    // ============================
-    // WIDGET REFERENCES (BindWidget)
-    // ============================
+    // "Load Game" button.
+    UPROPERTY(meta=(BindWidget))
+    UButton* LoadGameButton;
 
-    // UI button for starting a new game.
-    UPROPERTY(meta = (BindWidget))
-    class UButton* NewGameButton;
+    // Opens settings.
+    UPROPERTY(meta=(BindWidget))
+    UButton* SettingGameButton;
 
-    // UI button for loading an existing game.
-    UPROPERTY(meta = (BindWidget))
-    class UButton* LoadGameButton;
+    // Quits game.
+    UPROPERTY(meta=(BindWidget))
+    UButton* ExitGameButton;
 
-    // UI button that opens the settings menu.
-    UPROPERTY(meta = (BindWidget))
-    class UButton* SettingGameButton;
+    // Settings overlay widget.
+    UPROPERTY(meta=(BindWidget))
+    UWidget* SettingsOverlay;
 
-    // UI button for exiting the game.
-    UPROPERTY(meta = (BindWidget))
-    class UButton* ExitGameButton;
-    
-    // Overlay widget that contains the settings window and backdrop.
-    // This is set to Visible when the Settings button is pressed.
-    UPROPERTY(meta = (BindWidget))
-    class UWidget* SettingsOverlay;
+    // Resolution selector.
+    UPROPERTY(meta=(BindWidget))
+    UComboBoxString* ResolutionDropdown;
 
-    // Dropdown that lists available screen resolutions.
-    UPROPERTY(meta = (BindWidget))
-    class UComboBoxString* ResolutionDropdown;
+    // Brightness slider.
+    UPROPERTY(meta=(BindWidget))
+    USlider* BrightnessSlider;
 
-    // Slider that controls screen brightness (gamma).
-    UPROPERTY(meta = (BindWidget))
-    class USlider* BrightnessSlider;
+    // Volume slider.
+    UPROPERTY(meta=(BindWidget))
+    USlider* VolumeSlider;
 
-    // Slider that controls the game's master volume.
-    UPROPERTY(meta = (BindWidget))
-    class USlider* VolumeSlider;
-
-    // Button that resets all settings back to their default values.
-    UPROPERTY(meta = (BindWidget))
-    class UButton* Btn_ResetDefault;
+    // "Reset Defaults" button.
+    UPROPERTY(meta=(BindWidget))
+    UButton* Btn_ResetDefault;
 };
