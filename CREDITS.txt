@@ -1,0 +1,14 @@
+CREDITS
+
+Game by WashYourRice Team (2025)
+
+Tools
+- Unreal Engine 5 (Epic Games)
+- Blender
+- Aseprite
+- FL Studio
+
+Assets
+TBD
+
+See LICENSES.md for full license details and links.

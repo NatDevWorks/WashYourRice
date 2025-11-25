@@ -1,0 +1,133 @@
+#include "InteractableZone.h"
+
+#include "Blueprint/UserWidget.h"
+#include "Components/BoxComponent.h"
+#include "Components/InputComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Engine/Engine.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+
+#define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
+
+AInteractableZone::AInteractableZone()
+{
+    PrimaryActorTick.bCanEverTick = false;
+
+    TriggerBox = CreateDefaultSubobject<UBoxComponent>(TEXT("TriggerBox"));
+    SetRootComponent(TriggerBox);
+    TriggerBox->SetBoxExtent(FVector(60.f));
+    
+    TriggerBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    TriggerBox->SetCollisionResponseToAllChannels(ECR_Ignore);
+    TriggerBox->SetCollisionResponseToChannel(ECC_Pawn,       ECR_Overlap);
+    TriggerBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+    TriggerBox->SetGenerateOverlapEvents(true);
+
+    TriggerBox->OnComponentBeginOverlap.AddDynamic(this, &AInteractableZone::OnOverlapBegin);
+    TriggerBox->OnComponentEndOverlap  .AddDynamic(this, &AInteractableZone::OnOverlapEnd);
+
+    PromptText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("PromptText"));
+    PromptText->SetupAttachment(TriggerBox);
+    PromptText->SetHorizontalAlignment(EHTA_Center);
+    PromptText->SetText(FText::FromString(TEXT("Press E.")));
+    PromptText->SetHiddenInGame(true);
+    
+    PromptText->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    PromptText->SetGenerateOverlapEvents(false);
+}
+
+void AInteractableZone::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
+                                       int32 OtherBodyIndex, bool bFromSweep, const FHitResult& Sweep)
+{
+    if (ACharacter* Char = Cast<ACharacter>(Other))
+    {
+        if (APlayerController* PC = Cast<APlayerController>(Char->GetController()))
+        {
+            PromptText->SetHiddenInGame(false);
+            
+            TriggerBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+
+            EnableInput(PC);
+            if (InputComponent)
+            {
+                InputComponent->BindAction("Interact", IE_Pressed, this, &AInteractableZone::OnInteract);
+                SCREEN("Zone: bound Interact=E", FColor::Green);
+            }
+
+            PC->bShowMouseCursor = true; // keep visible
+        }
+    }
+}
+
+void AInteractableZone::OnOverlapEnd(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
+                                     int32 OtherBodyIndex)
+{
+    if (ACharacter* Char = Cast<ACharacter>(Other))
+    {
+        if (APlayerController* PC = Cast<APlayerController>(Char->GetController()))
+        {
+            PromptText->SetHiddenInGame(true);
+
+            if (ActiveWidget)
+            {
+                CloseUI(PC);
+            }
+            DisableInput(PC);
+            
+            TriggerBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+
+            SCREEN("Zone: overlap end", FColor::Yellow);
+        }
+    }
+}
+
+void AInteractableZone::OnInteract()
+{
+    SCREEN("Zone: Interact pressed", FColor::Cyan);
+
+    APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+    if (!PC) return;
+
+    if (!ActiveWidget)
+    {
+        if (!ComputerWidgetClass) { SCREEN("Zone: ComputerWidgetClass NOT set", FColor::Red); return; }
+        OpenUI(PC);
+        SCREEN("Zone: UI OPENED", FColor::Green);
+    }
+    else
+    {
+        CloseUI(PC);
+        SCREEN("Zone: UI CLOSED", FColor::Yellow);
+    }
+}
+
+void AInteractableZone::OpenUI(APlayerController* PC)
+{
+    if (!PC || ActiveWidget || !ComputerWidgetClass) return;
+
+    ActiveWidget = CreateWidget<UUserWidget>(PC, ComputerWidgetClass);
+    if (!ActiveWidget) return;
+
+    ActiveWidget->AddToViewport(10);
+
+    PC->bShowMouseCursor = true;
+    FInputModeUIOnly Mode;
+    Mode.SetWidgetToFocus(ActiveWidget->TakeWidget());
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    PC->SetInputMode(Mode);
+}
+
+void AInteractableZone::CloseUI(APlayerController* PC)
+{
+    if (ActiveWidget)
+    {
+        ActiveWidget->RemoveFromParent();
+        ActiveWidget = nullptr;
+    }
+    if (PC)
+    {
+        PC->bShowMouseCursor = true;
+        PC->SetInputMode(FInputModeGameOnly());
+    }
+}

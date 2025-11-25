@@ -1,0 +1,117 @@
+// ComputerWidget.h
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "GameFramework/SaveGame.h"
+#include "ComputerWidget.generated.h"
+
+
+class UCanvasPanel;
+class UWidgetSwitcher;
+class UButton;
+class UTextBlock;
+class UImage;
+class UBorder;
+class UVerticalBox;
+class UHorizontalBox;
+class UScrollBox;
+class USizeBox;
+class UEditableTextBox;
+class UFileButtonWidget;
+
+UENUM()
+enum class EComputerFile : uint8
+{
+    None,	// Could be used for "Tutorial Puzzle" on new games -Allan
+    SumCpp,
+    FibCpp,
+	FactCpp,
+	PrimeCpp
+};
+
+// Computer Save Game Class
+UCLASS()
+class POC_API UComputerSaveGame : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(VisibleAnywhere, Category = Basic)
+	int8 PuzzleProgress = 1;	// Puzzle Progress
+};
+
+UCLASS()
+class POC_API UComputerWidget : public UUserWidget
+{
+    GENERATED_BODY()
+
+public:
+    UComputerWidget(const FObjectInitializer& ObjectInitializer);
+    virtual TSharedRef<SWidget> RebuildWidget() override;
+    virtual void NativeConstruct() override;
+    virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+    UFUNCTION(BlueprintCallable)
+    void CloseComputer();
+
+private:
+	// Computer Color Scheme
+    FLinearColor ColorBg;        // #045c8f
+    FLinearColor ColorPanel;     // #698aaf
+    FLinearColor ColorLight;     // #f1f1f1
+    FLinearColor ColorAccent;    // #f0b8b8
+
+    UPROPERTY() UCanvasPanel* RootCanvas = nullptr;
+    UPROPERTY() UImage* BackgroundImage = nullptr;
+    UPROPERTY() UWidgetSwitcher* ScreenSwitcher = nullptr;
+    UPROPERTY() UCanvasPanel* HomeScreen = nullptr;
+    UPROPERTY() UCanvasPanel* EditorScreen = nullptr;
+    UPROPERTY() USizeBox* EditorSizeBox = nullptr;
+    UPROPERTY() UBorder* EditorPanelBorder = nullptr;
+    UPROPERTY() UHorizontalBox* TitleBar = nullptr;
+    UPROPERTY() UTextBlock* FileTitleText = nullptr;
+    UPROPERTY() UButton* ExitButton = nullptr;
+    UPROPERTY() UScrollBox* CodeScroll = nullptr;
+    UPROPERTY() UBorder* CodeBgBorder = nullptr;
+    UPROPERTY() UTextBlock* FileBodyText = nullptr;
+    UPROPERTY() TArray<UEditableTextBox*> AnswerBoxes;
+    UPROPERTY() UTextBlock* FeedbackText = nullptr;
+    UPROPERTY() UButton* CheckAnswerButton = nullptr;
+	UPROPERTY() UButton* ShutDownButton = nullptr;
+	UPROPERTY() UButton* ResetButton = nullptr;
+	UPROPERTY() UTextBlock* ProgressText = nullptr;
+
+	// How we track puzzle progression
+	EComputerFile CurrentFile = EComputerFile::None;
+	int8 CurrentProgress = 1;
+
+    void BuildHomeScreen();
+    void BuildEditorScreen();
+    void ShowHome();
+    void LoadFile(EComputerFile FileToShow);
+    
+    void AddCodeLine(UVerticalBox* Parent, const FString& Code);
+    void AddCodeSegment(UHorizontalBox* Parent, const FString& Code);
+    UEditableTextBox* AddAnswerBox(UHorizontalBox* Parent);
+    
+    bool ValidateAnswers();
+    void ShowFeedback(bool bCorrect);
+	
+    UFUNCTION() void OnExitClicked();
+    UFUNCTION() void OnCheckAnswerClicked();
+	
+	// Computer Interface
+	void PopulateHomeButtons();
+	UFUNCTION() void OnShutDownClicked();
+	UFUNCTION() void OnResetClicked();
+
+public:
+	static FLinearColor Hex(const FString& HexStr);
+	FString GetFileName(EComputerFile File);
+	void ShowEditor(EComputerFile FileToShow);
+
+private:
+	// Progress
+	void SaveProgress();
+	bool CheckBypass() const;
+};

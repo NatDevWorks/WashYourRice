@@ -1,0 +1,41 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "InteractableZone.generated.h"
+
+class UBoxComponent;
+class UTextRenderComponent;
+class UUserWidget;
+class APlayerController;
+
+UCLASS()
+class POC_API AInteractableZone : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AInteractableZone();
+
+protected:
+	UPROPERTY(VisibleAnywhere) UBoxComponent*        TriggerBox;
+	UPROPERTY(VisibleAnywhere) UTextRenderComponent* PromptText;
+	
+	UPROPERTY(EditAnywhere, Category="UI")
+	TSubclassOf<UUserWidget> ComputerWidgetClass;
+
+	UPROPERTY() UUserWidget* ActiveWidget = nullptr;
+
+	UFUNCTION()
+	void OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
+						int32 OtherBodyIndex, bool bFromSweep, const FHitResult& Sweep);
+
+	UFUNCTION()
+	void OnOverlapEnd(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
+					  int32 OtherBodyIndex);
+
+	UFUNCTION() void OnInteract();
+
+	void OpenUI(APlayerController* PC);
+	void CloseUI(APlayerController* PC);
+};
