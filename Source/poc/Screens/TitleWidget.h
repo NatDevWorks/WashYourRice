@@ -53,7 +53,48 @@ public:
     UFUNCTION()
     void OnResetDefault();
 
+    /* Runs when the difficulty menu Back button is clicked. */
+    UFUNCTION()
+    void OnDifficultyBack();
+
+    /*
+    UFUNCTION()
+    void OnDifficultyMenuOpened();
+    */
+    
+    /* Handles selecting Easy difficulty. */
+    UFUNCTION()
+    void OnDifficultyEasy();
+    
+    /* Handles selecting Normal difficulty. */
+    UFUNCTION()
+    void OnDifficultyNormal();
+    
+    /* Handles selecting Hard difficulty. */
+    UFUNCTION()
+    void OnDifficultyHard();
+
 public:
+    /* Difficulty selection overlay. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+    UWidget* DifficultyOverlay;
+    
+    /* Easy difficulty button. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+    UButton* Btn_Easy;
+    
+    /* Normal difficulty button. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+    UButton* Btn_Normal;
+    
+    /* Hard difficulty button. */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+    UButton* Btn_Hard;
+    
+    /* Go Back to Main Menu button */
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+    UButton* Btn_DifficultyBack;
+    
     /* Reference to the New Game button. */
     UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UButton* NewGameButton;

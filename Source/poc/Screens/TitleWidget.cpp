@@ -92,6 +92,42 @@ void UTitleWidget::NativeConstruct()
         UE_LOG(LogTemp, Error,
             TEXT("[TitleWidget] Binding Btn_ResetDefault"));
     }
+    
+    // Hides the difficulty selection overlay by default.
+    if (DifficultyOverlay) {
+        DifficultyOverlay->SetVisibility(
+            ESlateVisibility::Collapsed);
+    }
+
+    // Binds the Easy button to its difficulty-selection handler.
+    if (Btn_Easy) {
+        Btn_Easy->OnClicked.AddDynamic(
+            this,
+            &UTitleWidget::OnDifficultyEasy);
+    }
+
+    // Binds the Normal button to its difficulty-selection handler.
+    if (Btn_Normal) {
+        Btn_Normal->OnClicked.AddDynamic(
+            this,
+            &UTitleWidget::OnDifficultyNormal);
+    }
+
+    // Binds the Hard button to its difficulty-selection handler.
+    if (Btn_Hard) {
+        Btn_Hard->OnClicked.AddDynamic(
+            this,
+            &UTitleWidget::OnDifficultyHard);
+    }
+
+    // Binds the Back button to return from the difficulty
+    // menu to the previous settings window.
+    if (Btn_DifficultyBack)
+    {
+        Btn_DifficultyBack->OnClicked.AddDynamic(
+            this,
+            &UTitleWidget::OnDifficultyBack); // or custom back function
+    }
 }
 
 /* Runs when the New Game button is clicked. Only logs the action. */
@@ -99,10 +135,9 @@ void UTitleWidget::OnNewGameClicked()
 {
     UE_LOG(LogTemp, Error,
         TEXT("New Game clicked"));
-    UGameplayStatics::OpenLevel(
-    this,
-    FName("/Game/Maps/MainMap")
-);
+    if (DifficultyOverlay) {
+        DifficultyOverlay->SetVisibility(ESlateVisibility::Visible);
+    }
 }
 
 /* Runs when the Load Game button is clicked. Only logs the action. */
@@ -126,6 +161,15 @@ void UTitleWidget::OnExitClicked()
 {
     UE_LOG(LogTemp, Error,
         TEXT("Exit Game clicked"));
+        
+    UGameplayStatics::SetGamePaused(GetWorld(), true);
+
+    UKismetSystemLibrary::QuitGame(
+        this,                    // World context 
+        nullptr,                 // Player controller 
+        EQuitPreference::Quit,   // Quit type 
+        false                    // Ignore platform restrictions 
+    );   
 }
 
 /* Hides the settings overlay when its Exit button is clicked. */
@@ -216,3 +260,70 @@ void UTitleWidget::OnResetDefault()
         1.0f,
         0.1f);
 }
+
+/* Handles selecting Easy difficulty.*/
+void UTitleWidget::OnDifficultyEasy()
+{
+    UE_LOG(LogTemp, Error,
+        TEXT("Difficulty: Easy"));
+
+    /*
+    UGameplayStatics::SetGlobalTimeDilation(
+        GetWorld(),
+        1.0f);
+        */
+
+    UGameplayStatics::OpenLevel(
+        this,
+        FName("/Game/Maps/MainMap"));
+}
+
+/* Handles selecting Normal difficulty. */
+void UTitleWidget::OnDifficultyNormal()
+{
+    UE_LOG(LogTemp, Error,
+        TEXT("Difficulty: Normal"));
+
+    /*
+    UGameplayStatics::SetGlobalTimeDilation(
+        GetWorld(),
+        0.75f);
+        */
+
+    UGameplayStatics::OpenLevel(
+        this,
+        FName("/Game/Maps/MainMap"));
+}
+
+/* Handles selecting Hard difficulty. */
+void UTitleWidget::OnDifficultyHard()
+{
+    UE_LOG(LogTemp, Error,
+        TEXT("Difficulty: Hard"));
+
+    /*
+    UGameplayStatics::SetGlobalTimeDilation(
+        GetWorld(),
+        0.5f);
+        */
+
+    UGameplayStatics::OpenLevel(
+        this,
+        FName("/Game/Maps/MainMap"));
+}
+
+/* Handles clicking the Back button in the difficulty menu.
+   Hides the difficulty overlay and returns to the settings
+   window. */
+void UTitleWidget::OnDifficultyBack()
+{
+    UE_LOG(LogTemp, Error,
+        TEXT("Difficulty Back clicked"));
+
+    if (DifficultyOverlay) {
+        DifficultyOverlay->SetVisibility(
+            ESlateVisibility::Collapsed);
+    }
+}
+
+
