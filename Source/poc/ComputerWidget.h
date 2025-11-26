@@ -53,6 +53,7 @@ public:
     virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
     UFUNCTION(BlueprintCallable)
     void CloseComputer();
+	TArray<UTextBlock*> FeedbackIcons;
 
 private:
 	// Computer Color Scheme
@@ -60,6 +61,7 @@ private:
     FLinearColor ColorPanel;     // #698aaf
     FLinearColor ColorLight;     // #f1f1f1
     FLinearColor ColorAccent;    // #f0b8b8
+	FLinearColor ColorAnswerBoxText;
 
     UPROPERTY() UCanvasPanel* RootCanvas = nullptr;
     UPROPERTY() UImage* BackgroundImage = nullptr;
@@ -101,7 +103,7 @@ private:
     UEditableTextBox* AddAnswerBox(UHorizontalBox* Parent);
     
     bool ValidateAnswers();
-    void ShowFeedback(bool bCorrect);
+    void ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults);
 	
     UFUNCTION() void OnExitClicked();
     UFUNCTION() void OnCheckAnswerClicked();
