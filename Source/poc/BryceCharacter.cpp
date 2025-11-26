@@ -97,6 +97,19 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     IC->BindAxis("TurnCamera", this, &ABryceCharacter::OnTurn);
     IC->BindAxis("LookUp",     this, &ABryceCharacter::OnLookUp);
+
+    GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+
+    /* Binds the developer mode toggle key. Pressing the key
+   switches between normal gameplay controls and free-fly
+   noclip controls. */
+    IC->BindKey(
+        EKeys::N,
+        IE_Pressed,
+        this,
+        &ABryceCharacter::DevMode
+    );
 }
 
 void ABryceCharacter::KeyW(bool P){ if (bMoving || bRequireKeyRepress) return; bW=P; }
@@ -264,6 +277,49 @@ void ABryceCharacter::UpdateRotations(float DT)
 
 void ABryceCharacter::Tick(float DT)
 {
+    /* Handles free-fly noclip movement when developer mode is
+       enabled. Uses the camera's forward and right vectors for
+       movement and allows vertical movement with space and
+       left control. Normal gameplay movement and rotation
+       logic are skipped while developer mode is active. */
+    if (bDevModeEnabled)
+    {
+        if (APlayerController* PC = Cast<APlayerController>(GetController()))
+        {
+            /* Free look camera */
+            float MouseX = PC->GetInputAnalogKeyState(EKeys::MouseX);
+            float MouseY = PC->GetInputAnalogKeyState(EKeys::MouseY);
+
+            if (!FMath::IsNearlyZero(MouseX))
+                AddControllerYawInput(MouseX * 2.0f);  
+
+            if (!FMath::IsNearlyZero(MouseY))
+                AddControllerPitchInput(-MouseY * 2.0f);
+
+            /* Free move */
+            FVector MoveDir = FVector::ZeroVector;
+
+            const FRotator CamRot = PC->PlayerCameraManager->GetCameraRotation();
+            const FVector Forward = CamRot.Vector();
+            const FVector Right   = FRotationMatrix(CamRot).GetScaledAxis(EAxis::Y);
+
+            if (PC->IsInputKeyDown(EKeys::W)) MoveDir += Forward;
+            if (PC->IsInputKeyDown(EKeys::S)) MoveDir -= Forward;
+            if (PC->IsInputKeyDown(EKeys::A)) MoveDir -= Right;
+            if (PC->IsInputKeyDown(EKeys::D)) MoveDir += Right;
+            if (PC->IsInputKeyDown(EKeys::SpaceBar)) MoveDir.Z += 1.f;
+            if (PC->IsInputKeyDown(EKeys::LeftControl)) MoveDir.Z -= 1.f;
+
+            if (!MoveDir.IsNearlyZero())
+            {
+                MoveDir.Normalize();
+                AddMovementInput(MoveDir, 1.f);
+            }
+        }
+
+        return; 
+    }
+
     Super::Tick(DT);
 
     if (APlayerController* PC0 = Cast<APlayerController>(GetController()))
@@ -363,6 +419,9 @@ void ABryceCharacter::Tick(float DT)
 
 void ABryceCharacter::OnTurn(float AxisValue)
 {
+    if (!FMath::IsNearlyZero(AxisValue)) {
+        UE_LOG(LogTemp, Warning, TEXT("Mouse X: %f"), AxisValue);
+    }
     if (FMath::IsNearlyZero(AxisValue)) return;
     TargetLookYaw = FMath::Clamp(TargetLookYaw + AxisValue * LookSensitivityYaw,
                                  -MaxLookYawOffsetDeg, +MaxLookYawOffsetDeg);
@@ -370,9 +429,77 @@ void ABryceCharacter::OnTurn(float AxisValue)
 
 void ABryceCharacter::OnLookUp(float AxisValue)
 {
+    if (!FMath::IsNearlyZero(AxisValue)) {
+        UE_LOG(LogTemp, Warning, TEXT("Mouse Y: %f"), AxisValue);
+    }
+    
     if (FMath::IsNearlyZero(AxisValue)) return;
     TargetLookPitch = FMath::Clamp(
         TargetLookPitch + (-AxisValue) * LookSensitivityPitch,
         -MaxLookPitchDownDeg, +MaxLookPitchUpDeg
     );
 }
+
+/* Toggles developer noclip mode. When enabled, normal game
+   controls are suspended and the character enters free-fly
+   movement. Collision is disabled, movement mode switches to
+   flying, and the mouse cursor is hidden. When disabled,
+   restores all previous collision settings, movement mode,
+   and cursor state. */
+void ABryceCharacter::DevMode(){
+    bDevModeEnabled = !bDevModeEnabled;
+
+    if (bDevModeEnabled) {
+        // Save Postion
+        SavedLocation = GetActorLocation();
+        // Save Rotation
+        SavedRotation = GetControlRotation(); 
+        
+        PrevMoveMode = GetCharacterMovement()->MovementMode;
+        PrevCollision = GetCapsuleComponent()->GetCollisionEnabled();
+
+        GetCapsuleComponent()->SetCollisionEnabled(
+            ECollisionEnabled::NoCollision);
+        GetCharacterMovement()->SetMovementMode(
+            MOVE_Flying);
+
+        if (APlayerController* PC =
+            Cast<APlayerController>(GetController())) {
+            bPrevCursorVisible = PC->bShowMouseCursor;
+            PC->bShowMouseCursor = false;
+            PC->SetInputMode(FInputModeGameOnly());
+            PC->SetIgnoreLookInput(false);   
+            PC->SetIgnoreMoveInput(false); 
+        }
+        bMoving = false;
+        bW = bA = bS = bD = false;
+
+        UE_LOG(LogTemp, Error,
+            TEXT("[DevMode] ENABLED: noclip active"));
+    } else {
+        /* Zero out velocit */ 
+        GetCharacterMovement()->Velocity = FVector::ZeroVector;
+        // Restore Position
+        SetActorLocation(SavedLocation);      
+        if (AController* C = GetController())
+        {
+            // Restore Position
+            C->SetControlRotation(SavedRotation);   
+        
+            GetCapsuleComponent()->SetCollisionEnabled(
+                PrevCollision);
+            GetCharacterMovement()->SetMovementMode(
+                PrevMoveMode);
+
+            if (APlayerController* PC =
+                Cast<APlayerController>(GetController())) {
+                PC->bShowMouseCursor = bPrevCursorVisible;
+                PC->SetInputMode(FInputModeGameOnly());
+                }
+
+            UE_LOG(LogTemp, Error,
+                TEXT("[DevMode] DISABLED: normal controls restored"));
+        }
+    }
+}
+
