@@ -98,8 +98,10 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     IC->BindAxis("TurnCamera", this, &ABryceCharacter::OnTurn);
     IC->BindAxis("LookUp",     this, &ABryceCharacter::OnLookUp);
 
+    /*
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+    */
 
     /* Binds the developer mode toggle key. Pressing the key
    switches between normal gameplay controls and free-fly
@@ -473,7 +475,10 @@ void ABryceCharacter::DevMode(){
         }
         bMoving = false;
         bW = bA = bS = bD = false;
-
+        /* Collision is off */
+        GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+        
         UE_LOG(LogTemp, Error,
             TEXT("[DevMode] ENABLED: noclip active"));
     } else {
@@ -497,6 +502,10 @@ void ABryceCharacter::DevMode(){
                 PC->SetInputMode(FInputModeGameOnly());
                 }
 
+            /* Collision is on */
+            GetCapsuleComponent()->SetCollisionEnabled(PrevCollision);
+            GetCharacterMovement()->SetMovementMode(PrevMoveMode);
+            GetCharacterMovement()->Velocity = FVector::ZeroVector;
             UE_LOG(LogTemp, Error,
                 TEXT("[DevMode] DISABLED: normal controls restored"));
         }
