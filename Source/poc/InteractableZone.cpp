@@ -34,6 +34,7 @@ AInteractableZone::AInteractableZone()
     PromptText->SetupAttachment(TriggerBox);
     PromptText->SetHorizontalAlignment(EHTA_Center);
     PromptText->SetText(FText::FromString(TEXT("Press E.")));
+    PromptText->SetTextRenderColor(FColor::Red);   
     PromptText->SetHiddenInGame(true);
     
     PromptText->SetCollisionEnabled(ECollisionEnabled::NoCollision);

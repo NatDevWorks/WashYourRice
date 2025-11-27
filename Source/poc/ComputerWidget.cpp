@@ -1,6 +1,7 @@
 // ComputerWidget.cpp
 #include "ComputerWidget.h"
 
+#include "AudioMixerBlueprintLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -36,6 +37,7 @@ UComputerWidget::UComputerWidget(const FObjectInitializer& ObjectInitializer)
     ColorPanel = Hex(TEXT("698aaf"));
     ColorLight = Hex(TEXT("f1f1f1"));
     ColorAccent = Hex(TEXT("f0b8b8"));
+	ColorAnswerBoxText = Hex(TEXT("000000")); // The color for the answer input box text
 }
 
 // Converts hex string to FLinearColor from UE5 API
@@ -360,6 +362,7 @@ void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 // Opens File
 void UComputerWidget::LoadFile(EComputerFile FileToShow)
 {
+	FeedbackIcons.Empty();
     if (!FileBodyText) return;
     
     // Clear previous answer boxes and feedback
@@ -368,119 +371,26 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
     if (CodeScroll) { CodeScroll->ClearChildren(); }
     
 	// Create vertical box for code lines
-    UVerticalBox* CodeVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CodeVBox"));
-    CodeScroll->AddChild(CodeVBox);
-    
-	if (FileToShow == EComputerFile::SumCpp)
-    {
-        if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("sum.cpp")));
-        
-        // Add code lines with embedded answer box
-        AddCodeLine(CodeVBox, TEXT("#include <bits/stdc++.h>"));
-        AddCodeLine(CodeVBox, TEXT("using namespace std;\n"));
-        AddCodeLine(CodeVBox, TEXT("int main() {"));
-        AddCodeLine(CodeVBox, TEXT("\tint x = 3;"));
-        AddCodeLine(CodeVBox, TEXT("\tint y = 7;\n"));
-        
-        // Line with answer box
-        UHorizontalBox* AnswerLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-        CodeVBox->AddChildToVerticalBox(AnswerLine);
-        
-        AddCodeSegment(AnswerLine, TEXT("\tint answer = "));
-        UEditableTextBox* AnswerBox = AddAnswerBox(AnswerLine);
-        AnswerBoxes.Add(AnswerBox);
-        AddCodeSegment(AnswerLine, TEXT(";"));
-        
-        AddCodeLine(CodeVBox, TEXT("\n\treturn 0;"));
-        AddCodeLine(CodeVBox, TEXT("}"));
-    }
-    else if (FileToShow == EComputerFile::FibCpp)
-    {
-        if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("fib.cpp")));
-        
-        AddCodeLine(CodeVBox, TEXT("#include <bits/stdc++.h>"));
-        AddCodeLine(CodeVBox, TEXT("using namespace std;\n"));
-        AddCodeLine(CodeVBox, TEXT("int fib(int n) {"));
-        AddCodeLine(CodeVBox, TEXT("\tif (n<=1) return n;"));
-        
-        // First answer line
-        UHorizontalBox* ReturnLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-        CodeVBox->AddChildToVerticalBox(ReturnLine);
-        AddCodeSegment(ReturnLine, TEXT("\treturn "));
-        UEditableTextBox* ReturnBox = AddAnswerBox(ReturnLine);
-        AnswerBoxes.Add(ReturnBox);
-        AddCodeSegment(ReturnLine, TEXT(";"));
-        
-        AddCodeLine(CodeVBox, TEXT("}\n"));
-        AddCodeLine(CodeVBox, TEXT("int main() {"));
-        
-        // Second answer line
-        UHorizontalBox* NLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-        CodeVBox->AddChildToVerticalBox(NLine);
-        AddCodeSegment(NLine, TEXT("\tint n = "));
-        UEditableTextBox* NBox = AddAnswerBox(NLine);
-        AnswerBoxes.Add(NBox);
-        AddCodeSegment(NLine, TEXT(";"));
-        
-        AddCodeLine(CodeVBox, TEXT("\tcout << fib(n);"));
-        AddCodeLine(CodeVBox, TEXT("\treturn 0;"));
-        AddCodeLine(CodeVBox, TEXT("}"));
-    }
-	else if (FileToShow == EComputerFile::FactCpp)
+	UVerticalBox* CodeVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CodeVBox"));
+	CodeScroll->AddChild(CodeVBox);
+
+	// Build selected FileToShow
+	switch (FileToShow)
 	{
-		if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("fact.cpp")));
-		
-		AddCodeLine(CodeVBox, TEXT("#include <bits/stdc++.h>"));
-		AddCodeLine(CodeVBox, TEXT("using namespace std;\n"));
-		AddCodeLine(CodeVBox, TEXT("int fact(int n) {"));
-		AddCodeLine(CodeVBox, TEXT("\tif ( n <= 1 ) return 1;"));
-		
-		// First answer line
-		UHorizontalBox* ReturnLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-		CodeVBox->AddChildToVerticalBox(ReturnLine);
-		AddCodeSegment(ReturnLine, TEXT("\treturn "));
-		UEditableTextBox* ReturnBox = AddAnswerBox(ReturnLine);
-		AnswerBoxes.Add(ReturnBox);
-		AddCodeSegment(ReturnLine, TEXT(";"));
-		AddCodeLine(CodeVBox, TEXT("}\n"));
-		AddCodeLine(CodeVBox, TEXT("int main() {"));
-		
-		// Second answer line
-		UHorizontalBox* NLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-		CodeVBox->AddChildToVerticalBox(NLine);
-		AddCodeSegment(NLine, TEXT("\tint n = "));
-		UEditableTextBox* NBox = AddAnswerBox(NLine);
-		AnswerBoxes.Add(NBox);
-		AddCodeSegment(NLine, TEXT(";"));
-		AddCodeLine(CodeVBox, TEXT("\tcout << fact(n);"));
-		AddCodeLine(CodeVBox, TEXT("\treturn 0;"));
-		AddCodeLine(CodeVBox, TEXT("}"));
-	}
-	else if (FileToShow == EComputerFile::PrimeCpp)
-	{
-		if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("prime.cpp")));
-		AddCodeLine(CodeVBox, TEXT("#include <bits/stdc++.h>"));
-		AddCodeLine(CodeVBox, TEXT("using namespace std;\n"));
-		AddCodeLine(CodeVBox, TEXT("bool isPrime(int n) {"));
-		AddCodeLine(CodeVBox, TEXT("\tif (n <= 1) return false;"));
-		
-		// Answer line
-		UHorizontalBox* ForLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-		CodeVBox->AddChildToVerticalBox(ForLine);
-		AddCodeSegment(ForLine, TEXT("\tfor (int i=2; i < "));
-		UEditableTextBox* Box = AddAnswerBox(ForLine);
-		AnswerBoxes.Add(Box);
-		AddCodeSegment(ForLine, TEXT("; i++) {"));
-		AddCodeLine(CodeVBox, TEXT("\t\tif (n % i == 0) return false;"));
-		AddCodeLine(CodeVBox, TEXT("\t}"));
-		AddCodeLine(CodeVBox, TEXT("\treturn true;"));
-		AddCodeLine(CodeVBox, TEXT("}\n"));
-		AddCodeLine(CodeVBox, TEXT("int main() {"));
-		AddCodeLine(CodeVBox, TEXT("\tint num = 17;"));
-		AddCodeLine(CodeVBox, TEXT("\tif (isPrime(num)) cout << \"Prime\";"));
-		AddCodeLine(CodeVBox, TEXT("\telse cout << \"Not Prime\";"));
-		AddCodeLine(CodeVBox, TEXT("\treturn 0;"));
-		AddCodeLine(CodeVBox, TEXT("}"));
+		case EComputerFile::SumCpp:
+			BuildSumCpp(CodeVBox);
+			break;
+		case EComputerFile::FibCpp:
+			BuildFibCpp(CodeVBox);
+			break;
+		case EComputerFile::FactCpp:
+			BuildFactCpp(CodeVBox);
+			break;
+		case EComputerFile::PrimeCpp:
+			BuildPrimeCpp(CodeVBox);
+			break;
+		default:
+			break;
 	}
 }
 
@@ -513,26 +423,43 @@ void UComputerWidget::AddCodeSegment(UHorizontalBox* Parent, const FString& Code
     HSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
 }
 
-// Sets up the blank fillable box
+// Sets up the blank fillable box - added more functionality in terms of text customizations
 UEditableTextBox* UComputerWidget::AddAnswerBox(UHorizontalBox* Parent)
 {
     UEditableTextBox* AnswerBox = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass());
-    
+
     AnswerBox->SetHintText(FText::FromString(TEXT("???")));
     AnswerBox->SetJustification(ETextJustify::Center);
-    
-    UHorizontalBoxSlot* HSlot = Parent->AddChildToHorizontalBox(AnswerBox);
-    HSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
-    
-    HSlot->SetPadding(FMargin(0.f));
-    
+
+    FEditableTextBoxStyle Style = AnswerBox->WidgetStyle;
+    FSlateFontInfo FontInfo = Style.TextStyle.Font;
+    FontInfo.Size = 24;
+    Style.TextStyle.SetFont(FontInfo);
+    Style.TextStyle.SetColorAndOpacity(FSlateColor(ColorAnswerBoxText));
+    AnswerBox->WidgetStyle = Style;
+
     USizeBox* SizeWrapper = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
     SizeWrapper->SetMinDesiredWidth(150.f);
-    
-    Parent->RemoveChild(AnswerBox);
     SizeWrapper->AddChild(AnswerBox);
-    Parent->AddChild(SizeWrapper);
-    
+
+    UHorizontalBoxSlot* HSlot = Parent->AddChildToHorizontalBox(SizeWrapper);
+    HSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+    HSlot->SetPadding(FMargin(0.f));
+
+    // Add feedback icon next to the box
+    UTextBlock* FeedbackIcon = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    FeedbackIcon->SetText(FText::FromString(TEXT("")));
+    FSlateFontInfo IconFont = FeedbackIcon->GetFont();
+    IconFont.Size = 28;
+    FeedbackIcon->SetFont(IconFont);
+    FeedbackIcon->SetVisibility(ESlateVisibility::Hidden);
+
+    UHorizontalBoxSlot* IconSlot = Parent->AddChildToHorizontalBox(FeedbackIcon);
+    IconSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+    IconSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+
+    FeedbackIcons.Add(FeedbackIcon);
+
     return AnswerBox;
 }
 
@@ -557,8 +484,7 @@ void UComputerWidget::OnResetClicked()
 // On button click check answer
 void UComputerWidget::OnCheckAnswerClicked()
 {
-    bool bCorrect = ValidateAnswers();
-    ShowFeedback(bCorrect);
+    ValidateAnswers();
 }
 
 // "BYPASS" puzzle cheat answer
@@ -583,88 +509,126 @@ bool UComputerWidget::CheckBypass() const
 // Validate the answer put in box
 bool UComputerWidget::ValidateAnswers()
 {
-	if ( CheckBypass() ) { return true; }
+    TArray<bool> BoxResults;
+    bool bAllCorrect = false;
+	
+	if ( CheckBypass() )
+	{
+		for (int32 i = 0; i < AnswerBoxes.Num(); ++i) // Mark all boxes as correct easier than duplicating code below for each question 
+		{
+			BoxResults.Add(true);
+		}
+		ShowFeedback(true, BoxResults);
+		return true;
+	}
 	
     if (CurrentFile == EComputerFile::SumCpp)
     {
         if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
         {
             FString UserAnswer = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
-            UserAnswer = UserAnswer.Replace(TEXT(" "), TEXT("")); // Remove spaces so spaces don't matter
-            
-            return (UserAnswer.Equals(TEXT("x+y"), ESearchCase::IgnoreCase) || 
-                    UserAnswer.Equals(TEXT("y+x"), ESearchCase::IgnoreCase));
+            UserAnswer = UserAnswer.Replace(TEXT(" "), TEXT(""));
+
+            bool bCorrect = (UserAnswer.Equals(TEXT("x+y"), ESearchCase::IgnoreCase) ||
+                           UserAnswer.Equals(TEXT("y+x"), ESearchCase::IgnoreCase));
+            BoxResults.Add(bCorrect);
+            bAllCorrect = bCorrect;
         }
     }
     else if (CurrentFile == EComputerFile::FibCpp)
     {
-        
         if (AnswerBoxes.Num() >= 2 && AnswerBoxes[0] && AnswerBoxes[1])
         {
             FString Answer1 = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
             Answer1 = Answer1.Replace(TEXT(" "), TEXT(""));
-            
+
             FString Answer2 = AnswerBoxes[1]->GetText().ToString().TrimStartAndEnd();
-            
+
             bool bFirstCorrect = (Answer1.Equals(TEXT("fib(n-1)+fib(n-2)"), ESearchCase::IgnoreCase) ||
                                  Answer1.Equals(TEXT("fib(n-2)+fib(n-1)"), ESearchCase::IgnoreCase));
-            
+
             bool bSecondCorrect = Answer2.IsNumeric() && FCString::Atoi(*Answer2) > 0;
-            
-            return bFirstCorrect && bSecondCorrect;
+
+            BoxResults.Add(bFirstCorrect);
+            BoxResults.Add(bSecondCorrect);
+            bAllCorrect = bFirstCorrect && bSecondCorrect;
         }
     }
-	else if (CurrentFile == EComputerFile::FactCpp)
-	{
-		if (AnswerBoxes.Num() >= 2 && AnswerBoxes[0] && AnswerBoxes[1])
-		{
-			FString Answer1 = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
-			Answer1 = Answer1.Replace(TEXT(" "), TEXT(""));
+    else if (CurrentFile == EComputerFile::FactCpp)
+    {
+        if (AnswerBoxes.Num() >= 2 && AnswerBoxes[0] && AnswerBoxes[1])
+        {
+            FString Answer1 = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
+            Answer1 = Answer1.Replace(TEXT(" "), TEXT(""));
 
-			FString Answer2 = AnswerBoxes[1]->GetText().ToString().TrimStartAndEnd();
+            FString Answer2 = AnswerBoxes[1]->GetText().ToString().TrimStartAndEnd();
 
-			bool bFirstCorrect = (Answer1.Equals(TEXT("n*fact(n-1)"), ESearchCase::IgnoreCase) ||
-								  Answer1.Equals(TEXT("fact(n-1)*n"), ESearchCase::IgnoreCase));
+            bool bFirstCorrect = (Answer1.Equals(TEXT("n*fact(n-1)"), ESearchCase::IgnoreCase) ||
+                                 Answer1.Equals(TEXT("fact(n-1)*n"), ESearchCase::IgnoreCase));
 
-			bool bSecondCorrect = Answer2.IsNumeric() && FCString::Atoi(*Answer2) > 0;
-			
-			return bFirstCorrect && bSecondCorrect;
-		}
-	}
-	else if (CurrentFile == EComputerFile::PrimeCpp)
-	{
-		if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
-		{
-			FString UserAnswer = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
-			UserAnswer = UserAnswer.Replace(TEXT(" "), TEXT(""));
+            bool bSecondCorrect = Answer2.IsNumeric() && FCString::Atoi(*Answer2) > 0;
 
-			return UserAnswer.Equals(TEXT("n"), ESearchCase::IgnoreCase);
-		}
-   }
- 
-    return false;
+            BoxResults.Add(bFirstCorrect);
+            BoxResults.Add(bSecondCorrect);
+            bAllCorrect = bFirstCorrect && bSecondCorrect;
+        }
+    }
+    else if (CurrentFile == EComputerFile::PrimeCpp)
+    {
+        if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
+        {
+            FString UserAnswer = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
+            UserAnswer = UserAnswer.Replace(TEXT(" "), TEXT(""));
+
+            bool bCorrect = UserAnswer.Equals(TEXT("n"), ESearchCase::IgnoreCase);
+            BoxResults.Add(bCorrect);
+            bAllCorrect = bCorrect;
+        }
+    }
+
+    ShowFeedback(bAllCorrect, BoxResults);
+    return bAllCorrect;
 }
 
 // The text that says correct/incorrect answer, just using an asic character for the checkmark and X
-void UComputerWidget::ShowFeedback(bool bCorrect)
+void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults)
 {
     if (!FeedbackText) return;
-    
+
+    // Individual Box feedback icons
+    for (int32 i = 0; i < BoxResults.Num() && i < FeedbackIcons.Num(); i++)
+    {
+        if (FeedbackIcons[i])
+        {
+            if (BoxResults[i])
+            {
+                FeedbackIcons[i]->SetText(FText::FromString(TEXT("✓")));
+                FeedbackIcons[i]->SetColorAndOpacity(FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+            }
+            else
+            {
+                FeedbackIcons[i]->SetText(FText::FromString(TEXT("✗")));
+                FeedbackIcons[i]->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+            }
+            FeedbackIcons[i]->SetVisibility(ESlateVisibility::Visible);
+        }
+    }
+	
     if (bCorrect)
     {
         FeedbackText->SetText(FText::FromString(TEXT("✓ Correct!")));
         FeedbackText->SetColorAndOpacity(FLinearColor(0.2f, 1.f, 0.3f, 1.f)); // Green
-		
-		// Updates and saves Puzzle Progress
-		if (static_cast<int8>(CurrentFile) == CurrentProgress)
-		{
-			CurrentProgress++;
-			SaveProgress();
-		}
+    	
+    	// Updates and saves Puzzle Progress
+    	if (static_cast<int8>(CurrentFile) == CurrentProgress)
+    	{
+    		CurrentProgress++;
+    		SaveProgress();
+    	}
     }
     else
     {
-        FeedbackText->SetText(FText::FromString(TEXT("✗ Incorrect. Try again!")));
+        FeedbackText->SetText(FText::FromString(TEXT("✗ Incorrect.")));
         FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f)); // Red
     }
 }
