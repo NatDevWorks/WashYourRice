@@ -25,6 +25,7 @@
 #include "Fonts/SlateFontInfo.h"
 #include "FileButtonWidget.h"
 #include "GameFramework/SaveGame.h"
+#include "BryceCharacter.h"
 
 static const int32 Z_OVERLAY = 100;
 
@@ -120,6 +121,13 @@ void UComputerWidget::CloseComputer()
         FInputModeGameOnly GameOnly;
         PC->SetInputMode(GameOnly);
         PC->bShowMouseCursor = false;
+    	
+    	// turn crosshair back on when UI closes
+    	if (APawn* P = PC->GetPawn())
+    	{
+    		if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
+    			BC->CrosshairOn();
+    	}
     }
 }
 

@@ -136,16 +136,9 @@ void AInteractableZone::CloseUI(APlayerController* PC)
         ActiveWidget->RemoveFromParent();
         ActiveWidget = nullptr;
     }
-
-    // turn crosshair back on when UI closes
+    
     if (PC)
     {
-        if (APawn* P = PC->GetPawn())
-        {
-            if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
-                BC->CrosshairOn();
-        }
-
         PC->bShowMouseCursor = true;
         PC->SetInputMode(FInputModeGameOnly());
     }
