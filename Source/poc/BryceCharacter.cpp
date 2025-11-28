@@ -1,8 +1,10 @@
+
 #include "BryceCharacter.h"
 
 #include "Camera/CameraComponent.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "DrawDebugHelpers.h"
@@ -70,9 +72,27 @@ void ABryceCharacter::BeginPlay()
     }
 }
 
+void ABryceCharacter::CrosshairOff()
+{
+    if (CrosshairInstance)
+        CrosshairInstance->SetCrosshairVisible(false);
+}
+
+void ABryceCharacter::CrosshairOn()
+{
+    if (CrosshairInstance)
+        CrosshairInstance->SetCrosshairVisible(true);
+}
+
+void ABryceCharacter::SetComputerUIOpen(bool bOpen)
+{
+    bIsComputerOpen = bOpen;
+    RefreshCrosshairVisibility();
+}
+
 void ABryceCharacter::RefreshCrosshairVisibility()
 {
-    const bool bUIBlockingAim = bIsPhoneOpen /* or ComputerWidgetOpen */ ;
+    const bool bUIBlockingAim = bIsPhoneOpen /* or ComputerWidgetOpen */ || bIsComputerOpen;
     if (CrosshairInstance)
         CrosshairInstance->SetCrosshairVisible(!bUIBlockingAim);
 }
@@ -186,7 +206,39 @@ float ABryceCharacter::ComputeFaceYawFromApproach(AInteractableZone* Zone, const
     }
 
     const FVector WorldTowardFace = T.TransformVectorNoScale(LocalFaceNormal);
-    return WorldTowardFace.Rotation().Yaw;
+    return (-WorldTowardFace).Rotation().Yaw;
+}
+
+bool ABryceCharacter::GetZoneDockFromPlayerSide(const AInteractableZone* Zone, FVector& OutPos, float& OutYaw) const
+{
+    if (!Zone) return false;
+
+    const UBoxComponent* Box = Zone->FindComponentByClass<UBoxComponent>();
+    if (!Box) return false;
+
+    const FTransform T = Box->GetComponentTransform();
+    const FVector    Ext = Box->GetScaledBoxExtent();
+
+    const FVector PlayerLocal = T.InverseTransformPositionNoScale(GetActorLocation());
+
+    const float ax = FMath::Abs(PlayerLocal.X);
+    const float ay = FMath::Abs(PlayerLocal.Y);
+    const int   Axis = (ax >= ay) ? 0 : 1;
+    const float Sign = (Axis == 0 ? (PlayerLocal.X >= 0.f ? 1.f : -1.f)
+                                  : (PlayerLocal.Y >= 0.f ? 1.f : -1.f));
+
+    FVector FaceCenterLocal(0,0,0); FaceCenterLocal[Axis] = Sign * Ext[Axis];
+    const FVector FaceCenterWorld = T.TransformPositionNoScale(FaceCenterLocal);
+
+    FVector FaceNormalLocal(0,0,0); FaceNormalLocal[Axis] = Sign;
+    const FVector FaceNormalWorld = T.TransformVectorNoScale(FaceNormalLocal).GetSafeNormal();
+
+    FVector Dock = FaceCenterWorld - FaceNormalWorld * FMath::Max(0.0f, ZoneOverlapDepth);
+    Dock.Z = GetActorLocation().Z;
+
+    OutYaw = (-FaceNormalWorld).Rotation().Yaw;  // face into the face, prevents 180 flip
+    OutPos = Dock;
+    return true;
 }
 
 void ABryceCharacter::ClickInteract()
@@ -198,28 +250,43 @@ void ABryceCharacter::ClickInteract()
     }
 
     TArray<AActor*> Ignore;
-    if (AInteractableZone* CurrentZone = GetOverlappedZone())
     {
-        Ignore.Add(CurrentZone);
+        TArray<AActor*> Overlaps;
+        GetOverlappingActors(Overlaps, AInteractableZone::StaticClass());
+        for (AActor* A : Overlaps)
+        {
+            Ignore.Add(A);
+        }
     }
 
     FHitResult Hit;
     if (!TraceCenter(Hit, Ignore)) return;
 
-    AInteractableZone* ClickedZone = Cast<AInteractableZone>(Hit.GetActor());
-    if (!ClickedZone) return;
+    AInteractableZone* Zone = Cast<AInteractableZone>(Hit.GetActor());
+    if (!Zone) return;
 
-    FVector Dest = ClickedZone->GetActorLocation();
-    Dest.Z = GetActorLocation().Z;
+    FVector DockPos;
+    float   DockYaw = GetControlRotation().Yaw;
 
-    ActiveMoveZone    = ClickedZone;
-    ApproachDirWorld  = ActiveMoveZone->GetActorLocation() - GetActorLocation(); // ZONE -> PLAYER
+    if (!GetZoneDockFromPlayerSide(Zone, DockPos, DockYaw))
+    {
+        DockPos = Zone->GetActorLocation();
+        DockPos.Z = GetActorLocation().Z;
 
-    FVector ToDest = Dest - GetActorLocation(); ToDest.Z = 0.f;
+        FVector ToZone = Zone->GetActorLocation() - GetActorLocation();
+        ToZone.Z = 0.f;
+        DockYaw = ToZone.IsNearlyZero() ? GetControlRotation().Yaw : ToZone.Rotation().Yaw;
+    }
+
+    ActiveMoveZone = Zone;
+
+    ApproachDirWorld = FRotationMatrix(FRotator(0.f, DockYaw, 0.f)).GetUnitAxis(EAxis::X);
+    ArrivalYawDeg    = DockYaw;
+
+    FVector ToDest = DockPos - GetActorLocation(); ToDest.Z = 0.f;
     TravelYawDeg   = ToDest.IsNearlyZero() ? GetControlRotation().Yaw : ToDest.Rotation().Yaw;
-    ArrivalYawDeg  = ComputeFaceYawFromApproach(ActiveMoveZone, ApproachDirWorld);
 
-    MoveTarget         = Dest;
+    MoveTarget         = DockPos;
     bMoving            = true;
     bRequireKeyRepress = true;
     bW=bA=bS=bD=false;
