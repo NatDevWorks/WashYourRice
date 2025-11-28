@@ -15,6 +15,8 @@
 #include "CrosshairWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "InteractableZone.h"
+#include "RadarEnemy.h"
+#include "RadarWidget.h"
 
 ABryceCharacter::ABryceCharacter()
 {
@@ -92,7 +94,7 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
 
 void ABryceCharacter::RefreshCrosshairVisibility()
 {
-    const bool bUIBlockingAim = bIsPhoneOpen /* or ComputerWidgetOpen */ || bIsComputerOpen;
+    const bool bUIBlockingAim = bIsPhoneOpen /* or ComputerWidgetOpen */ || bIsComputerOpen || bIsRadarOpen;
     if (CrosshairInstance)
         CrosshairInstance->SetCrosshairVisible(!bUIBlockingAim);
 }
@@ -114,6 +116,8 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     IC->BindAction("ClickInteract", IE_Pressed, this, &ABryceCharacter::ClickInteract);
     IC->BindAction("CancelMove",    IE_Pressed, this, &ABryceCharacter::CancelMove);
+
+    IC->BindAction("Interact", IE_Pressed, this, &ABryceCharacter::InteractPressed);
 
     IC->BindAxis("TurnCamera", this, &ABryceCharacter::OnTurn);
     IC->BindAxis("LookUp",     this, &ABryceCharacter::OnLookUp);
@@ -241,6 +245,39 @@ bool ABryceCharacter::GetZoneDockFromPlayerSide(const AInteractableZone* Zone, F
     return true;
 }
 
+bool ABryceCharacter::GetDockFromBox(const UBoxComponent* Box, FVector& OutPos, float& OutYaw) const
+{
+    if (!Box) return false;
+
+    const FTransform T = Box->GetComponentTransform();
+    const FVector    Ext = Box->GetScaledBoxExtent();
+
+    const FVector PlayerLocal = T.InverseTransformPositionNoScale(GetActorLocation());
+
+    const float ax = FMath::Abs(PlayerLocal.X);
+    const float ay = FMath::Abs(PlayerLocal.Y);
+    const int   Axis = (ax >= ay) ? 0 : 1;
+    const float Sign = (Axis == 0 ? (PlayerLocal.X >= 0.f ? 1.f : -1.f)
+                                  : (PlayerLocal.Y >= 0.f ? 1.f : -1.f));
+
+    FVector FaceCenterLocal(0,0,0); FaceCenterLocal[Axis] = Sign * Ext[Axis];
+    const FVector FaceCenterWorld = T.TransformPositionNoScale(FaceCenterLocal);
+
+    FVector FaceNormalLocal(0,0,0); FaceNormalLocal[Axis] = Sign;
+    const FVector FaceNormalWorld = T.TransformVectorNoScale(FaceNormalLocal).GetSafeNormal();
+
+    float CapR, CapH;
+    GetCapsuleComponent()->GetScaledCapsuleSize(CapR, CapH);
+    const float Epsilon = FMath::Clamp(ZoneOverlapDepth, 0.f, CapR - 0.1f);
+
+    FVector Dock = FaceCenterWorld + FaceNormalWorld * FMath::Max(0.f, CapR - Epsilon);
+    Dock.Z = GetActorLocation().Z;
+
+    OutYaw = (-FaceNormalWorld).Rotation().Yaw;
+    OutPos = Dock;
+    return true;
+}
+
 void ABryceCharacter::ClickInteract()
 {
     if (APlayerController* PC = Cast<APlayerController>(GetController()))
@@ -262,23 +299,69 @@ void ABryceCharacter::ClickInteract()
     FHitResult Hit;
     if (!TraceCenter(Hit, Ignore)) return;
 
-    AInteractableZone* Zone = Cast<AInteractableZone>(Hit.GetActor());
-    if (!Zone) return;
+    if (AInteractableZone* Zone = Cast<AInteractableZone>(Hit.GetActor()))
+    {
+        FVector DockPos;
+        float   DockYaw = GetControlRotation().Yaw;
+
+        if (!GetZoneDockFromPlayerSide(Zone, DockPos, DockYaw))
+        {
+            DockPos = Zone->GetActorLocation();
+            DockPos.Z = GetActorLocation().Z;
+
+            FVector ToZone = Zone->GetActorLocation() - GetActorLocation();
+            ToZone.Z = 0.f;
+            DockYaw = ToZone.IsNearlyZero() ? GetControlRotation().Yaw : ToZone.Rotation().Yaw;
+        }
+
+        ActiveMoveZone = Zone;
+
+        ApproachDirWorld = FRotationMatrix(FRotator(0.f, DockYaw, 0.f)).GetUnitAxis(EAxis::X);
+        ArrivalYawDeg    = DockYaw;
+
+        FVector ToDest = DockPos - GetActorLocation(); ToDest.Z = 0.f;
+        TravelYawDeg   = ToDest.IsNearlyZero() ? GetControlRotation().Yaw : ToDest.Rotation().Yaw;
+
+        MoveTarget         = DockPos;
+        bMoving            = true;
+        bRequireKeyRepress = true;
+        bW=bA=bS=bD=false;
+        return;
+    }
+}
+
+void ABryceCharacter::InteractPressed()
+{
+    if (bIsRadarOpen) return;
+
+    FHitResult Hit;
+    if (!TraceCenter(Hit, {})) return;
+
+    ARadarEnemy* Radar = nullptr;
+    if (Hit.GetActor())
+    {
+        Radar = Cast<ARadarEnemy>(Hit.GetActor());
+        if (!Radar && Hit.GetComponent())
+        {
+            Radar = Cast<ARadarEnemy>(Hit.GetComponent()->GetOwner());
+        }
+    }
+    if (!Radar) return;
 
     FVector DockPos;
     float   DockYaw = GetControlRotation().Yaw;
 
-    if (!GetZoneDockFromPlayerSide(Zone, DockPos, DockYaw))
+    if (!GetDockFromBox(Radar->InteractBox, DockPos, DockYaw))
     {
-        DockPos = Zone->GetActorLocation();
+        DockPos = Radar->GetActorLocation();
         DockPos.Z = GetActorLocation().Z;
 
-        FVector ToZone = Zone->GetActorLocation() - GetActorLocation();
-        ToZone.Z = 0.f;
-        DockYaw = ToZone.IsNearlyZero() ? GetControlRotation().Yaw : ToZone.Rotation().Yaw;
+        FVector ToR = Radar->GetActorLocation() - GetActorLocation();
+        ToR.Z = 0.f;
+        DockYaw = ToR.IsNearlyZero() ? GetControlRotation().Yaw : ToR.Rotation().Yaw;
     }
 
-    ActiveMoveZone = Zone;
+    PendingRadarEnemy = Radar;
 
     ApproachDirWorld = FRotationMatrix(FRotator(0.f, DockYaw, 0.f)).GetUnitAxis(EAxis::X);
     ArrivalYawDeg    = DockYaw;
@@ -329,16 +412,63 @@ void ABryceCharacter::UpdateRotations(float DT)
     C->SetControlRotation(NewRot);
 }
 
+void ABryceCharacter::OpenRadarUI(APlayerController* PC)
+{
+    if (!PC || bIsRadarOpen || !RadarWidgetClass) return;
+
+    RadarWidgetInstance = CreateWidget<URadarWidget>(PC, RadarWidgetClass);
+    if (!RadarWidgetInstance) return;
+
+    RadarWidgetInstance->OnClosed.AddDynamic(this, &ABryceCharacter::HandleRadarClosed);
+    RadarWidgetInstance->AddToViewport(10);
+
+    bIsRadarOpen = true;
+    RefreshCrosshairVisibility();
+
+    PC->bShowMouseCursor = true;
+    FInputModeUIOnly Mode;
+    Mode.SetWidgetToFocus(RadarWidgetInstance->TakeWidget());
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    PC->SetInputMode(Mode);
+}
+
+void ABryceCharacter::CloseRadarUI(APlayerController* PC)
+{
+    if (RadarWidgetInstance)
+    {
+        RadarWidgetInstance->RemoveFromParent();
+        RadarWidgetInstance = nullptr;
+    }
+    bIsRadarOpen = false;
+    RefreshCrosshairVisibility();
+
+    if (PC)
+    {
+        PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen);
+        PC->SetInputMode(FInputModeGameOnly());
+    }
+}
+
+void ABryceCharacter::HandleRadarClosed()
+{
+    if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    {
+        CloseRadarUI(PC);
+    }
+}
+
 void ABryceCharacter::Tick(float DT)
 {
     Super::Tick(DT);
 
     if (APlayerController* PC0 = Cast<APlayerController>(GetController()))
     {
-        const bool WantCursor = bIsPhoneOpen;
+        const bool WantCursor = bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen;
         if (PC0->bShowMouseCursor != WantCursor)
             PC0->bShowMouseCursor = WantCursor;
     }
+
+    RefreshCrosshairVisibility();
 
     UpdateRotations(DT);
 
@@ -385,7 +515,7 @@ void ABryceCharacter::Tick(float DT)
 
                 if (APlayerController* PC = Cast<APlayerController>(GetController()))
                 {
-                    PC->bShowMouseCursor = false;
+                    PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen);
                     PC->SetInputMode(FInputModeGameOnly());
                 }
 
@@ -409,7 +539,7 @@ void ABryceCharacter::Tick(float DT)
 
             if (APlayerController* PC = Cast<APlayerController>(GetController()))
             {
-                PC->bShowMouseCursor = false;
+                PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen);
                 PC->SetInputMode(FInputModeGameOnly());
             }
 
@@ -419,6 +549,15 @@ void ABryceCharacter::Tick(float DT)
                 Final.Yaw   = BaseYawDeg;
                 Final.Pitch = IdlePitch;
                 C->SetControlRotation(Final);
+            }
+
+            if (PendingRadarEnemy)
+            {
+                if (APlayerController* PC = Cast<APlayerController>(GetController()))
+                {
+                    OpenRadarUI(PC);
+                }
+                PendingRadarEnemy = nullptr;
             }
 
             return;

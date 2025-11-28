@@ -44,26 +44,25 @@ public:
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 private:
-	FTimerHandle GarbleTimer;
 	bool bLocked = false;
 	float TargetFreq = 0.f;
 	float CurrentFreq = 0.5f;
 	FString LockedCode;
 	int32 TotalLen = 120;
 	int32 CodeLen = 6;
-	float MinInterval = 0.02f;
-	float MaxInterval = 0.12f;
-	float LockThresh = 0.02f;
-
-	void StartGarbleTimer(float Interval);
-	void StopGarbleTimer();
-	void TickGarble();
+	float MinInterval = 0.01f;
+	float MaxInterval = 0.35f;
+	float LockThresh = 0.0001f;      // exact match after 2-dec rounding
+	float SlowRadius = 0.18f;
+	float GarbleAccum = 0.f;
 
 	void SetFreqLabel();
 	void BuildRandomRow();
 	void BuildLockedRow();
+	FString RandBits(int32 Count) const;
 
 	UFUNCTION()
 	void OnSliderChanged(float Val);
@@ -72,5 +71,9 @@ private:
 	void OnSubmit();
 
 	void ResetPuzzle();
-	FString RandBits(int32 Count) const;
+
+	static FORCEINLINE float Round2(float X)
+	{
+		return static_cast<float>(FMath::RoundToInt(X * 100.f)) / 100.f;
+	}
 };

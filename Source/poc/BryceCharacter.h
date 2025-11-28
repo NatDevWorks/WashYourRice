@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -9,6 +10,9 @@
 class USpringArmComponent;
 class AInteractableZone;
 class UCrosshairWidget;
+class ARadarEnemy;
+class URadarWidget;
+class UBoxComponent;
 
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
@@ -66,6 +70,7 @@ protected:
     float   TravelYawDeg  = 0.f;
 
     void ClickInteract();
+    void InteractPressed();
     void CancelMove();
     bool TraceCenter(FHitResult& OutHit, const TArray<AActor*>& ActorsToIgnore = {}) const;
     void UpdateRotations(float DT);
@@ -106,4 +111,24 @@ protected:
     float ArrivalYawDeg = 0.f;
     
     bool bIsComputerOpen = false;
+
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    TSubclassOf<URadarWidget> RadarWidgetClass;
+
+    UPROPERTY()
+    URadarWidget* RadarWidgetInstance = nullptr;
+
+    UPROPERTY()
+    bool bIsRadarOpen = false;
+
+    UPROPERTY()
+    ARadarEnemy* PendingRadarEnemy = nullptr;
+
+    bool GetDockFromBox(const UBoxComponent* Box, FVector& OutPos, float& OutYaw) const;
+
+    void OpenRadarUI(class APlayerController* PC);
+    void CloseRadarUI(class APlayerController* PC);
+
+    UFUNCTION()
+    void HandleRadarClosed();
 };

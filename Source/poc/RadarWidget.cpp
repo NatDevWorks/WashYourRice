@@ -3,144 +3,159 @@
 #include "Components/Slider.h"
 #include "Components/EditableTextBox.h"
 #include "Components/Button.h"
-#include "Kismet/KismetMathLibrary.h"
-#include "TimerManager.h"
 
 void URadarWidget::NativeConstruct()
 {
-    Super::NativeConstruct();
+	Super::NativeConstruct();
 
-    TargetFreq = FMath::FRand();
-    CurrentFreq = 0.5f;
-    if (TunerSlider) { TunerSlider->SetValue(CurrentFreq); TunerSlider->OnValueChanged.AddDynamic(this, &URadarWidget::OnSliderChanged); }
-    if (SubmitButton) { SubmitButton->OnClicked.AddDynamic(this, &URadarWidget::OnSubmit); }
-    if (AnswerBox) { AnswerBox->SetText(FText::GetEmpty()); }
+	TargetFreq = Round2(FMath::FRand());
+	CurrentFreq = Round2(0.50f);
+	GarbleAccum = 0.f;
 
-    bLocked = false;
-    SetFreqLabel();
-    BuildRandomRow();
-    StartGarbleTimer(MaxInterval);
+	if (TunerSlider)
+	{
+		TunerSlider->SetValue(CurrentFreq);
+		TunerSlider->OnValueChanged.AddDynamic(this, &URadarWidget::OnSliderChanged);
+	}
+	if (SubmitButton)
+	{
+		SubmitButton->OnClicked.AddDynamic(this, &URadarWidget::OnSubmit);
+	}
+	if (AnswerBox)
+	{
+		AnswerBox->SetText(FText::GetEmpty());
+	}
+
+	bLocked = false;
+	SetFreqLabel();
+	BuildRandomRow();
 }
 
 void URadarWidget::NativeDestruct()
 {
-    StopGarbleTimer();
-    Super::NativeDestruct();
+	Super::NativeDestruct();
 }
 
-void URadarWidget::StartGarbleTimer(float Interval)
+void URadarWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
-    StopGarbleTimer();
-    if (!bLocked)
-    {
-        GetWorld()->GetTimerManager().SetTimer(GarbleTimer, this, &URadarWidget::TickGarble, Interval, true);
-    }
-}
+	Super::NativeTick(MyGeometry, InDeltaTime);
 
-void URadarWidget::StopGarbleTimer()
-{
-    GetWorld()->GetTimerManager().ClearTimer(GarbleTimer);
-}
+	if (bLocked)
+		return;
 
-void URadarWidget::TickGarble()
-{
-    if (bLocked) return;
-    BuildRandomRow();
+	const float Diff = FMath::Abs(CurrentFreq - TargetFreq);
+
+	if (Diff <= LockThresh)
+	{
+		bLocked = true;
+		LockedCode = RandBits(CodeLen);
+		BuildLockedRow();
+		return;
+	}
+
+	const float t = FMath::Clamp(Diff / SlowRadius, 0.f, 1.f);
+	const float s = FMath::SmoothStep(0.f, 1.f, t);
+	const float Interval = FMath::Lerp(MinInterval, MaxInterval, 1.f - s);
+
+	GarbleAccum += InDeltaTime;
+	if (GarbleAccum >= Interval)
+	{
+		GarbleAccum -= Interval;
+		BuildRandomRow();
+	}
 }
 
 void URadarWidget::SetFreqLabel()
 {
-    if (FreqText)
-    {
-        FreqText->SetText(FText::FromString(FString::Printf(TEXT("freq: %.3f"), CurrentFreq)));
-    }
+	if (FreqText)
+	{
+		FreqText->SetText(FText::FromString(FString::Printf(TEXT("freq: %.2f"), CurrentFreq)));
+	}
 }
 
 FString URadarWidget::RandBits(int32 Count) const
 {
-    FString S; S.Reserve(Count);
-    for (int32 i=0;i<Count;++i) S.AppendChar(FMath::RandBool() ? TEXT('1') : TEXT('0'));
-    return S;
+	FString S; S.Reserve(Count);
+	for (int32 i = 0; i < Count; ++i) S.AppendChar(FMath::RandBool() ? TEXT('1') : TEXT('0'));
+	return S;
 }
 
 void URadarWidget::BuildRandomRow()
 {
-    if (!LeftText || !RightText || !HighlightText) return;
+	if (!LeftText || !RightText || !HighlightText) return;
 
-    const int32 mid = TotalLen/2;
-    const int32 leftLen = mid - (CodeLen/2);
-    const int32 rightLen = TotalLen - leftLen - CodeLen;
+	const int32 mid = TotalLen / 2;
+	const int32 leftLen = mid - (CodeLen / 2);
+	const int32 rightLen = TotalLen - leftLen - CodeLen;
 
-    FString left = RandBits(leftLen);
-    FString code = RandBits(CodeLen);
-    FString right = RandBits(rightLen);
+	const FString left = RandBits(leftLen);
+	const FString code = RandBits(CodeLen);
+	const FString right = RandBits(rightLen);
 
-    LeftText->SetText(FText::FromString(left));
-    HighlightText->SetText(FText::FromString(code));
-    RightText->SetText(FText::FromString(right));
+	LeftText->SetText(FText::FromString(left));
+	HighlightText->SetText(FText::FromString(code));
+	RightText->SetText(FText::FromString(right));
 }
 
 void URadarWidget::BuildLockedRow()
 {
-    if (!LeftText || !RightText || !HighlightText) return;
+	if (!LeftText || !RightText || !HighlightText) return;
 
-    const int32 mid = TotalLen/2;
-    const int32 leftLen = mid - (CodeLen/2);
-    const int32 rightLen = TotalLen - leftLen - CodeLen;
+	const int32 mid = TotalLen / 2;
+	const int32 leftLen = mid - (CodeLen / 2);
+	const int32 rightLen = TotalLen - leftLen - CodeLen;
 
-    FString left = RandBits(leftLen);
-    FString right = RandBits(rightLen);
+	const FString left = RandBits(leftLen);
+	const FString right = RandBits(rightLen);
 
-    LeftText->SetText(FText::FromString(left));
-    HighlightText->SetText(FText::FromString(LockedCode));
-    RightText->SetText(FText::FromString(right));
+	LeftText->SetText(FText::FromString(left));
+	HighlightText->SetText(FText::FromString(LockedCode));
+	RightText->SetText(FText::FromString(right));
 }
 
 void URadarWidget::OnSliderChanged(float Val)
 {
-    CurrentFreq = Val;
-    SetFreqLabel();
+	CurrentFreq = Round2(Val);
+	SetFreqLabel();
 
-    const float diff = FMath::Abs(CurrentFreq - TargetFreq);
-    const float t = FMath::Clamp(diff / 0.5f, 0.f, 1.f);
-    const float interval = FMath::Lerp(MinInterval, MaxInterval, t);
-
-    if (!bLocked)
-    {
-        StartGarbleTimer(interval);
-        if (diff <= LockThresh)
-        {
-            bLocked = true;
-            StopGarbleTimer();
-            LockedCode = RandBits(CodeLen);
-            BuildLockedRow();
-        }
-    }
+	if (bLocked)
+	{
+		const float Diff = FMath::Abs(CurrentFreq - TargetFreq);
+		if (Diff > LockThresh)
+		{
+			bLocked = false;
+			LockedCode.Empty();
+			GarbleAccum = 0.f;
+		}
+	}
 }
 
 void URadarWidget::OnSubmit()
 {
-    if (!AnswerBox) return;
-    FString in = AnswerBox->GetText().ToString();
-    in.TrimStartAndEndInline();
-    in = in.Replace(TEXT(" "), TEXT(""));
-    const bool ok = (bLocked && in.Len()==CodeLen && in == LockedCode);
-    if (ok)
-    {
-        OnClosed.Broadcast();
-    }
-    else
-    {
-        ResetPuzzle();
-    }
+	if (!AnswerBox) return;
+
+	FString in = AnswerBox->GetText().ToString();
+	in.TrimStartAndEndInline();
+	in = in.Replace(TEXT(" "), TEXT(""));
+
+	const bool ok = (bLocked && in.Len() == CodeLen && in == LockedCode);
+	if (ok)
+	{
+		OnClosed.Broadcast();
+	}
+	else
+	{
+		ResetPuzzle();
+	}
 }
 
 void URadarWidget::ResetPuzzle()
 {
-    bLocked = false;
-    TargetFreq = FMath::FRand();
-    LockedCode.Empty();
-    if (AnswerBox) AnswerBox->SetText(FText::GetEmpty());
-    BuildRandomRow();
-    StartGarbleTimer(MaxInterval);
+	bLocked = false;
+	TargetFreq = Round2(FMath::FRand());
+	LockedCode.Empty();
+	GarbleAccum = 0.f;
+	if (AnswerBox) AnswerBox->SetText(FText::GetEmpty());
+	BuildRandomRow();
+	SetFreqLabel();
 }
