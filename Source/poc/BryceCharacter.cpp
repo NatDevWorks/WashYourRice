@@ -316,7 +316,10 @@ void ABryceCharacter::Tick(float DT)
             {
                 MoveDir.Normalize();
                 AddMovementInput(MoveDir, 1.f);
-            }
+            } else {
+                  // Stops gliding
+                  GetCharacterMovement()->Velocity = FVector::ZeroVector;
+             }
         }
 
         return; 
