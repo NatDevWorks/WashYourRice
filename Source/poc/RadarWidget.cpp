@@ -138,6 +138,13 @@ void URadarWidget::OnSubmit()
 	in.TrimStartAndEndInline();
 	in = in.Replace(TEXT(" "), TEXT(""));
 
+	// bypass cheat
+	if (in.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
+	{
+		OnClosed.Broadcast();
+		return;
+	}
+
 	const bool ok = (bLocked && in.Len() == CodeLen && in == LockedCode);
 	if (ok)
 	{

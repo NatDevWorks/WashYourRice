@@ -299,22 +299,87 @@ void ABryceCharacter::ClickInteract()
     FHitResult Hit;
     if (!TraceCenter(Hit, Ignore)) return;
 
-    if (AInteractableZone* Zone = Cast<AInteractableZone>(Hit.GetActor()))
+    ARadarEnemy* Radar = nullptr;
+    if (Hit.GetActor())
+    {
+        Radar = Cast<ARadarEnemy>(Hit.GetActor());
+        if (!Radar && Hit.GetComponent())
+        {
+            Radar = Cast<ARadarEnemy>(Hit.GetComponent()->GetOwner());
+        }
+    }
+
+    if (!Radar)
+    {
+        if (AInteractableZone* Zone = Cast<AInteractableZone>(Hit.GetActor()))
+        {
+            TArray<AActor*> Ignore2 = Ignore;
+            Ignore2.Add(Zone);
+
+            FHitResult Hit2;
+            if (TraceCenter(Hit2, Ignore2))
+            {
+                if (Hit2.GetActor())
+                {
+                    Radar = Cast<ARadarEnemy>(Hit2.GetActor());
+                    if (!Radar && Hit2.GetComponent())
+                    {
+                        Radar = Cast<ARadarEnemy>(Hit2.GetComponent()->GetOwner());
+                    }
+                }
+            }
+
+            if (!Radar)
+            {
+                FVector DockPos;
+                float   DockYaw = GetControlRotation().Yaw;
+
+                if (!GetZoneDockFromPlayerSide(Zone, DockPos, DockYaw))
+                {
+                    DockPos = Zone->GetActorLocation();
+                    DockPos.Z = GetActorLocation().Z;
+
+                    FVector ToZone = Zone->GetActorLocation() - GetActorLocation();
+                    ToZone.Z = 0.f;
+                    DockYaw = ToZone.IsNearlyZero() ? GetControlRotation().Yaw : ToZone.Rotation().Yaw;
+                }
+
+                ActiveMoveZone = Zone;
+
+                ApproachDirWorld = FRotationMatrix(FRotator(0.f, DockYaw, 0.f)).GetUnitAxis(EAxis::X);
+                ArrivalYawDeg    = DockYaw;
+
+                FVector ToDest = DockPos - GetActorLocation(); ToDest.Z = 0.f;
+                TravelYawDeg   = ToDest.IsNearlyZero() ? GetControlRotation().Yaw : ToDest.Rotation().Yaw;
+
+                MoveTarget         = DockPos;
+                bMoving            = true;
+                bRequireKeyRepress = true;
+                bW=bA=bS=bD=false;
+                return;
+            }
+        }
+        else
+        {
+            return;
+        }
+    }
+
     {
         FVector DockPos;
         float   DockYaw = GetControlRotation().Yaw;
 
-        if (!GetZoneDockFromPlayerSide(Zone, DockPos, DockYaw))
+        if (!GetDockFromBox(Radar->InteractBox, DockPos, DockYaw))
         {
-            DockPos = Zone->GetActorLocation();
+            DockPos = Radar->GetActorLocation();
             DockPos.Z = GetActorLocation().Z;
 
-            FVector ToZone = Zone->GetActorLocation() - GetActorLocation();
-            ToZone.Z = 0.f;
-            DockYaw = ToZone.IsNearlyZero() ? GetControlRotation().Yaw : ToZone.Rotation().Yaw;
+            FVector ToR = Radar->GetActorLocation() - GetActorLocation();
+            ToR.Z = 0.f;
+            DockYaw = ToR.IsNearlyZero() ? GetControlRotation().Yaw : ToR.Rotation().Yaw;
         }
 
-        ActiveMoveZone = Zone;
+        PendingRadarEnemy = Radar;
 
         ApproachDirWorld = FRotationMatrix(FRotator(0.f, DockYaw, 0.f)).GetUnitAxis(EAxis::X);
         ArrivalYawDeg    = DockYaw;
@@ -329,6 +394,7 @@ void ABryceCharacter::ClickInteract()
         return;
     }
 }
+
 
 void ABryceCharacter::InteractPressed()
 {
@@ -361,6 +427,18 @@ void ABryceCharacter::InteractPressed()
         DockYaw = ToR.IsNearlyZero() ? GetControlRotation().Yaw : ToR.Rotation().Yaw;
     }
 
+    {
+        FVector Flat = DockPos - GetActorLocation(); Flat.Z = 0.f;
+        if (Flat.Size() <= AcceptanceRadius)
+        {
+            if (APlayerController* PC = Cast<APlayerController>(GetController()))
+            {
+                OpenRadarUI(PC);
+            }
+            return;
+        }
+    }
+
     PendingRadarEnemy = Radar;
 
     ApproachDirWorld = FRotationMatrix(FRotator(0.f, DockYaw, 0.f)).GetUnitAxis(EAxis::X);
@@ -374,6 +452,7 @@ void ABryceCharacter::InteractPressed()
     bRequireKeyRepress = true;
     bW=bA=bS=bD=false;
 }
+
 
 void ABryceCharacter::CancelMove()
 {
@@ -553,10 +632,6 @@ void ABryceCharacter::Tick(float DT)
 
             if (PendingRadarEnemy)
             {
-                if (APlayerController* PC = Cast<APlayerController>(GetController()))
-                {
-                    OpenRadarUI(PC);
-                }
                 PendingRadarEnemy = nullptr;
             }
 
