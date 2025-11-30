@@ -13,6 +13,9 @@ class UCrosshairWidget;
 class ARadarEnemy;
 class URadarWidget;
 class UBoxComponent;
+class UInventoryComponent;
+class AItemPickup;
+class UInventoryAppWidget;
 
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
@@ -32,6 +35,12 @@ public:
  
     UFUNCTION(BlueprintCallable, Category="UI")
     void SetComputerUIOpen(bool bOpen);
+
+    // inventory
+    UFUNCTION(BlueprintCallable, Category="UI")
+    void OpenInventoryApp(class APlayerController* PC = nullptr);
+    UFUNCTION(BlueprintCallable, Category="UI")
+    void CloseInventoryApp(class APlayerController* PC = nullptr);
 
 protected:
     virtual void BeginPlay() override;
@@ -131,4 +140,20 @@ protected:
 
     UFUNCTION()
     void HandleRadarClosed();
+
+    // inventory
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Inventory")
+    UInventoryComponent* Inventory = nullptr;
+    
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    TSubclassOf<UInventoryAppWidget> InventoryWidgetClass;
+
+    UPROPERTY()
+    UInventoryAppWidget* InventoryWidgetInstance = nullptr;
+
+    UPROPERTY()
+    bool bIsInventoryOpen = false;
+    
+    UPROPERTY()
+    AItemPickup* PendingPickup = nullptr;
 };

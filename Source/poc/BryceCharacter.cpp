@@ -1,3 +1,4 @@
+// BryceCharacter.cpp
 
 #include "BryceCharacter.h"
 
@@ -17,6 +18,9 @@
 #include "InteractableZone.h"
 #include "RadarEnemy.h"
 #include "RadarWidget.h"
+#include "InventoryComponent.h"
+#include "ItemPickup.h"
+#include "InventoryAppWidget.h"
 
 ABryceCharacter::ABryceCharacter()
 {
@@ -41,6 +45,8 @@ ABryceCharacter::ABryceCharacter()
     GetCharacterMovement()->MaxWalkSpeed = RunSpeed;
 
     AutoPossessPlayer = EAutoReceiveInput::Player0;    // for testing
+
+    Inventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("Inventory"));
 }
 
 void ABryceCharacter::BeginPlay()
@@ -94,7 +100,7 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
 
 void ABryceCharacter::RefreshCrosshairVisibility()
 {
-    const bool bUIBlockingAim = bIsPhoneOpen /* or ComputerWidgetOpen */ || bIsComputerOpen || bIsRadarOpen;
+    const bool bUIBlockingAim = bIsPhoneOpen /* or ComputerWidgetOpen */ || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen;
     if (CrosshairInstance)
         CrosshairInstance->SetCrosshairVisible(!bUIBlockingAim);
 }
@@ -311,6 +317,45 @@ void ABryceCharacter::ClickInteract()
 
     if (!Radar)
     {
+        AItemPickup* Pickup = nullptr;
+        if (Hit.GetActor())
+        {
+            Pickup = Cast<AItemPickup>(Hit.GetActor());
+            if (!Pickup && Hit.GetComponent())
+            {
+                Pickup = Cast<AItemPickup>(Hit.GetComponent()->GetOwner());
+            }
+        }
+        if (Pickup)
+        {
+            FVector DockPos;
+            float   DockYaw = GetControlRotation().Yaw;
+
+            if (!GetDockFromBox(Pickup->InteractBox, DockPos, DockYaw))
+            {
+                DockPos = Pickup->GetActorLocation();
+                DockPos.Z = GetActorLocation().Z;
+
+                FVector ToP = Pickup->GetActorLocation() - GetActorLocation();
+                ToP.Z = 0.f;
+                DockYaw = ToP.IsNearlyZero() ? GetControlRotation().Yaw : ToP.Rotation().Yaw;
+            }
+
+            PendingPickup = Pickup;
+
+            ApproachDirWorld = FRotationMatrix(FRotator(0.f, DockYaw, 0.f)).GetUnitAxis(EAxis::X);
+            ArrivalYawDeg    = DockYaw;
+
+            FVector ToDest = DockPos - GetActorLocation(); ToDest.Z = 0.f;
+            TravelYawDeg   = ToDest.IsNearlyZero() ? GetControlRotation().Yaw : ToDest.Rotation().Yaw;
+
+            MoveTarget         = DockPos;
+            bMoving            = true;
+            bRequireKeyRepress = true;
+            bW=bA=bS=bD=false;
+            return;
+        }
+
         if (AInteractableZone* Zone = Cast<AInteractableZone>(Hit.GetActor()))
         {
             TArray<AActor*> Ignore2 = Ignore;
@@ -523,7 +568,7 @@ void ABryceCharacter::CloseRadarUI(APlayerController* PC)
 
     if (PC)
     {
-        PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen);
+        PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen);
         PC->SetInputMode(FInputModeGameOnly());
     }
 }
@@ -536,13 +581,51 @@ void ABryceCharacter::HandleRadarClosed()
     }
 }
 
+void ABryceCharacter::OpenInventoryApp(APlayerController* PC)
+{
+    if (!PC) PC = Cast<APlayerController>(GetController());
+    if (!PC || bIsInventoryOpen || !InventoryWidgetClass) return;
+
+    InventoryWidgetInstance = CreateWidget<UInventoryAppWidget>(PC, InventoryWidgetClass);
+    if (!InventoryWidgetInstance) return;
+
+    InventoryWidgetInstance->AddToViewport(10);
+
+    bIsInventoryOpen = true;
+    RefreshCrosshairVisibility();
+
+    PC->bShowMouseCursor = true;
+    FInputModeUIOnly Mode;
+    Mode.SetWidgetToFocus(InventoryWidgetInstance->TakeWidget());
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    PC->SetInputMode(Mode);
+}
+
+void ABryceCharacter::CloseInventoryApp(APlayerController* PC)
+{
+    if (InventoryWidgetInstance)
+    {
+        InventoryWidgetInstance->RemoveFromParent();
+        InventoryWidgetInstance = nullptr;
+    }
+    bIsInventoryOpen = false;
+    RefreshCrosshairVisibility();
+
+    if (!PC) PC = Cast<APlayerController>(GetController());
+    if (PC)
+    {
+        PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen);
+        PC->SetInputMode(FInputModeGameOnly());
+    }
+}
+
 void ABryceCharacter::Tick(float DT)
 {
     Super::Tick(DT);
 
     if (APlayerController* PC0 = Cast<APlayerController>(GetController()))
     {
-        const bool WantCursor = bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen;
+        const bool WantCursor = bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen;
         if (PC0->bShowMouseCursor != WantCursor)
             PC0->bShowMouseCursor = WantCursor;
     }
@@ -594,7 +677,7 @@ void ABryceCharacter::Tick(float DT)
 
                 if (APlayerController* PC = Cast<APlayerController>(GetController()))
                 {
-                    PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen);
+                    PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen);
                     PC->SetInputMode(FInputModeGameOnly());
                 }
 
@@ -618,7 +701,7 @@ void ABryceCharacter::Tick(float DT)
 
             if (APlayerController* PC = Cast<APlayerController>(GetController()))
             {
-                PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen);
+                PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen);
                 PC->SetInputMode(FInputModeGameOnly());
             }
 
@@ -633,6 +716,10 @@ void ABryceCharacter::Tick(float DT)
             if (PendingRadarEnemy)
             {
                 PendingRadarEnemy = nullptr;
+            }
+            if (PendingPickup)
+            {
+                PendingPickup = nullptr;
             }
 
             return;
