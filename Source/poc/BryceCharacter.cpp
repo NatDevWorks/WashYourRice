@@ -956,6 +956,7 @@ void ABryceCharacter::DevMode()
     }
 }
 
+/*
 float ABryceCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
                                   AController* EventInstigator, AActor* DamageCauser)
 {
@@ -967,3 +968,4 @@ float ABryceCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Damage
 
     return Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 }
+*/

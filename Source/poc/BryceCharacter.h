@@ -48,9 +48,10 @@ public:
     void DevMode();
 
     // Invulnerability while in dev mode
+    /*
     virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
                              AController* EventInstigator, AActor* DamageCauser) override;
-
+    */
     bool bIsInvulnerable = false;
 
 protected:
