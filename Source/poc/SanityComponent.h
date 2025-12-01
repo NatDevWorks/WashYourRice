@@ -79,6 +79,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	ESanityState GetSanityState() const { return CurrentState; }
 
+	UFUNCTION(BlueprintCallable, Category="Sanity")
+	float GetSanityFraction() const { return MaxSanity > 0.25 ? (CurrentSanity / MaxSanity) : 0.25; }
+
 protected:
 	/** Internal state */
 	UPROPERTY()
@@ -98,9 +101,6 @@ protected:
 
 	/** Called by timer to maybe spawn a hallucination (owner or UI should implement visuals) */
 	void MaybeTriggerHallucination();
-
-	/** Helper: fraction of sanity (0..1) */
-	FORCEINLINE float GetSanityFraction() const { return (MaxSanity > 0.f) ? (CurrentSanity / MaxSanity) : 0.f; }
 
 	/** Schedule next hallucination attempt */
 	void ScheduleNextHallucination();
