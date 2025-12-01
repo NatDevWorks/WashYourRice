@@ -9,6 +9,12 @@
 class USpringArmComponent;
 class AInteractableZone;
 class UCrosshairWidget;
+class ARadarEnemy;
+class URadarWidget;
+class UBoxComponent;
+class UInventoryComponent;
+class AItemPickup;
+class UInventoryAppWidget;
 
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
@@ -18,10 +24,39 @@ class POC_API ABryceCharacter : public APlayerCharacter
 public:
     ABryceCharacter();
 
+    // crosshair stuff
+    UFUNCTION(BlueprintCallable, Category="UI")
+    void CrosshairOff();
+
+    UFUNCTION(BlueprintCallable, Category="UI")
+    void CrosshairOn();
+
+    UFUNCTION(BlueprintCallable, Category="UI")
+    void SetComputerUIOpen(bool bOpen);
+
+    // inventory
+    UFUNCTION(BlueprintCallable, Category="UI")
+    void OpenInventoryApp(class APlayerController* PC = nullptr);
+    UFUNCTION(BlueprintCallable, Category="UI")
+    void CloseInventoryApp(class APlayerController* PC = nullptr);
+
+    UFUNCTION()
+    void ToggleInventory();
+
+    // Dev mode toggle
+    UFUNCTION(BlueprintCallable, Category="Dev")
+    void DevMode();
+
+    // Invulnerability while in dev mode
+    virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
+                             AController* EventInstigator, AActor* DamageCauser) override;
+
 protected:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+
+    bool GetZoneDockFromPlayerSide(const class AInteractableZone* Zone, FVector& OutPos, float& OutYaw) const;
 
     UPROPERTY(VisibleAnywhere, Category="Camera")
     USpringArmComponent* SpringArm = nullptr;
@@ -47,21 +82,27 @@ protected:
 
     UPROPERTY(EditAnywhere, Category="Move|Tuning") float RunSpeed         = 600.f;
     UPROPERTY(EditAnywhere, Category="Move|Tuning") float AcceptanceRadius = 60.f;
+    UPROPERTY(EditAnywhere, Category="Move|Tuning") float ZoneOverlapDepth = 6.f;
 
     bool    bMoving       = false;
     FVector MoveTarget    = FVector::ZeroVector;
     float   TravelYawDeg  = 0.f;
 
     void ClickInteract();
+    void InteractPressed();
     void CancelMove();
     bool TraceCenter(FHitResult& OutHit, const TArray<AActor*>& ActorsToIgnore = {}) const;
     void UpdateRotations(float DT);
     AInteractableZone* GetOverlappedZone() const;
 
-    UFUNCTION() void FaceForwardPressed();  UFUNCTION() void FaceForwardReleased();
-    UFUNCTION() void FaceLeftPressed();     UFUNCTION() void FaceLeftReleased();
-    UFUNCTION() void FaceBackPressed();     UFUNCTION() void FaceBackReleased();
-    UFUNCTION() void FaceRightPressed();    UFUNCTION() void FaceRightReleased();
+    UFUNCTION() void FaceForwardPressed();  
+    UFUNCTION() void FaceForwardReleased();
+    UFUNCTION() void FaceLeftPressed();     
+    UFUNCTION() void FaceLeftReleased();
+    UFUNCTION() void FaceBackPressed();     
+    UFUNCTION() void FaceBackReleased();
+    UFUNCTION() void FaceRightPressed();    
+    UFUNCTION() void FaceRightReleased();
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<class UCrosshairWidget> CrosshairClass;
@@ -91,4 +132,55 @@ protected:
     float ComputeFaceYawFromApproach(AInteractableZone* Zone, const FVector& ApproachDir) const;
 
     float ArrivalYawDeg = 0.f;
+    
+    bool bIsComputerOpen = false;
+
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    TSubclassOf<URadarWidget> RadarWidgetClass;
+
+    UPROPERTY()
+    URadarWidget* RadarWidgetInstance = nullptr;
+
+    UPROPERTY()
+    bool bIsRadarOpen = false;
+
+    UPROPERTY()
+    ARadarEnemy* PendingRadarEnemy = nullptr;
+
+    bool GetDockFromBox(const UBoxComponent* Box, FVector& OutPos, float& OutYaw) const;
+
+    void OpenRadarUI(class APlayerController* PC);
+    void CloseRadarUI(class APlayerController* PC);
+
+    UFUNCTION()
+    void HandleRadarClosed();
+
+    // inventory
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Inventory")
+    UInventoryComponent* Inventory = nullptr;
+    
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    TSubclassOf<UInventoryAppWidget> InventoryWidgetClass;
+
+    UPROPERTY()
+    UInventoryAppWidget* InventoryWidgetInstance = nullptr;
+
+    UPROPERTY()
+    bool bIsInventoryOpen = false;
+    
+    UPROPERTY()
+    AItemPickup* PendingPickup = nullptr;
+
+    
+    // Developer mode
+    UPROPERTY(EditAnywhere, Category="DevMode")
+    float DevFlySpeed = 3000.f;   // high-speed fly while in dev mode
+    bool bDevModeEnabled = false;
+
+    EMovementMode PrevMoveMode;
+    TEnumAsByte<ECollisionEnabled::Type> PrevCollision;
+    bool bPrevCursorVisible = false;
+
+    FVector SavedLocation;
+    FRotator SavedRotation;
 };
