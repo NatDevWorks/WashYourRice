@@ -21,6 +21,10 @@
 #include "InventoryComponent.h"
 #include "ItemPickup.h"
 #include "InventoryAppWidget.h"
+#include "Engine/World.h"
+#include "Engine/EngineTypes.h"
+#include "Kismet/KismetSystemLibrary.h"
+
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
 #endif
@@ -448,29 +452,68 @@ void ABryceCharacter::ClickInteract()
 
 void ABryceCharacter::InteractPressed()
 {
-    {
-        TArray<AActor*> Overlaps;
-        GetOverlappingActors(Overlaps, AItemPickup::StaticClass());
+    SCREEN("Interact pressed", FColor::Yellow);
 
-        for (AActor* A : Overlaps)
+  
+    if (bIsInventoryOpen)
+        return;
+    
+    if (UWorld* World = GetWorld())
+    {
+        // sphere around player
+        const float PickupRadius = 120.f;         
+        const FVector Center    = GetActorLocation();
+
+     
+        TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes;
+        ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_WorldDynamic));
+
+        TArray<AActor*> ActorsToIgnore;
+        ActorsToIgnore.Add(this);              
+
+        TArray<AActor*> Hits;
+        const bool bHitSomething = UKismetSystemLibrary::SphereOverlapActors(
+            World,
+            Center,
+            PickupRadius,
+            ObjectTypes,
+            AItemPickup::StaticClass(),             
+            ActorsToIgnore,
+            Hits
+        );
+
+        if (bHitSomething && Hits.Num() > 0)
         {
-            if (AItemPickup* Pickup = Cast<AItemPickup>(A))
+            SCREEN("Found pickup(s) in radius", FColor::Orange);
+
+            for (AActor* A : Hits)
             {
-                if (Inventory && Inventory->Add(Pickup->ItemId, 1))
+                if (AItemPickup* Pickup = Cast<AItemPickup>(A))
                 {
-                    SCREEN("Picked up item", FColor::Cyan);
-                    Pickup->Destroy();
-                    return;
-                }
-                else
-                {
-                    SCREEN("Inventory full", FColor::Red);
-                    return;
+                    if (Inventory)
+                    {
+                        Inventory->RegisterDisplayName(Pickup->ItemId, Pickup->DisplayName);
+                        if (Inventory->Add(Pickup->ItemId, 1))
+                        {
+                            SCREEN("Picked up item", FColor::Cyan);
+                            Pickup->Destroy();
+                            return;                 
+                        }
+                        else
+                        {
+                            SCREEN("Inventory full", FColor::Red);
+                            return;                    
+                        }
+                    }
                 }
             }
         }
+        else
+        {
+            SCREEN("No pickups in radius", FColor::Silver);
+        }
     }
-
+    
     if (bIsRadarOpen) return;
 
     FHitResult Hit;
@@ -525,6 +568,8 @@ void ABryceCharacter::InteractPressed()
     bRequireKeyRepress = true;
     bW=bA=bS=bD=false;
 }
+
+
 
 
 

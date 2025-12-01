@@ -33,4 +33,6 @@ public:
 private:
 	UFUNCTION() void HandleClick();
 	void RefreshLabel();
+	
+	FText MakePrettyItemName(FName InId) const;
 };

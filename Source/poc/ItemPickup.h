@@ -37,12 +37,6 @@ protected:
 	void OnOverlapEnd(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
 					  int32 OtherBodyIndex);
 
-	void BindInput(class APlayerController* PC);
-	void UnbindInput(class APlayerController* PC);
-
-	UFUNCTION()
-	void OnInteract(); // E pressed
-
 private:
 	UPROPERTY()
 	class ABryceCharacter* OverlappingBryce = nullptr;

@@ -20,6 +20,20 @@ struct FItemStack
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnInventoryChanged);
+USTRUCT(BlueprintType)
+struct FItemRecipe
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName ItemA = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName ItemB = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName Result = NAME_None;
+};
 
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class POC_API UInventoryComponent : public UActorComponent
@@ -54,14 +68,25 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Inventory")
 	const TArray<FItemStack>& GetItems() const { return Items; }
 
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	void RegisterDisplayName(FName Id, const FText& DisplayName);
+
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	FText GetDisplayName(FName Id) const;
+
+
 protected:
 	virtual void BeginPlay() override;
 
 private:
 	UPROPERTY()
 	TArray<FItemStack> Items;
-	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Inventory", meta=(AllowPrivateAccess="true"))
+	TArray<FItemRecipe> DefaultRecipes;
 	TMap<FString, FName> Recipes;
+	UPROPERTY()
+	TMap<FName, FText> DisplayNameMap;
+
 
 	static FString MakeKey(FName A, FName B)
 	{

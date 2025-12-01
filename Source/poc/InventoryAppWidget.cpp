@@ -89,15 +89,37 @@ void UInventoryAppWidget::RefreshSlots()
 {
 	if (SlotAText)
 	{
-		SlotAText->SetText(SlotA.IsNone() ? FText::FromString(TEXT("Slot A: [none]"))
-		                                  : FText::FromString(FString::Printf(TEXT("Slot A: %s"), *SlotA.ToString())));
+		if (SlotA.IsNone())
+		{
+			SlotAText->SetText(FText::FromString(TEXT("Slot A: [none]")));
+		}
+		else if (Inv)
+		{
+			const FText Pretty = Inv->GetDisplayName(SlotA);
+			SlotAText->SetText(FText::Format(
+				FText::FromString(TEXT("Slot A: {0}")),
+				Pretty
+			));
+		}
 	}
+
 	if (SlotBText)
 	{
-		SlotBText->SetText(SlotB.IsNone() ? FText::FromString(TEXT("Slot B: [none]"))
-		                                  : FText::FromString(FString::Printf(TEXT("Slot B: %s"), *SlotB.ToString())));
+		if (SlotB.IsNone())
+		{
+			SlotBText->SetText(FText::FromString(TEXT("Slot B: [none]")));
+		}
+		else if (Inv)
+		{
+			const FText Pretty = Inv->GetDisplayName(SlotB);
+			SlotBText->SetText(FText::Format(
+				FText::FromString(TEXT("Slot B: {0}")),
+				Pretty
+			));
+		}
 	}
 }
+
 
 void UInventoryAppWidget::OnCombineClicked()
 {

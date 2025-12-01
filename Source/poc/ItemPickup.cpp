@@ -16,7 +16,10 @@ AItemPickup::AItemPickup()
 	InteractBox = CreateDefaultSubobject<UBoxComponent>(TEXT("InteractBox"));
 	SetRootComponent(InteractBox);
 	InteractBox->SetBoxExtent(FVector(50.f));
+
+	InteractBox->SetGenerateOverlapEvents(true);
 	InteractBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	InteractBox->SetCollisionObjectType(ECC_WorldDynamic);
 	InteractBox->SetCollisionResponseToAllChannels(ECR_Ignore);
 	InteractBox->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	InteractBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block); // so click traces can hit
@@ -28,6 +31,7 @@ AItemPickup::AItemPickup()
 	Mesh->SetupAttachment(InteractBox);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); // visuals only
 }
+
 
 void AItemPickup::BeginPlay()
 {
@@ -44,8 +48,7 @@ void AItemPickup::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other,
 	if (ABryceCharacter* BC = Cast<ABryceCharacter>(Other))
 	{
 		OverlappingBryce = BC;
-
-		SCREEN("Pickup: Press E to pick up", FColor::Green);
+		SCREEN("Pickup overlap begin", FColor::Green);
 	}
 }
 
@@ -57,11 +60,13 @@ void AItemPickup::OnOverlapEnd(UPrimitiveComponent* Overlapped, AActor* Other, U
 		if (OverlappingBryce == BC)
 		{
 			OverlappingBryce = nullptr;
+			SCREEN("Pickup overlap end", FColor::Silver);
 		}
 	}
 }
 
-
+// temp disabled for testing, may remove
+/*
 void AItemPickup::BindInput(APlayerController* PC)
 {
 	EnableInput(PC);
@@ -92,3 +97,4 @@ void AItemPickup::OnInteract()
 		}
 	}
 }
+*/

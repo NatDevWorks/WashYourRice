@@ -41,10 +41,36 @@ void UInventoryRowWidget::HandleClick()
 	OnRowClicked.Broadcast(ItemId);
 }
 
+FText UInventoryRowWidget::MakePrettyItemName(FName InId) const
+{
+	FString S = InId.ToString();          // "WORKING_RADIO"
+	S.ReplaceInline(TEXT("_"), TEXT(" ")); // "WORKING RADIO"
+	S.ToLowerInline();                     // "working radio"
+
+	bool bNextUpper = true;
+	for (int32 i = 0; i < S.Len(); ++i)
+	{
+		TCHAR& Ch = S[i];
+		if (bNextUpper && FChar::IsLower(Ch))
+		{
+			Ch = TChar<TCHAR>::ToUpper(Ch);
+			bNextUpper = false;
+		}
+		else if (Ch == TEXT(' '))
+		{
+			bNextUpper = true;
+		}
+	}
+	
+	return FText::FromString(S);
+}
+
 void UInventoryRowWidget::RefreshLabel()
 {
 	if (Label)
 	{
-		Label->SetText(FText::FromString(FString::Printf(TEXT("%s  x%d"), *ItemId.ToString(), Count)));
+		const FText PrettyName = MakePrettyItemName(ItemId);
+		const FString Line = FString::Printf(TEXT("%s  x%d"), *PrettyName.ToString(), Count);
+		Label->SetText(FText::FromString(Line));
 	}
 }

@@ -8,8 +8,18 @@ void UInventoryComponent::BeginPlay()
 
 void UInventoryComponent::BuildDefaultRecipes()
 {
-	Recipes.Add(MakeKey("BATTERY", "BROKEN_RADIO"), "WORKING_RADIO");
+	Recipes.Empty();
+
+	for (const FItemRecipe& R : DefaultRecipes)
+	{
+		if (!R.ItemA.IsNone() && !R.ItemB.IsNone() && !R.Result.IsNone())
+		{
+			const FString Key = MakeKey(R.ItemA, R.ItemB);
+			Recipes.Add(Key, R.Result);
+		}
+	}
 }
+
 
 int32 UInventoryComponent::FindIndex(FName Id) const
 {
@@ -92,3 +102,35 @@ bool UInventoryComponent::Combine(FName A, FName B)
 	Add(Result, 1);
 	return true;
 }
+void UInventoryComponent::RegisterDisplayName(FName Id, const FText& DisplayName)
+{
+	if (Id.IsNone())
+		return;
+
+	if (!DisplayName.IsEmpty())
+	{
+		DisplayNameMap.FindOrAdd(Id) = DisplayName;
+	}
+	else
+	{
+		if (!DisplayNameMap.Contains(Id))
+		{
+			FString Raw = Id.ToString();
+			Raw.ReplaceInline(TEXT("_"), TEXT(" "));
+			DisplayNameMap.Add(Id, FText::FromString(Raw));
+		}
+	}
+}
+
+FText UInventoryComponent::GetDisplayName(FName Id) const
+{
+	if (const FText* Found = DisplayNameMap.Find(Id))
+	{
+		return *Found;
+	}
+	
+	FString Raw = Id.ToString();
+	Raw.ReplaceInline(TEXT("_"), TEXT(" "));
+	return FText::FromString(Raw);
+}
+
