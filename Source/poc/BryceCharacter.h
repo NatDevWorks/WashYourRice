@@ -91,14 +91,4 @@ protected:
     float ComputeFaceYawFromApproach(AInteractableZone* Zone, const FVector& ApproachDir) const;
 
     float ArrivalYawDeg = 0.f;
-    
-    // Used to enable and disable dev mode
-    void DevMode();
-    bool bDevModeEnabled = false;
-    EMovementMode PrevMoveMode;
-    TEnumAsByte<ECollisionEnabled::Type> PrevCollision;
-    bool bPrevCursorVisible = false;
-    // Used to save location when reverting back from dev mode
-    FVector SavedLocation;
-    FRotator SavedRotation;
 };
