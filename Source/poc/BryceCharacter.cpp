@@ -21,6 +21,9 @@
 #include "InventoryComponent.h"
 #include "ItemPickup.h"
 #include "InventoryAppWidget.h"
+#ifndef SCREEN
+#define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
+#endif
 
 ABryceCharacter::ABryceCharacter()
 {
@@ -124,6 +127,8 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     IC->BindAction("CancelMove",    IE_Pressed, this, &ABryceCharacter::CancelMove);
 
     IC->BindAction("Interact", IE_Pressed, this, &ABryceCharacter::InteractPressed);
+
+    IC->BindAction("ToggleInventory", IE_Pressed, this, &ABryceCharacter::ToggleInventory);
 
     IC->BindAxis("TurnCamera", this, &ABryceCharacter::OnTurn);
     IC->BindAxis("LookUp",     this, &ABryceCharacter::OnLookUp);
@@ -443,6 +448,29 @@ void ABryceCharacter::ClickInteract()
 
 void ABryceCharacter::InteractPressed()
 {
+    {
+        TArray<AActor*> Overlaps;
+        GetOverlappingActors(Overlaps, AItemPickup::StaticClass());
+
+        for (AActor* A : Overlaps)
+        {
+            if (AItemPickup* Pickup = Cast<AItemPickup>(A))
+            {
+                if (Inventory && Inventory->Add(Pickup->ItemId, 1))
+                {
+                    SCREEN("Picked up item", FColor::Cyan);
+                    Pickup->Destroy();
+                    return;
+                }
+                else
+                {
+                    SCREEN("Inventory full", FColor::Red);
+                    return;
+                }
+            }
+        }
+    }
+
     if (bIsRadarOpen) return;
 
     FHitResult Hit;
@@ -497,6 +525,7 @@ void ABryceCharacter::InteractPressed()
     bRequireKeyRepress = true;
     bW=bA=bS=bD=false;
 }
+
 
 
 void ABryceCharacter::CancelMove()
@@ -595,11 +624,14 @@ void ABryceCharacter::OpenInventoryApp(APlayerController* PC)
     RefreshCrosshairVisibility();
 
     PC->bShowMouseCursor = true;
+
     FInputModeUIOnly Mode;
-    Mode.SetWidgetToFocus(InventoryWidgetInstance->TakeWidget());
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
     PC->SetInputMode(Mode);
+
+    PC->SetPause(true);
 }
+
 
 void ABryceCharacter::CloseInventoryApp(APlayerController* PC)
 {
@@ -614,8 +646,21 @@ void ABryceCharacter::CloseInventoryApp(APlayerController* PC)
     if (!PC) PC = Cast<APlayerController>(GetController());
     if (PC)
     {
+        PC->SetPause(false);
+
         PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen);
-        PC->SetInputMode(FInputModeGameOnly());
+
+        if (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen)
+        {
+            FInputModeGameAndUI Mode;
+            Mode.SetHideCursorDuringCapture(false);
+            Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            PC->SetInputMode(Mode);
+        }
+        else
+        {
+            PC->SetInputMode(FInputModeGameOnly());
+        }
     }
 }
 
@@ -743,4 +788,16 @@ void ABryceCharacter::OnLookUp(float AxisValue)
         TargetLookPitch + (-AxisValue) * LookSensitivityPitch,
         -MaxLookPitchDownDeg, +MaxLookPitchUpDeg
     );
+}
+
+void ABryceCharacter::ToggleInventory()
+{
+    if (bIsInventoryOpen)
+    {
+        CloseInventoryApp();
+    }
+    else
+    {
+        OpenInventoryApp();
+    }
 }

@@ -39,34 +39,28 @@ void AItemPickup::BeginPlay()
 }
 
 void AItemPickup::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
-                                 int32 OtherBodyIndex, bool bFromSweep, const FHitResult& Sweep)
+								 int32 OtherBodyIndex, bool bFromSweep, const FHitResult& Sweep)
 {
 	if (ABryceCharacter* BC = Cast<ABryceCharacter>(Other))
 	{
 		OverlappingBryce = BC;
-		if (APlayerController* PC = Cast<APlayerController>(BC->GetController()))
-		{
-			BindInput(PC);
-			SCREEN("Pickup: Press E to pick up", FColor::Green);
-		}
+
+		SCREEN("Pickup: Press E to pick up", FColor::Green);
 	}
 }
 
 void AItemPickup::OnOverlapEnd(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
-                               int32 OtherBodyIndex)
+							   int32 OtherBodyIndex)
 {
 	if (ABryceCharacter* BC = Cast<ABryceCharacter>(Other))
 	{
 		if (OverlappingBryce == BC)
 		{
-			if (APlayerController* PC = Cast<APlayerController>(BC->GetController()))
-			{
-				UnbindInput(PC);
-			}
 			OverlappingBryce = nullptr;
 		}
 	}
 }
+
 
 void AItemPickup::BindInput(APlayerController* PC)
 {

@@ -1,4 +1,3 @@
-// InventoryRowWidget.cpp
 #include "InventoryRowWidget.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
@@ -7,8 +6,6 @@
 void UInventoryRowWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-
-	// If created purely from C++ (no BP), build the button + label
 	if (!RowButton)
 	{
 		RowButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("RowButton"));

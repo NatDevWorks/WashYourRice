@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -41,6 +40,9 @@ public:
     void OpenInventoryApp(class APlayerController* PC = nullptr);
     UFUNCTION(BlueprintCallable, Category="UI")
     void CloseInventoryApp(class APlayerController* PC = nullptr);
+
+    UFUNCTION()
+    void ToggleInventory();
 
 protected:
     virtual void BeginPlay() override;
