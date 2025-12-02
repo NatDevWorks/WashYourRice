@@ -1,7 +1,7 @@
 //IC-HW.cpp
 #include "HallucinationWidget.h"
 #include "TimerManager.h"
-#include "Engine/World.h" //
+#include "Engine/World.h" 
 
 void UHallucinationWidget::ShowForDuration(float Duration)
 {
