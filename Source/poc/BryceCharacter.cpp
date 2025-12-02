@@ -25,6 +25,9 @@
 #include "Engine/EngineTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "InputCoreTypes.h"
+#include "SanityComponent.h"
+#include "SanityWidget.h"
+#include "HallucinationWidget.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -55,6 +58,12 @@ ABryceCharacter::ABryceCharacter()
     AutoPossessPlayer = EAutoReceiveInput::Player0;    // for testing
 
     Inventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("Inventory"));
+
+    SanityComponent = CreateDefaultSubobject<USanityComponent>(TEXT("SanityComponent"));
+    SanityComponent->MaxSanity = 100.f;
+    SanityComponent->CurrentSanity = 100.f;
+    SanityComponent->BaseHallucinationInterval = 8.0f;
+
 }
 
 void ABryceCharacter::BeginPlay()
@@ -83,6 +92,19 @@ void ABryceCharacter::BeginPlay()
             {
                 CrosshairInstance->AddToViewport(100); // below other UI
                 CrosshairInstance->SetCrosshairVisible(true);
+            }
+        }
+    }
+
+    if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    {
+        if (SanityWidgetClass)
+        {
+            SanityWidgetInstance = CreateWidget<USanityWidget>(PC, SanityWidgetClass);
+            if (SanityWidgetInstance)
+            {
+                SanityWidgetInstance->AddToViewport(50); // Between crosshair and other UI
+                SanityWidgetInstance->BindToSanityComponent(SanityComponent);
             }
         }
     }
@@ -139,6 +161,11 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     IC->BindAxis("LookUp",     this, &ABryceCharacter::OnLookUp);
 
     IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
+
+    IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
+
+    IC->BindKey(EKeys::K, IE_Pressed, this, &ABryceCharacter::SanityDamage, 10.f);
+    IC->BindKey(EKeys::L, IE_Pressed, this, &ABryceCharacter::SanityHeal, 15.f);
 }
 
 void ABryceCharacter::KeyW(bool P){ if (bMoving || bRequireKeyRepress) return; bW=P; }
@@ -953,6 +980,26 @@ void ABryceCharacter::DevMode()
         RefreshCrosshairVisibility();
 
         UE_LOG(LogTemp, Log, TEXT("[DevMode] DISABLED"));
+    }
+}
+
+void ABryceCharacter::TestSanityDamage(float Amount)
+{
+    if (SanityComponent)
+    {
+        SanityComponent->ApplySanityDelta(-Amount);
+        UE_LOG(LogTemp, Log, TEXT("Sanity Damage: %.1f (New: %.1f/%.1f)"), 
+               Amount, SanityComponent->CurrentSanity, SanityComponent->MaxSanity);
+    }
+}
+
+void ABryceCharacter::TestSanityHeal(float Amount)
+{
+    if (SanityComponent)
+    {
+        SanityComponent->ApplySanityDelta(Amount);
+        UE_LOG(LogTemp, Log, TEXT("Sanity Heal: %.1f (New: %.1f/%.1f)"), 
+               Amount, SanityComponent->CurrentSanity, SanityComponent->MaxSanity);
     }
 }
 

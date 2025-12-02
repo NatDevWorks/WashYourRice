@@ -15,6 +15,7 @@ class UBoxComponent;
 class UInventoryComponent;
 class AItemPickup;
 class UInventoryAppWidget;
+class USanityComponent;
 
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
@@ -174,7 +175,19 @@ protected:
     UPROPERTY()
     AItemPickup* PendingPickup = nullptr;
 
+    //Sanity
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Sanity")
+    USanityComponent* SanityComponent = nullptr;
     
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    TSubclassOf<class USanityWidget> SanityWidgetClass;
+
+    UPROPERTY()
+    class USanityWidget* SanityWidgetInstance = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    TSubclassOf<class UHallucinationWidget> HallucinationWidgetClass;
+
     // Developer mode
     UPROPERTY(EditAnywhere, Category="DevMode")
     float DevFlySpeed = 3000.f;   // high-speed fly while in dev mode
