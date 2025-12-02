@@ -2,6 +2,9 @@
 #include "Camera/CameraComponent.h"
 #include "Blueprint/UserWidget.h"
 #include "NoteData.h"
+#include "SanityComponent.h"
+#include "SanityWidget.h"
+#include "HallucinationWidget.h"
 
 APlayerCharacter::APlayerCharacter()
 {
@@ -17,6 +20,8 @@ APlayerCharacter::APlayerCharacter()
 
 	MaxHealth = 90.0f;
 	CurrentHealth = MaxHealth;
+
+	SanityComponent = CreateDefaultSubobject<USanityComponent>(TEXT("SanityComponent"));
 }
 
 void APlayerCharacter::BeginPlay()
@@ -52,6 +57,45 @@ void APlayerCharacter::BeginPlay()
 			HealthAppWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
 		}
 	}
+
+	if (SanityComponent)
+{
+    // If a widget class is provided, create and add it
+    if (SanityWidgetBlueprintClass)
+    {
+        if (APlayerController* PC = Cast<APlayerController>(GetController()))
+        {
+            SanityWidgetInstance = CreateWidget<UUserWidget>(PC, SanityWidgetBlueprintClass);
+            if (SanityWidgetInstance)
+            {
+                SanityWidgetInstance->AddToViewport(50); // mid HUD layer
+                // If it's our USanityWidget class, bind directly
+                if (USanityWidget* SW = Cast<USanityWidget>(SanityWidgetInstance))
+                {
+                    SW->BindToSanityComponent(SanityComponent);
+                }
+            }
+        }
+    }
+
+    // Hallucination widget class (create once, but keep hidden)
+    if (HallucinationWidgetBlueprintClass)
+    {
+        if (APlayerController* PC = Cast<APlayerController>(GetController()))
+        {
+            HallucinationWidgetInstance = CreateWidget<UUserWidget>(PC, HallucinationWidgetBlueprintClass);
+            if (HallucinationWidgetInstance)
+            {
+                // keep hidden until used by component/owner
+                HallucinationWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
+            }
+        }
+    }
+
+    // Example: bind to state changes to auto-show big overlays when Broken
+    SanityComponent->OnSanityStateChanged.AddDynamic(this, &APlayerCharacter::OnSanityStateChanged_Handler);
+    SanityComponent->OnSanityChanged.AddDynamic(this, &APlayerCharacter::OnSanityChanged_Handler);
+}
 }
 
 void APlayerCharacter::Tick(float DeltaTime)
@@ -227,4 +271,40 @@ float APlayerCharacter::GetCurrentHealth() const
 float APlayerCharacter::GetHealthPercentage() const
 {
 	return (MaxHealth > 0.0f) ? (CurrentHealth / MaxHealth) : 0.0f;
+}
+
+void APlayerCharacter::OnSanityStateChanged_Handler(ESanityState NewState)
+{
+    // Example automatic behavior: when Broken, show hallucination overlay more persistently
+    if (NewState == ESanityState::Broken)
+    {
+        if (HallucinationWidgetInstance)
+        {
+            if (UHallucinationWidget* HW = Cast<UHallucinationWidget>(HallucinationWidgetInstance))
+            {
+                HW->ShowForDuration(5.0f); // show big overlay for 5s (you can loop in widget animation)
+            }
+            else
+            {
+                // fallback: make visible transiently
+                HallucinationWidgetInstance->SetVisibility(ESlateVisibility::Visible);
+            }
+        }
+    }
+    else if (NewState == ESanityState::Unstable)
+    {
+        if (HallucinationWidgetInstance)
+        {
+            if (UHallucinationWidget* HW = Cast<UHallucinationWidget>(HallucinationWidgetInstance))
+            {
+                HW->ShowForDuration(2.5f);
+            }
+        }
+    }
+}
+
+void APlayerCharacter::OnSanityChanged_Handler(float NewSanity)
+{
+    // Example: you might want to update crosshair visibility, camera shake, or post-process intensity here.
+    // Left intentionally minimal — designers can add effects by binding to these events.
 }

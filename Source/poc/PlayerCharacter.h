@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "NoteData.h"
 #include "PlayerCharacter.generated.h"
+#include "SanityComponent.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHealthChanged, float, NewHealth);
 
@@ -14,6 +15,7 @@ class POC_API APlayerCharacter : public ACharacter
 
 public:
 	APlayerCharacter();
+	
 
 protected:
 	virtual void BeginPlay() override;
@@ -100,5 +102,30 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Health")
 	float GetHealthPercentage() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Sanity")
+	void OnSanityStateChanged_Handler(ESanityState NewState);
+
+	UFUNCTION(BlueprintCallable, Category = "Sanity")
+	void OnSanityChanged_Handler(float NewSanity);
+	
+	public:
+	// Sanity system component
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Sanity")
+	USanityComponent* SanityComponent;
+
+	// Optional widget classes to assign in editor
+	UPROPERTY(EditDefaultsOnly, Category="Sanity|UI")
+	TSubclassOf<class UUserWidget> SanityWidgetBlueprintClass;
+
+	UPROPERTY(EditDefaultsOnly, Category="Sanity|UI")
+	TSubclassOf<class UUserWidget> HallucinationWidgetBlueprintClass;
+
+private:
+	UPROPERTY()
+	class UUserWidget* SanityWidgetInstance = nullptr;
+
+	UPROPERTY()
+	class UUserWidget* HallucinationWidgetInstance = nullptr;
 	
 };
