@@ -167,8 +167,8 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
 
-    IC->BindKey(EKeys::K, IE_Pressed, this, &ABryceCharacter::TestSanityDamage, 10.f);
-    IC->BindKey(EKeys::L, IE_Pressed, this, &ABryceCharacter::TestSanityHeal, 15.f);
+    IC->BindKey(EKeys::K, IE_Pressed, this, &ABryceCharacter::TestSanityDamage);
+    IC->BindKey(EKeys::L, IE_Pressed, this, &ABryceCharacter::TestSanityHeal);
 
     IC->BindKey(EKeys::O, IE_Pressed, this, &ABryceCharacter::TestStartDrain);
     IC->BindKey(EKeys::P, IE_Pressed, this, &ABryceCharacter::TestStopDrain);
@@ -989,23 +989,23 @@ void ABryceCharacter::DevMode()
     }
 }
 
-void ABryceCharacter::TestSanityDamage(float Amount)
+void ABryceCharacter::TestSanityDamage()
 {
     if (SanityComponent)
     {
-        SanityComponent->ApplySanityDelta(-Amount);
+        SanityComponent->ApplySanityDelta(-10.f);
         UE_LOG(LogTemp, Log, TEXT("Sanity Damage: %.1f (New: %.1f/%.1f)"), 
-               Amount, SanityComponent->CurrentSanity, SanityComponent->MaxSanity);
+               10.f, SanityComponent->CurrentSanity, SanityComponent->MaxSanity);
     }
 }
 
-void ABryceCharacter::TestSanityHeal(float Amount)
+void ABryceCharacter::TestSanityHeal()
 {
     if (SanityComponent)
     {
-        SanityComponent->ApplySanityDelta(Amount);
+        SanityComponent->ApplySanityDelta(15.f);
         UE_LOG(LogTemp, Log, TEXT("Sanity Heal: %.1f (New: %.1f/%.1f)"), 
-               Amount, SanityComponent->CurrentSanity, SanityComponent->MaxSanity);
+               15.f, SanityComponent->CurrentSanity, SanityComponent->MaxSanity);
     }
 }
 

@@ -50,10 +50,10 @@ public:
 
     // Sanity testing functions
     UFUNCTION(BlueprintCallable, Category="Sanity")
-    void TestSanityDamage(float Amount = 10.f);
+    void TestSanityDamage();
     
     UFUNCTION(BlueprintCallable, Category="Sanity")
-    void TestSanityHeal(float Amount = 15.f);
+    void TestSanityHeal();
     
     UFUNCTION(BlueprintCallable, Category="Sanity")
     void TestStartDrain();
