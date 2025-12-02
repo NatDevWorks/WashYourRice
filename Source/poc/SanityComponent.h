@@ -1,4 +1,4 @@
-// SanityComponent.h
+//IC-SC.h
 #pragma once
 
 #include "CoreMinimal.h"
@@ -28,80 +28,86 @@ public:
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
-	/** Current sanity value (0 .. MaxSanity) */
+	//current sanity val
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity")
 	float CurrentSanity;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity")
 	float MaxSanity;
 
-	/** Drain per second when a persistent drain is active (extra multiplier). */
+	//drain per sec when drain is active
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity")
 	float PassiveDrainPerSecond;
 
-	/** Thresholds (fractions of MaxSanity) */
+	//thresholds for states
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|Thresholds")
-	float ShakenThreshold;   // e.g., 0.75 => below 75% enters Shaken
+	float ShakenThreshold;   // ~0.75
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|Thresholds")
-	float UnstableThreshold; // e.g., 0.45
+	float UnstableThreshold; // ~0.45
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|Thresholds")
-	float BrokenThreshold;   // e.g., 0.15
+	float BrokenThreshold;   // ~0.15
 
-	/** How frequently to consider spawning a hallucination (base), component multiplies this by state */
+	//base interval for hallucination attempts
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|Hallucinations")
 	float BaseHallucinationInterval;
 
-	/** Class references for widget-based hallucination (optional) */
+	//UI widget classes
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|UI")
 	TSubclassOf<class UUserWidget> SanityWidgetClass;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|UI")
 	TSubclassOf<class UUserWidget> HallucinationWidgetClass;
 
-	/** Blueprint / UI delegates */
+	//events
 	UPROPERTY(BlueprintAssignable, Category="Sanity|Events")
 	FOnSanityChanged OnSanityChanged;
 
 	UPROPERTY(BlueprintAssignable, Category="Sanity|Events")
 	FOnSanityStateChanged OnSanityStateChanged;
 
-	/** Apply a direct delta (positive restores, negative drains) */
+	//modify sanity by delta
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void ApplySanityDelta(float Delta);
 
-	/** Start/Stop a persistent drain (e.g., enemy aura or puzzle flag) */
+	//enable/disable persistent drain
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void SetPersistentDrainActive(bool bActive, float DrainPerSecond = 0.f);
 
-	/** Utility */
+	//get current state
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	ESanityState GetSanityState() const { return CurrentState; }
 
 	UFUNCTION(BlueprintCallable, Category="Sanity")
-	float GetSanityFraction() const { return MaxSanity > 0.25 ? (CurrentSanity / MaxSanity) : 0.25; }
+	float GetSanityFraction() const { return MaxSanity > 0.f ? (CurrentSanity / MaxSanity) : 0.f; }
 
 protected:
-	/** Internal state */
-	UPROPERTY()
+	//current state
+	UPROPERTY(BlueprintReadOnly, Category="Sanity")
 	ESanityState CurrentState;
 
-	/** If true, apply PassiveDrainPerSecond in Tick */
+	//is persistent drain is active
+	UPROPERTY()
 	bool bPersistentDrainActive;
 
-	/** Current additional drain per second from external sources (summed) */
+	//additional drain per sec persistent drain is up
+	UPROPERTY()
 	float ActiveDrainPerSecond;
 
-	/** Timer used to schedule hallucination attempts */
+	//timer handle for hallucinations
+	//UPROPERTY()
 	FTimerHandle HallucinationTimerHandle;
 
-	/** Compute state and broadcast events as needed */
+	//update current state based on sanity val
+	//UFUNCTION()
 	void UpdateState();
 
-	/** Called by timer to maybe spawn a hallucination (owner or UI should implement visuals) */
+	//attempt to trigger a hallucination based on state
+	UFUNCTION()
 	void MaybeTriggerHallucination();
 
-	/** Schedule next hallucination attempt */
+	//schedule next hallucination attempt
+	//UFUNCTION()
 	void ScheduleNextHallucination();
 };

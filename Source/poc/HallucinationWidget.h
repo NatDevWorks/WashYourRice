@@ -1,4 +1,4 @@
-// HallucinationWidget.h
+//IC-HW.h
 #pragma once
 
 #include "CoreMinimal.h"
@@ -11,14 +11,16 @@ class POC_API UHallucinationWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Show the hallucination overlay for Duration seconds (non-blocking). */
+	//show the hallucination overlay for x time
 	UFUNCTION(BlueprintCallable, Category="Hallucination")
 	void ShowForDuration(float Duration = 1.5f);
 
 protected:
 	FTimerHandle HideTimerHandle;
 
-	/** Hide immediately */
+	//hide the hallucination overlay
 	UFUNCTION()
 	void HideOverlay();
+	
+	virtual void NativeDestruct() override;
 };

@@ -1,28 +1,44 @@
-// HallucinationWidget.cpp
+//IC-HW.cpp
 #include "HallucinationWidget.h"
 #include "TimerManager.h"
-#include "Engine/World.h"
+#include "Engine/World.h" //
 
 void UHallucinationWidget::ShowForDuration(float Duration)
 {
 	if (!IsInViewport())
 	{
-		AddToViewport(200); // high z-order so it overlays
+		AddToViewport(200); //high Z-order
 	}
+	
 	SetVisibility(ESlateVisibility::Visible);
 
-	// Cancel any existing hide timers
-	if (GetWorld())
+	//cancel existing hide timers
+	UWorld* World = GetWorld();
+	if (World)
 	{
-		GetWorld()->GetTimerManager().ClearTimer(HideTimerHandle);
+		World->GetTimerManager().ClearTimer(HideTimerHandle);
+		
 		if (Duration > 0.f)
 		{
-			GetWorld()->GetTimerManager().SetTimer(HideTimerHandle, this, &UHallucinationWidget::HideOverlay, Duration, false);
+			World->GetTimerManager().SetTimer(HideTimerHandle, this, &UHallucinationWidget::HideOverlay, Duration, false);
 		}
 	}
 }
 
 void UHallucinationWidget::HideOverlay()
 {
+	SetVisibility(ESlateVisibility::Hidden);
 	RemoveFromParent();
+}
+
+void UHallucinationWidget::NativeDestruct()
+{
+	//clean up timer
+	UWorld* World = GetWorld();
+	if (World)
+	{
+		World->GetTimerManager().ClearTimer(HideTimerHandle);
+	}
+	
+	Super::NativeDestruct();
 }

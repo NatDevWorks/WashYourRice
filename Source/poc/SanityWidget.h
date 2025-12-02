@@ -1,13 +1,13 @@
-// SanityWidget.h
+//IC-SW.h
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "SanityComponent.h"
 #include "SanityWidget.generated.h"
 
 class UProgressBar;
 class UTextBlock;
-class USanityComponent;
 
 UCLASS()
 class POC_API USanityWidget : public UUserWidget
@@ -15,20 +15,20 @@ class POC_API USanityWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Bind this to the player's sanity component to receive updates. */
+	//bind this widget to a sanity component
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void BindToSanityComponent(USanityComponent* InComponent);
 
 protected:
-	/** Progress bar showing sanity fraction */
-	UPROPERTY(meta=(BindWidgetOptional))
-	UProgressBar* SanityProgressBar = nullptr;
+	//UI elements
+	UPROPERTY(meta=(BindWidget))
+	UProgressBar* SanityProgressBar;
 
-	UPROPERTY(meta=(BindWidgetOptional))
-	UTextBlock* SanityStateText = nullptr;
+	UPROPERTY(meta=(BindWidget))
+	UTextBlock* SanityStateText;
 
 	UPROPERTY()
-	USanityComponent* SanityComp = nullptr;
+	USanityComponent* SanityComp;
 
 	UFUNCTION()
 	void HandleSanityChanged(float NewSanity);
@@ -37,4 +37,5 @@ protected:
 	void HandleSanityStateChanged(ESanityState NewState);
 
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 };

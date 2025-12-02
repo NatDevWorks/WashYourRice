@@ -1,8 +1,7 @@
-// SanityComponent.cpp
+//IC-SC.cpp
 #include "SanityComponent.h"
 #include "TimerManager.h"
-#include "Blueprint/UserWidget.h"
-#include "Engine/World.h"
+#include "Engine/World.h" //Engine.h
 
 USanityComponent::USanityComponent()
 {
@@ -16,7 +15,7 @@ USanityComponent::USanityComponent()
 	UnstableThreshold = 0.45f;
 	BrokenThreshold = 0.15f;
 
-	BaseHallucinationInterval = 8.0f; // seconds between checks at Stable
+	BaseHallucinationInterval = 8.0f; //avg interval in stable state
 
 	CurrentState = ESanityState::Stable;
 	bPersistentDrainActive = false;
@@ -27,11 +26,11 @@ void USanityComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Ensure sane bounds
+	//ensure sane bounds
 	CurrentSanity = FMath::Clamp(CurrentSanity, 0.f, MaxSanity);
 	UpdateState();
 
-	// start hallucination timer loop
+	//hallucination timer
 	ScheduleNextHallucination();
 }
 
@@ -39,7 +38,7 @@ void USanityComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	// apply persistent drains if active
+	//consitant drain if active
 	if (bPersistentDrainActive)
 	{
 		const float TotalDrain = PassiveDrainPerSecond + ActiveDrainPerSecond;
@@ -66,7 +65,9 @@ void USanityComponent::SetPersistentDrainActive(bool bActive, float DrainPerSeco
 {
 	bPersistentDrainActive = bActive;
 	if (DrainPerSecond > 0.f)
+	{
 		ActiveDrainPerSecond = DrainPerSecond;
+	}
 }
 
 void USanityComponent::UpdateState()
@@ -75,72 +76,87 @@ void USanityComponent::UpdateState()
 	ESanityState NewState = ESanityState::Stable;
 
 	if (frac <= BrokenThreshold)
+	{
 		NewState = ESanityState::Broken;
+	}
 	else if (frac <= UnstableThreshold)
+	{
 		NewState = ESanityState::Unstable;
+	}
 	else if (frac <= ShakenThreshold)
+	{
 		NewState = ESanityState::Shaken;
+	}
 	else
+	{
 		NewState = ESanityState::Stable;
+	}
 
 	if (NewState != CurrentState)
 	{
 		CurrentState = NewState;
 		OnSanityStateChanged.Broadcast(CurrentState);
 
-		// When entering broken/unstable states, consider scheduling hallucinations more frequently
+		//broken/unstable-> more freq hallucinations
 		ScheduleNextHallucination();
 	}
 }
 
 void USanityComponent::ScheduleNextHallucination()
 {
-	// Cancel existing timer
-	if (GetWorld())
+	UWorld* World = GetWorld();
+	if (!World)
 	{
-		GetWorld()->GetTimerManager().ClearTimer(HallucinationTimerHandle);
-
-		// Determine multiplier based on current state
-		float Mult = 1.f;
-		switch (CurrentState)
-		{
-		case ESanityState::Stable: Mult = 1.0f; break;
-		case ESanityState::Shaken: Mult = 0.7f; break;
-		case ESanityState::Unstable: Mult = 0.45f; break;
-		case ESanityState::Broken: Mult = 0.2f; break;
-		}
-
-		float Next = FMath::Max(0.25f, BaseHallucinationInterval * Mult);
-		if (GetWorld())
-			GetWorld()->GetTimerManager().SetTimer(HallucinationTimerHandle, this, &USanityComponent::MaybeTriggerHallucination, Next, false);
+		return;
 	}
+
+	//cancel timer
+	World->GetTimerManager().ClearTimer(HallucinationTimerHandle);
+
+	//multiplier deps on players state
+	float Mult = 1.f;
+	switch (CurrentState)
+	{
+	case ESanityState::Stable:   Mult = 1.0f; break;
+	case ESanityState::Shaken:   Mult = 0.7f; break;
+	case ESanityState::Unstable: Mult = 0.45f; break;
+	case ESanityState::Broken:   Mult = 0.2f; break;
+	}
+
+	float NextInterval = FMath::Max(0.25f, BaseHallucinationInterval * Mult);
+	World->GetTimerManager().SetTimer(HallucinationTimerHandle, this, &USanityComponent::MaybeTriggerHallucination, NextInterval, false);
 }
 
 void USanityComponent::MaybeTriggerHallucination()
 {
-	// The component only decides *when* to try; spawning/visualization can be handled by the owner or by widget classes
-	// We'll broadcast the event by reusing OnSanityStateChanged as a cue consumer, but a better approach is to have a dedicated delegate.
-	// For now: schedule next attempt and leave visual logic to owner via binding to OnSanityStateChanged and OnSanityChanged.
-
-	// (Optionally, small random sanity delta to jitter)
 	float Chance = 0.0f;
 	switch (CurrentState)
 	{
-	case ESanityState::Stable: Chance = 0.0f; break;
-	case ESanityState::Shaken: Chance = 0.3f; break;
+	case ESanityState::Stable:   Chance = 0.0f; break;
+	case ESanityState::Shaken:   Chance = 0.3f; break;
 	case ESanityState::Unstable: Chance = 0.6f; break;
-	case ESanityState::Broken: Chance = 0.95f; break;
+	case ESanityState::Broken:   Chance = 0.95f; break;
 	}
 
-	// Randomly apply a small sanity perturbation (simulating events)
+	//randomly apply a small bit of sanity loss
 	if (FMath::FRand() <= Chance)
 	{
-		// small random visual trigger: negative or positive tiny jitter
+		//small negatives to sanity
 		float Jitter = FMath::FRandRange(-1.5f, -5.0f);
 		ApplySanityDelta(Jitter);
-		// Note: visual hallucination should be shown by owner widget listening to state/changed delegates
+		
+		OnHallucinationTriggered.Broadcast();
+		
 	}
 
-	// Schedule next
+	//check
 	ScheduleNextHallucination();
+}
+float USanityComponent::GetSanityFraction() const
+{
+	if (FMath::IsNearlyZero(MaxSanity))
+	{
+		return 0.f;
+	}
+	return CurrentSanity / MaxSanity;
 }
