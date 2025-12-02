@@ -24,6 +24,7 @@
 #include "Engine/World.h"
 #include "Engine/EngineTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "InputCoreTypes.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -136,6 +137,8 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     IC->BindAxis("TurnCamera", this, &ABryceCharacter::OnTurn);
     IC->BindAxis("LookUp",     this, &ABryceCharacter::OnLookUp);
+
+    IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
 }
 
 void ABryceCharacter::KeyW(bool P){ if (bMoving || bRequireKeyRepress) return; bW=P; }
@@ -569,10 +572,6 @@ void ABryceCharacter::InteractPressed()
     bW=bA=bS=bD=false;
 }
 
-
-
-
-
 void ABryceCharacter::CancelMove()
 {
     bMoving = false;
@@ -711,6 +710,53 @@ void ABryceCharacter::CloseInventoryApp(APlayerController* PC)
 
 void ABryceCharacter::Tick(float DT)
 {
+   if (bDevModeEnabled)
+    {
+
+       if (AController* C = GetController())
+       {
+           LookYawOffset   = TargetLookYaw;
+           LookPitchOffset = TargetLookPitch;
+
+           FRotator Current = C->GetControlRotation();
+           FRotator TargetRot = Current;
+
+           TargetRot.Yaw   = Current.Yaw   + LookYawOffset;
+           TargetRot.Pitch = Current.Pitch + LookPitchOffset;
+
+           C->SetControlRotation(TargetRot);
+           TargetLookYaw   = 0.f;
+           TargetLookPitch = 0.f;
+       }
+       
+        if (APlayerController* PC = Cast<APlayerController>(GetController()))
+        {
+            FVector MoveDir = FVector::ZeroVector;
+
+            const FRotator CamRot = PC->PlayerCameraManager->GetCameraRotation();
+            const FVector Forward = CamRot.Vector();
+            const FVector Right   = FRotationMatrix(CamRot).GetScaledAxis(EAxis::Y);
+
+            if (PC->IsInputKeyDown(EKeys::W))         MoveDir += Forward;
+            if (PC->IsInputKeyDown(EKeys::S))         MoveDir -= Forward;
+            if (PC->IsInputKeyDown(EKeys::A))         MoveDir -= Right;
+            if (PC->IsInputKeyDown(EKeys::D))         MoveDir += Right;
+            if (PC->IsInputKeyDown(EKeys::SpaceBar))  MoveDir.Z += 1.f;
+            if (PC->IsInputKeyDown(EKeys::LeftControl)) MoveDir.Z -= 1.f;
+
+            if (!MoveDir.IsNearlyZero())
+            {
+                MoveDir.Normalize();
+                AddMovementInput(MoveDir, 1.f);
+            }
+            else
+            {
+                GetCharacterMovement()->Velocity = FVector::ZeroVector;
+            }
+        }
+        return;
+    }
+    
     Super::Tick(DT);
 
     if (APlayerController* PC0 = Cast<APlayerController>(GetController()))
@@ -846,3 +892,80 @@ void ABryceCharacter::ToggleInventory()
         OpenInventoryApp();
     }
 }
+
+void ABryceCharacter::DevMode()
+{
+    bDevModeEnabled = !bDevModeEnabled;
+
+    if (bDevModeEnabled)
+    {
+        SavedLocation = GetActorLocation();
+        SavedRotation = GetControlRotation();
+        
+        PrevMoveMode  = GetCharacterMovement()->MovementMode;
+        PrevCollision = GetCapsuleComponent()->GetCollisionEnabled();
+        
+        GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+        GetCharacterMovement()->MaxFlySpeed = DevFlySpeed;
+        GetCharacterMovement()->Velocity    = FVector::ZeroVector;
+        
+        bMoving = false;
+        bW = bA = bS = bD = false;
+
+        if (APlayerController* PC = Cast<APlayerController>(GetController()))
+        {
+            bPrevCursorVisible  = PC->bShowMouseCursor;
+            PC->bShowMouseCursor = false;
+            PC->SetInputMode(FInputModeGameOnly());
+            PC->SetIgnoreLookInput(false);
+            PC->SetIgnoreMoveInput(false);
+            PC->bShowMouseCursor = false;
+            PC->SetInputMode(FInputModeGameOnly());
+        }
+        
+        if (CrosshairInstance)
+        {
+            CrosshairInstance->SetCrosshairVisible(false);
+        }
+
+        UE_LOG(LogTemp, Log, TEXT("[DevMode] ENABLED"));
+    }
+    else
+    {
+        GetCharacterMovement()->Velocity = FVector::ZeroVector;
+        
+        SetActorLocation(SavedLocation);
+        if (AController* C = GetController())
+        {
+            C->SetControlRotation(SavedRotation);
+        }
+        
+        GetCapsuleComponent()->SetCollisionEnabled(PrevCollision);
+        GetCharacterMovement()->SetMovementMode(PrevMoveMode);
+
+        if (APlayerController* PC = Cast<APlayerController>(GetController()))
+        {
+            PC->bShowMouseCursor = bPrevCursorVisible;
+            PC->SetInputMode(FInputModeGameOnly());
+        }
+        
+        RefreshCrosshairVisibility();
+
+        UE_LOG(LogTemp, Log, TEXT("[DevMode] DISABLED"));
+    }
+}
+
+/*
+float ABryceCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
+                                  AController* EventInstigator, AActor* DamageCauser)
+{
+    if (bDevModeEnabled)
+    {
+        UE_LOG(LogTemp, Verbose, TEXT("[DevMode] Damage ignored"));
+        return 0.f;
+    }
+
+    return Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+}
+*/

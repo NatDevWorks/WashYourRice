@@ -31,7 +31,6 @@ public:
     UFUNCTION(BlueprintCallable, Category="UI")
     void CrosshairOn();
 
- 
     UFUNCTION(BlueprintCallable, Category="UI")
     void SetComputerUIOpen(bool bOpen);
 
@@ -44,11 +43,24 @@ public:
     UFUNCTION()
     void ToggleInventory();
 
+    // Dev mode toggle
+    UFUNCTION(BlueprintCallable, Category="Dev")
+    void DevMode();
+
+    // Invulnerability while in dev mode
+    /*
+    virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
+                             AController* EventInstigator, AActor* DamageCauser) override;
+    */
+    bool bIsInvulnerable = false;
+
 protected:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+
     bool GetZoneDockFromPlayerSide(const class AInteractableZone* Zone, FVector& OutPos, float& OutYaw) const;
+
     UPROPERTY(VisibleAnywhere, Category="Camera")
     USpringArmComponent* SpringArm = nullptr;
 
@@ -73,7 +85,6 @@ protected:
 
     UPROPERTY(EditAnywhere, Category="Move|Tuning") float RunSpeed         = 600.f;
     UPROPERTY(EditAnywhere, Category="Move|Tuning") float AcceptanceRadius = 60.f;
-
     UPROPERTY(EditAnywhere, Category="Move|Tuning") float ZoneOverlapDepth = 6.f;
 
     bool    bMoving       = false;
@@ -87,10 +98,14 @@ protected:
     void UpdateRotations(float DT);
     AInteractableZone* GetOverlappedZone() const;
 
-    UFUNCTION() void FaceForwardPressed();  UFUNCTION() void FaceForwardReleased();
-    UFUNCTION() void FaceLeftPressed();     UFUNCTION() void FaceLeftReleased();
-    UFUNCTION() void FaceBackPressed();     UFUNCTION() void FaceBackReleased();
-    UFUNCTION() void FaceRightPressed();    UFUNCTION() void FaceRightReleased();
+    UFUNCTION() void FaceForwardPressed();  
+    UFUNCTION() void FaceForwardReleased();
+    UFUNCTION() void FaceLeftPressed();     
+    UFUNCTION() void FaceLeftReleased();
+    UFUNCTION() void FaceBackPressed();     
+    UFUNCTION() void FaceBackReleased();
+    UFUNCTION() void FaceRightPressed();    
+    UFUNCTION() void FaceRightReleased();
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<class UCrosshairWidget> CrosshairClass;
@@ -158,4 +173,17 @@ protected:
     
     UPROPERTY()
     AItemPickup* PendingPickup = nullptr;
+
+    
+    // Developer mode
+    UPROPERTY(EditAnywhere, Category="DevMode")
+    float DevFlySpeed = 3000.f;   // high-speed fly while in dev mode
+    bool bDevModeEnabled = false;
+
+    EMovementMode PrevMoveMode;
+    TEnumAsByte<ECollisionEnabled::Type> PrevCollision;
+    bool bPrevCursorVisible = false;
+
+    FVector SavedLocation;
+    FRotator SavedRotation;
 };
