@@ -16,6 +16,7 @@ enum class ESanityState : uint8
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSanityChanged, float, NewSanity);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSanityStateChanged, ESanityState, NewState);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHallucinationTriggered);  
 
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
 class POC_API USanityComponent : public UActorComponent
@@ -66,6 +67,9 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category="Sanity|Events")
 	FOnSanityStateChanged OnSanityStateChanged;
+
+	UPROPERTY(BlueprintAssignable, Category="Sanity|Events")
+	FOnHallucinationTriggered OnHallucinationTriggered;
 
 	//modify sanity by delta
 	UFUNCTION(BlueprintCallable, Category="Sanity")
