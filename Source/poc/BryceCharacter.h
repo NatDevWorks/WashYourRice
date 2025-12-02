@@ -48,6 +48,19 @@ public:
     UFUNCTION(BlueprintCallable, Category="Dev")
     void DevMode();
 
+    // Sanity testing functions
+    UFUNCTION(BlueprintCallable, Category="Sanity")
+    void TestSanityDamage(float Amount = 10.f);
+    
+    UFUNCTION(BlueprintCallable, Category="Sanity")
+    void TestSanityHeal(float Amount = 15.f);
+    
+    UFUNCTION(BlueprintCallable, Category="Sanity")
+    void TestStartDrain();
+    
+    UFUNCTION(BlueprintCallable, Category="Sanity")
+    void TestStopDrain();
+
     // Invulnerability while in dev mode
     /*
     virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,

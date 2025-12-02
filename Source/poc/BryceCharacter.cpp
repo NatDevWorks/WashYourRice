@@ -169,6 +169,9 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     IC->BindKey(EKeys::K, IE_Pressed, this, &ABryceCharacter::SanityDamage, 10.f);
     IC->BindKey(EKeys::L, IE_Pressed, this, &ABryceCharacter::SanityHeal, 15.f);
+
+    IC->BindKey(EKeys::O, IE_Pressed, this, &ABryceCharacter::TestStartDrain);
+    IC->BindKey(EKeys::P, IE_Pressed, this, &ABryceCharacter::TestStopDrain);
 }
 
 void ABryceCharacter::KeyW(bool P){ if (bMoving || bRequireKeyRepress) return; bW=P; }
