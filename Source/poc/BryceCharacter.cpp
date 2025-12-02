@@ -104,7 +104,7 @@ void ABryceCharacter::BeginPlay()
         SanityHUD->AddToViewport();
         
         //player character sanity component
-        AYourCharacter* Character = Cast<AYourCharacter>(GetPawn());
+        ABryceCharacter* Character = Cast<ABryceCharacter>(GetPawn());
         if (Character && Character->SanityComponent)
         {
             SanityHUD->BindToSanityComponent(Character->SanityComponent);
@@ -167,8 +167,8 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
 
-    IC->BindKey(EKeys::K, IE_Pressed, this, &ABryceCharacter::SanityDamage, 10.f);
-    IC->BindKey(EKeys::L, IE_Pressed, this, &ABryceCharacter::SanityHeal, 15.f);
+    IC->BindKey(EKeys::K, IE_Pressed, this, &ABryceCharacter::TestSanityDamage, 10.f);
+    IC->BindKey(EKeys::L, IE_Pressed, this, &ABryceCharacter::TestSanityHeal, 15.f);
 
     IC->BindKey(EKeys::O, IE_Pressed, this, &ABryceCharacter::TestStartDrain);
     IC->BindKey(EKeys::P, IE_Pressed, this, &ABryceCharacter::TestStopDrain);
@@ -1006,6 +1006,24 @@ void ABryceCharacter::TestSanityHeal(float Amount)
         SanityComponent->ApplySanityDelta(Amount);
         UE_LOG(LogTemp, Log, TEXT("Sanity Heal: %.1f (New: %.1f/%.1f)"), 
                Amount, SanityComponent->CurrentSanity, SanityComponent->MaxSanity);
+    }
+}
+
+void ABryceCharacter::TestStartDrain()
+{
+    if (SanityComponent)
+    {
+        SanityComponent->SetPersistentDrainActive(true, 5.0f);
+        UE_LOG(LogTemp, Log, TEXT("Started sanity drain (5/sec)"));
+    }
+}
+
+void ABryceCharacter::TestStopDrain()
+{
+    if (SanityComponent)
+    {
+        SanityComponent->SetPersistentDrainActive(false);
+        UE_LOG(LogTemp, Log, TEXT("Stopped sanity drain"));
     }
 }
 

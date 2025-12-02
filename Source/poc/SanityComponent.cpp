@@ -139,24 +139,14 @@ void USanityComponent::MaybeTriggerHallucination()
 	}
 
 	//randomly apply a small bit of sanity loss
-	if (FMath::FRand() <= Chance)
-	{
-		//small negatives to sanity
-		float Jitter = FMath::FRandRange(-1.5f, -5.0f);
-		ApplySanityDelta(Jitter);
-		
-		OnHallucinationTriggered.Broadcast();
-		
-	}
-
+    if (FMath::FRand() <= Chance)
+    {
+        //small negatives to sanity
+        float Jitter = FMath::FRandRange(-1.5f, -5.0f);
+        ApplySanityDelta(Jitter);
+        
+    }
 	//check
 	ScheduleNextHallucination();
 }
-float USanityComponent::GetSanityFraction() const
-{
-	if (FMath::IsNearlyZero(MaxSanity))
-	{
-		return 0.f;
-	}
-	return CurrentSanity / MaxSanity;
-}
+	
