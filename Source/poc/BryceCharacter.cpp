@@ -96,18 +96,21 @@ void ABryceCharacter::BeginPlay()
         }
     }
 
-    if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    if (SanityWidgetClass)
+{
+    USanityWidget* SanityHUD = CreateWidget<USanityWidget>(this, SanityWidgetClass);
+    if (SanityHUD)
     {
-        if (SanityWidgetClass)
+        SanityHUD->AddToViewport();
+        
+        //player character sanity component
+        AYourCharacter* Character = Cast<AYourCharacter>(GetPawn());
+        if (Character && Character->SanityComponent)
         {
-            SanityWidgetInstance = CreateWidget<USanityWidget>(PC, SanityWidgetClass);
-            if (SanityWidgetInstance)
-            {
-                SanityWidgetInstance->AddToViewport(50); // Between crosshair and other UI
-                SanityWidgetInstance->BindToSanityComponent(SanityComponent);
-            }
+            SanityHUD->BindToSanityComponent(Character->SanityComponent);
         }
     }
+}
 }
 
 void ABryceCharacter::CrosshairOff()
