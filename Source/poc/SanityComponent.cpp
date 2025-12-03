@@ -150,7 +150,4 @@ void USanityComponent::MaybeTriggerHallucination()
 	
 	//check
 	ScheduleNextHallucination();
-}
-
-}
-	
+}	

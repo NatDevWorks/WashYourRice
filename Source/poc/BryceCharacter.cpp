@@ -76,7 +76,8 @@ void ABryceCharacter::BeginPlay()
     if (AController* C = GetController())
         C->SetControlRotation(FRotator(IdlePitch, BaseYawDeg, 0.f));
 
-    if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    APlayerController* PC = Cast<APlayerController>(GetController());
+    if (PC)
     {
         PC->bShowMouseCursor = false;                // keep visible for click move
         PC->SetInputMode(FInputModeGameOnly());
@@ -85,7 +86,7 @@ void ABryceCharacter::BeginPlay()
     // crosshair
     if (CrosshairClass)
     {
-        if (APlayerController* PC = Cast<APlayerController>(GetController()))
+        if (PC)
         {
             CrosshairInstance = CreateWidget<UCrosshairWidget>(PC, CrosshairClass);
             if (CrosshairInstance)
@@ -97,20 +98,24 @@ void ABryceCharacter::BeginPlay()
     }
 
     if (SanityWidgetClass)
-{
-    USanityWidget* SanityHUD = CreateWidget<USanityWidget>(this, SanityWidgetClass);
-    if (SanityHUD)
     {
-        SanityHUD->AddToViewport();
-        
-        //player character sanity component
-        ABryceCharacter* Character = Cast<ABryceCharacter>(GetPawn());
-        if (Character && Character->SanityComponent)
+        SCREEN("SanityWidgetClass is set", FColor::White);
+        if (PC)
         {
-            SanityHUD->BindToSanityComponent(Character->SanityComponent);
+            USanityWidget* SanityHUD = CreateWidget<USanityWidget>(PC, SanityWidgetClass);
+            if (SanityHUD)
+            {
+                SanityHUD->SetVisibility(ESlateVisibility::Visible);
+                SanityHUD->AddToViewport(50);
+
+                //player character sanity component
+                if (SanityComponent)
+                {
+                    SanityHUD->BindToSanityComponent(SanityComponent);
+                }
+            }
         }
     }
-}
 }
 
 void ABryceCharacter::CrosshairOff()
