@@ -275,7 +275,7 @@ void UTitleWidget::OnDifficultyEasy()
 
     UGameplayStatics::OpenLevel(
         this,
-        FName("/Game/Maps/MainMap"));
+        FName("/Game/Maps/LoadingScreen"));
 }
 
 /* Handles selecting Normal difficulty. */
@@ -292,7 +292,7 @@ void UTitleWidget::OnDifficultyNormal()
 
     UGameplayStatics::OpenLevel(
         this,
-        FName("/Game/Maps/MainMap"));
+        FName("/Game/Maps/LoadingScreen"));
 }
 
 /* Handles selecting Hard difficulty. */
@@ -309,7 +309,7 @@ void UTitleWidget::OnDifficultyHard()
 
     UGameplayStatics::OpenLevel(
         this,
-        FName("/Game/Maps/MainMap"));
+        FName("/Game/Maps/LoadingScreen"));
 }
 
 /* Handles clicking the Back button in the difficulty menu.

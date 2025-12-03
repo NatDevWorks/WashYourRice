@@ -50,6 +50,6 @@ void ALoadingGameMode::BeginPlay() {
 void ALoadingGameMode::FinishLoading() {
 	// Opens the next map. "MainGame" must match the actual level name.
 	UGameplayStatics::OpenLevel(
-		this, FName(TEXT("MainGame"))
+	this, FName(TEXT("/Game/Maps/MainMap"))
 	);
 }
