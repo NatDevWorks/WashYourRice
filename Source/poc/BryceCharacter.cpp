@@ -25,6 +25,9 @@
 #include "Engine/EngineTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "InputCoreTypes.h"
+#include "SanityComponent.h"
+#include "SanityWidget.h"
+#include "HallucinationWidget.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -55,6 +58,12 @@ ABryceCharacter::ABryceCharacter()
     AutoPossessPlayer = EAutoReceiveInput::Player0;    // for testing
 
     Inventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("Inventory"));
+
+    SanityComponent = CreateDefaultSubobject<USanityComponent>(TEXT("SanityComponent"));
+    SanityComponent->MaxSanity = 100.f;
+    SanityComponent->CurrentSanity = 100.f;
+    SanityComponent->BaseHallucinationInterval = 8.0f;
+
 }
 
 void ABryceCharacter::BeginPlay()
@@ -67,7 +76,8 @@ void ABryceCharacter::BeginPlay()
     if (AController* C = GetController())
         C->SetControlRotation(FRotator(IdlePitch, BaseYawDeg, 0.f));
 
-    if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    APlayerController* PC = Cast<APlayerController>(GetController());
+    if (PC)
     {
         PC->bShowMouseCursor = false;                // keep visible for click move
         PC->SetInputMode(FInputModeGameOnly());
@@ -76,13 +86,33 @@ void ABryceCharacter::BeginPlay()
     // crosshair
     if (CrosshairClass)
     {
-        if (APlayerController* PC = Cast<APlayerController>(GetController()))
+        if (PC)
         {
             CrosshairInstance = CreateWidget<UCrosshairWidget>(PC, CrosshairClass);
             if (CrosshairInstance)
             {
                 CrosshairInstance->AddToViewport(100); // below other UI
                 CrosshairInstance->SetCrosshairVisible(true);
+            }
+        }
+    }
+
+    if (SanityWidgetClass)
+    {
+        SCREEN("SanityWidgetClass is set", FColor::White);
+        if (PC)
+        {
+            USanityWidget* SanityHUD = CreateWidget<USanityWidget>(PC, SanityWidgetClass);
+            if (SanityHUD)
+            {
+                SanityHUD->SetVisibility(ESlateVisibility::Visible);
+                SanityHUD->AddToViewport(50);
+
+                //player character sanity component
+                if (SanityComponent)
+                {
+                    SanityHUD->BindToSanityComponent(SanityComponent);
+                }
             }
         }
     }
@@ -139,6 +169,14 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     IC->BindAxis("LookUp",     this, &ABryceCharacter::OnLookUp);
 
     IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
+
+    IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
+
+    IC->BindKey(EKeys::K, IE_Pressed, this, &ABryceCharacter::TestSanityDamage);
+    IC->BindKey(EKeys::L, IE_Pressed, this, &ABryceCharacter::TestSanityHeal);
+
+    IC->BindKey(EKeys::O, IE_Pressed, this, &ABryceCharacter::TestStartDrain);
+    IC->BindKey(EKeys::P, IE_Pressed, this, &ABryceCharacter::TestStopDrain);
 }
 
 void ABryceCharacter::KeyW(bool P){ if (bMoving || bRequireKeyRepress) return; bW=P; }
@@ -953,6 +991,44 @@ void ABryceCharacter::DevMode()
         RefreshCrosshairVisibility();
 
         UE_LOG(LogTemp, Log, TEXT("[DevMode] DISABLED"));
+    }
+}
+
+void ABryceCharacter::TestSanityDamage()
+{
+    if (SanityComponent)
+    {
+        SanityComponent->ApplySanityDelta(-10.f);
+        UE_LOG(LogTemp, Log, TEXT("Sanity Damage: %.1f (New: %.1f/%.1f)"), 
+               10.f, SanityComponent->CurrentSanity, SanityComponent->MaxSanity);
+    }
+}
+
+void ABryceCharacter::TestSanityHeal()
+{
+    if (SanityComponent)
+    {
+        SanityComponent->ApplySanityDelta(15.f);
+        UE_LOG(LogTemp, Log, TEXT("Sanity Heal: %.1f (New: %.1f/%.1f)"), 
+               15.f, SanityComponent->CurrentSanity, SanityComponent->MaxSanity);
+    }
+}
+
+void ABryceCharacter::TestStartDrain()
+{
+    if (SanityComponent)
+    {
+        SanityComponent->SetPersistentDrainActive(true, 5.0f);
+        UE_LOG(LogTemp, Log, TEXT("Started sanity drain (5/sec)"));
+    }
+}
+
+void ABryceCharacter::TestStopDrain()
+{
+    if (SanityComponent)
+    {
+        SanityComponent->SetPersistentDrainActive(false);
+        UE_LOG(LogTemp, Log, TEXT("Stopped sanity drain"));
     }
 }
 

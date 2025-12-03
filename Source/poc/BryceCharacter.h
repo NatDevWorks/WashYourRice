@@ -15,6 +15,7 @@ class UBoxComponent;
 class UInventoryComponent;
 class AItemPickup;
 class UInventoryAppWidget;
+class USanityComponent;
 
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
@@ -46,6 +47,19 @@ public:
     // Dev mode toggle
     UFUNCTION(BlueprintCallable, Category="Dev")
     void DevMode();
+
+    // Sanity testing functions
+    UFUNCTION(BlueprintCallable, Category="Sanity")
+    void TestSanityDamage();
+    
+    UFUNCTION(BlueprintCallable, Category="Sanity")
+    void TestSanityHeal();
+    
+    UFUNCTION(BlueprintCallable, Category="Sanity")
+    void TestStartDrain();
+    
+    UFUNCTION(BlueprintCallable, Category="Sanity")
+    void TestStopDrain();
 
     // Invulnerability while in dev mode
     /*
@@ -174,7 +188,19 @@ protected:
     UPROPERTY()
     AItemPickup* PendingPickup = nullptr;
 
+    //Sanity
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Sanity")
+    USanityComponent* SanityComponent = nullptr;
     
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    TSubclassOf<class USanityWidget> SanityWidgetClass;
+
+    UPROPERTY()
+    class USanityWidget* SanityWidgetInstance = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    TSubclassOf<class UHallucinationWidget> HallucinationWidgetClass;
+
     // Developer mode
     UPROPERTY(EditAnywhere, Category="DevMode")
     float DevFlySpeed = 3000.f;   // high-speed fly while in dev mode
