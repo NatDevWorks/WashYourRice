@@ -105,15 +105,15 @@ void ABryceCharacter::BeginPlay()
             USanityWidget* SanityHUD = CreateWidget<USanityWidget>(PC, SanityWidgetClass);
             if (SanityHUD)
             {
-                SanityHUD->SetVisibility(ESlateVisibility::Visible);
+                SanityHUD->SetVisibility(ESlateVisibility::HitTestInvisible);
                 SanityHUD->AddToViewport(50);
 
-                //player character sanity component
                 if (SanityComponent)
                 {
                     SanityHUD->BindToSanityComponent(SanityComponent);
                 }
             }
+
         }
     }
 }
