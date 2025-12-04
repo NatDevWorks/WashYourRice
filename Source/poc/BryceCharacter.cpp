@@ -170,8 +170,6 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
 
-    IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
-
     IC->BindKey(EKeys::K, IE_Pressed, this, &ABryceCharacter::TestSanityDamage);
     IC->BindKey(EKeys::L, IE_Pressed, this, &ABryceCharacter::TestSanityHeal);
 
