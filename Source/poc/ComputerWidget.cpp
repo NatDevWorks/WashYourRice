@@ -118,15 +118,17 @@ void UComputerWidget::CloseComputer()
 
     if (APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
     {
-        FInputModeGameOnly GameOnly;
-        PC->SetInputMode(GameOnly);
-        PC->bShowMouseCursor = false;
+	    FInputModeGameOnly GameOnly;
+    	PC->SetInputMode(GameOnly);
+    	PC->bShowMouseCursor = false;
     	
     	// turn crosshair back on when UI closes
     	if (APawn* P = PC->GetPawn())
     	{
     		if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
-    			BC->CrosshairOn();
+    		{
+    			BC->SetComputerUIOpen(false);
+    		}
     	}
     }
 }

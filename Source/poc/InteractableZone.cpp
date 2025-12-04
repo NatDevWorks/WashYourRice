@@ -114,7 +114,9 @@ void AInteractableZone::OpenUI(APlayerController* PC)
     if (APawn* P = PC->GetPawn())
     {
         if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
-            BC->CrosshairOff();
+        {
+            BC->SetComputerUIOpen(true);
+        }
     }
 
     ActiveWidget = CreateWidget<UUserWidget>(PC, ComputerWidgetClass);
@@ -139,7 +141,15 @@ void AInteractableZone::CloseUI(APlayerController* PC)
     
     if (PC)
     {
-        PC->bShowMouseCursor = true;
+        if (APawn* P = PC->GetPawn())
+        {
+            if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
+            {
+                BC->SetComputerUIOpen(false);
+            }
+        }
+
+        PC->bShowMouseCursor = false;
         PC->SetInputMode(FInputModeGameOnly());
     }
 }
