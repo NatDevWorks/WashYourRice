@@ -22,8 +22,8 @@ ATitleGameMode::ATitleGameMode()
         APlayerController::StaticClass();
 
     /* Confirms the constructor executed. */
-    UE_LOG(LogTemp, Error,
-        TEXT("[TitleGameMode] Constructor ran"));
+    UE_LOG(LogTemp, Display, TEXT("[TitleGameMode] Constructor ran"));
+
 }
 
 /* Creates and displays the title widget when the level begins. */
