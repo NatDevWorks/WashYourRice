@@ -9,6 +9,8 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "BryceCharacter.h"
+#include "ComputerWidget.h"
+
 
 
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -58,8 +60,6 @@ void AInteractableZone::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* 
                 InputComponent->BindAction("Interact", IE_Pressed, this, &AInteractableZone::OnInteract);
                 SCREEN("Zone: bound Interact=E", FColor::Green);
             }
-
-            PC->bShowMouseCursor = true; // keep visible
         }
     }
 }
@@ -118,9 +118,11 @@ void AInteractableZone::OpenUI(APlayerController* PC)
             BC->SetComputerUIOpen(true);
         }
     }
-
-    ActiveWidget = CreateWidget<UUserWidget>(PC, ComputerWidgetClass);
+    
+    ActiveWidget = CreateWidget<UComputerWidget>(PC, ComputerWidgetClass);
     if (!ActiveWidget) return;
+
+    ActiveWidget->OnComputerClosed.AddUObject(this, &AInteractableZone::HandleComputerClosed);
 
     ActiveWidget->AddToViewport(10);
 
@@ -135,9 +137,11 @@ void AInteractableZone::CloseUI(APlayerController* PC)
 {
     if (ActiveWidget)
     {
+        ActiveWidget->OnComputerClosed.RemoveAll(this);
         ActiveWidget->RemoveFromParent();
         ActiveWidget = nullptr;
     }
+
     
     if (PC)
     {
@@ -152,4 +156,9 @@ void AInteractableZone::CloseUI(APlayerController* PC)
         PC->bShowMouseCursor = false;
         PC->SetInputMode(FInputModeGameOnly());
     }
+}
+
+void AInteractableZone::HandleComputerClosed()
+{
+    ActiveWidget = nullptr;
 }

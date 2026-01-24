@@ -9,6 +9,7 @@ class UBoxComponent;
 class UTextRenderComponent;
 class UUserWidget;
 class APlayerController;
+class UComputerWidget;
 
 UCLASS()
 class POC_API AInteractableZone : public AActor
@@ -23,9 +24,10 @@ protected:
 	UPROPERTY(VisibleAnywhere) UTextRenderComponent* PromptText;
 	
 	UPROPERTY(EditAnywhere, Category="UI")
-	TSubclassOf<UUserWidget> ComputerWidgetClass;
+	TSubclassOf<UComputerWidget> ComputerWidgetClass;
 
-	UPROPERTY() UUserWidget* ActiveWidget = nullptr;
+	UPROPERTY()
+	TObjectPtr<UComputerWidget> ActiveWidget = nullptr;
 
 	UFUNCTION()
 	void OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
@@ -39,5 +41,11 @@ protected:
 
 	void OpenUI(APlayerController* PC);
 	void CloseUI(APlayerController* PC);
+
+private:
+	void HandleComputerClosed();
+	
 };
+
+
 

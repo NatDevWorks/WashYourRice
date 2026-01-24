@@ -55,6 +55,10 @@ public:
     void CloseComputer();
 	TArray<UTextBlock*> FeedbackIcons;
 
+	DECLARE_MULTICAST_DELEGATE(FOnComputerClosed);
+	FOnComputerClosed OnComputerClosed;
+
+
 private:
 	// Computer Color Scheme
     FLinearColor ColorBg;        // #045c8f
