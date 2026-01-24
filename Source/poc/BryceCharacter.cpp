@@ -120,28 +120,45 @@ void ABryceCharacter::BeginPlay()
 
 void ABryceCharacter::CrosshairOff()
 {
-    if (CrosshairInstance)
-        CrosshairInstance->SetCrosshairVisible(false);
+    ComputerUI.SetCrosshairVisible(false);
+    RefreshCrosshairVisibility();
 }
 
 void ABryceCharacter::CrosshairOn()
 {
-    if (CrosshairInstance)
-        CrosshairInstance->SetCrosshairVisible(true);
+    ComputerUI.SetCrosshairVisible(true);
+    RefreshCrosshairVisibility();
 }
 
 void ABryceCharacter::SetComputerUIOpen(bool bOpen)
 {
-    bIsComputerOpen = bOpen;
+    if (bOpen)
+    {
+        ComputerUI.Open();
+        ComputerUI.IncrementCounter();
+    }
+    else
+    {
+        ComputerUI.Close();
+    }
+
     RefreshCrosshairVisibility();
 }
 
+
 void ABryceCharacter::RefreshCrosshairVisibility()
 {
-    const bool bUIBlockingAim = bIsPhoneOpen /* or ComputerWidgetOpen */ || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen;
+    const bool bAnyUIBlocking =
+        bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen;
+
+    const bool bShouldShow = !bAnyUIBlocking && ComputerUI.IsCrosshairVisible();
+
     if (CrosshairInstance)
-        CrosshairInstance->SetCrosshairVisible(!bUIBlockingAim);
+    {
+        CrosshairInstance->SetCrosshairVisible(bShouldShow);
+    }
 }
+
 
 void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 {
@@ -677,7 +694,7 @@ void ABryceCharacter::CloseRadarUI(APlayerController* PC)
 
     if (PC)
     {
-        PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen);
+        PC->bShowMouseCursor = (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen);
         PC->SetInputMode(FInputModeGameOnly());
     }
 }
@@ -728,9 +745,9 @@ void ABryceCharacter::CloseInventoryApp(APlayerController* PC)
     {
         PC->SetPause(false);
 
-        PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen);
+        PC->bShowMouseCursor = (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen);
 
-        if (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen)
+        if (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen)
         {
             FInputModeGameAndUI Mode;
             Mode.SetHideCursorDuringCapture(false);
@@ -797,7 +814,7 @@ void ABryceCharacter::Tick(float DT)
 
     if (APlayerController* PC0 = Cast<APlayerController>(GetController()))
     {
-        const bool WantCursor = bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen;
+        const bool WantCursor = bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen;
         if (PC0->bShowMouseCursor != WantCursor)
             PC0->bShowMouseCursor = WantCursor;
     }
@@ -849,7 +866,7 @@ void ABryceCharacter::Tick(float DT)
 
                 if (APlayerController* PC = Cast<APlayerController>(GetController()))
                 {
-                    PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen);
+                    PC->bShowMouseCursor = (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen);
                     PC->SetInputMode(FInputModeGameOnly());
                 }
 
@@ -873,7 +890,7 @@ void ABryceCharacter::Tick(float DT)
 
             if (APlayerController* PC = Cast<APlayerController>(GetController()))
             {
-                PC->bShowMouseCursor = (bIsPhoneOpen || bIsComputerOpen || bIsRadarOpen || bIsInventoryOpen);
+                PC->bShowMouseCursor = (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen);
                 PC->SetInputMode(FInputModeGameOnly());
             }
 
