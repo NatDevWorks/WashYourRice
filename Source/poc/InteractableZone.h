@@ -47,5 +47,11 @@ private:
 	
 };
 
+// #if WITH_DEV_AUTOMATION_TESTS
+// public:
+// void Test_OpenUI(APlayerController* PC) { OpenUI(PC); }
+// void Test_CloseUI(APlayerController* PC) { CloseUI(PC); }
+// bool Test_IsUIOpen() const { return ActiveWidget != nullptr; }
+// #endif
 
 
