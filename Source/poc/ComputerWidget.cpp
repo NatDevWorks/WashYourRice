@@ -114,23 +114,24 @@ FReply UComputerWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyE
 // Closes Computer Interface
 void UComputerWidget::CloseComputer()
 {
-    RemoveFromParent();
+	OnComputerClosed.Broadcast();
 
-    if (APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
-    {
-	    FInputModeGameOnly GameOnly;
-    	PC->SetInputMode(GameOnly);
-    	PC->bShowMouseCursor = false;
-    	
-    	// turn crosshair back on when UI closes
-    	if (APawn* P = PC->GetPawn())
-    	{
-    		if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
-    		{
-    			BC->SetComputerUIOpen(false);
-    		}
-    	}
-    }
+	RemoveFromParent();
+
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
+	{
+		FInputModeGameOnly GameOnly;
+		PC->SetInputMode(GameOnly);
+		PC->bShowMouseCursor = false;
+
+		if (APawn* P = PC->GetPawn())
+		{
+			if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
+			{
+				BC->SetComputerUIOpen(false);
+			}
+		}
+	}
 }
 
 // Builds Home Screen
@@ -654,3 +655,5 @@ void UComputerWidget::SaveProgress()
 		UGameplayStatics::SaveGameToSlot(SaveGame, "ComputerProgress", 0);
 	}
 }
+
+
