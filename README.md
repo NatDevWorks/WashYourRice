@@ -39,11 +39,17 @@ git add .gitattributes
 - For individual deployment, you can simply open the .uproject file in Unreal Engine 5 and select the Package option to choose between development / shipping / etc. builds. This will take a bit, but will provide you with a zip file containing a runnable exe which is exactly what will be used to upload releases.
 
 # Testing
-- Using the Unreal Engine Automation Testing framework, we can do unit testing as well as functional testing.
+### Basic Info
+- Using the Unreal Engine Automation Testing framework, we can do unit testing as well as functional and behavioral testing.
 - *Unit Testing*: Access Source/WashYourRice/Tests/ using the Spec/Misc framework tab inside of Unreal Engine 5.
 - *Functional Testing*: Use UFunctionalTest actors for map specific tests under /Content/Tests/
-- For inspection using development builds, you can implement functions such as IMPLEMENT_SIMPLE_AUTOMATION_TEST or IMPLEMENT_COMPLEX_AUTOMATION_TEST to set up specific tests that aren't already present.
-- There is also a plugin called "Functional Testing Plugin" that you can search in the plugin marketplace, which our team will also be using.
+- For inspection using development builds, you can implement functions such as IMPLEMENT_SIMPLE_AUTOMATION_TEST or IMPLEMENT_COMPLEX_AUTOMATION_TEST to set up specific tests that aren't already present. There is also a plugin called "Functional Testing Plugin" that you can search in the plugin marketplace, which our team will also be using.
+### General Guide
+- Unit Tests Location: Source/poc/Private/Tests/*Unit*.spec.cpp
+- Behavior Tests Location: Source/poc/Private/Tests/*Behavior*.spec.cpp
+- Inside of Unreal Engine and after opening the .uproject file, you will see tabs at the top. Click Tools -> Session Frontend -> Automation.
+- In the search bar, type POC. for all, or do POC.Unit / POC.Behavior for specific tests.
+- Check the boxes on the tests you want to run, and then click the white play button at top of the window. You can also edit how many runs are done as well. After pressing play, it will open an output log documenting success / failure.
 
 # How to Play
 ### Basic Controls
