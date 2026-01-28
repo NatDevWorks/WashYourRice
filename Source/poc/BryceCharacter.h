@@ -4,6 +4,7 @@
 #include "PlayerCharacter.h"
 #include "Engine/HitResult.h"
 #include "Templates/SubclassOf.h"
+#include "ComputerInterfaceController.h"
 #include "BryceCharacter.generated.h"
 
 class USpringArmComponent;
@@ -16,6 +17,7 @@ class UInventoryComponent;
 class AItemPickup;
 class UInventoryAppWidget;
 class USanityComponent;
+
 
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
@@ -150,7 +152,7 @@ protected:
 
     float ArrivalYawDeg = 0.f;
     
-    bool bIsComputerOpen = false;
+    ComputerInterfaceController ComputerUI;
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<URadarWidget> RadarWidgetClass;

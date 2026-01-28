@@ -39,11 +39,30 @@ git add .gitattributes
 - For individual deployment, you can simply open the .uproject file in Unreal Engine 5 and select the Package option to choose between development / shipping / etc. builds. This will take a bit, but will provide you with a zip file containing a runnable exe which is exactly what will be used to upload releases.
 
 # Testing
-- Using the Unreal Engine Automation Testing framework, we can do unit testing as well as functional testing.
+### Basic Info
+- Using the Unreal Engine Automation Testing framework, we can do unit testing as well as functional and behavioral testing.
 - *Unit Testing*: Access Source/WashYourRice/Tests/ using the Spec/Misc framework tab inside of Unreal Engine 5.
 - *Functional Testing*: Use UFunctionalTest actors for map specific tests under /Content/Tests/
-- For inspection using development builds, you can implement functions such as IMPLEMENT_SIMPLE_AUTOMATION_TEST or IMPLEMENT_COMPLEX_AUTOMATION_TEST to set up specific tests that aren't already present.
-- There is also a plugin called "Functional Testing Plugin" that you can search in the plugin marketplace, which our team will also be using.
+- For inspection using development builds, you can implement functions such as IMPLEMENT_SIMPLE_AUTOMATION_TEST or IMPLEMENT_COMPLEX_AUTOMATION_TEST to set up specific tests that aren't already present. There is also a plugin called "Functional Testing Plugin" that you can search in the plugin marketplace, which our team will also be using.
+### General Guide
+- Unit Tests Location: Source/poc/Private/Tests/*Unit*.spec.cpp
+- Behavior Tests Location: Source/poc/Private/Tests/*Behavior*.spec.cpp
+- Inside of Unreal Engine and after opening the .uproject file, you will see tabs at the top. Click Tools -> Session Frontend -> Automation.
+- In the search bar, type POC. for all, or do POC.Unit / POC.Behavior for specific tests.
+- Check the boxes on the tests you want to run, and then click the white play button at top of the window. You can also edit how many runs are done as well. After pressing play, it will open an output log documenting success / failure.
+
+# How to Play
+### Basic Controls
+- Camera Movement: WASD to turn your view in any cardinal direction. Use the mouse to look around in a fixed cone FOV.
+- Player Movement: Click on an interactable zone to run to it. Currently, this encompasses anything on the map such as a cube, sphere, etc.
+
+### Puzzles
+- Computer: Once you are at the computer, which is currently the cube, press E to open it and you can navigate the files to get to a .cpp puzzle in which you must fill in the correct code / answer. Press exit to leave the computer UI. To skip a puzzle, enter BYPASS
+- RADAR (Enemy 1): This enemy's placeholder model is a stretched elliptical sphere. Press E to interact with it and start the puzzle. It'll play a sound, and will showcase randomly generated / garbling binary strings and you must adjust the frequency by pulling the slider left and right to slow down the garbling string until it's frozen, where you will then see a short binary string in red that you must enter. To skip, enter BYPASS
+
+### Items
+- To get an item, run up to any sphere you see and press E on it. From there, you can see what it is by pressing I and opening the inventory. Depending on the item, you can combine different items to make new ones.
+
 # Authors
 - Bryce Klein: biklein@email.sc.edu
 - Idonna Collins: icollins@email.sc.edu

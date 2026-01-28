@@ -3,6 +3,8 @@
 #include "Components/Slider.h"
 #include "Components/EditableTextBox.h"
 #include "Components/Button.h"
+#include "Kismet/GameplayStatics.h"
+#include "Components/AudioComponent.h"
 
 void URadarWidget::NativeConstruct()
 {
@@ -29,10 +31,20 @@ void URadarWidget::NativeConstruct()
 	bLocked = false;
 	SetFreqLabel();
 	BuildRandomRow();
+
+	if (RadarBeepSound)
+	{
+		AudioComp = UGameplayStatics::SpawnSound2D(GetWorld(), RadarBeepSound);
+	}
 }
 
 void URadarWidget::NativeDestruct()
 {
+	if (AudioComp)
+	{
+		AudioComp->Stop();
+	}
+
 	Super::NativeDestruct();
 }
 
@@ -42,9 +54,9 @@ void URadarWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 	if (bLocked)
 		return;
-
+	
 	const float Diff = FMath::Abs(CurrentFreq - TargetFreq);
-
+	
 	if (Diff <= LockThresh)
 	{
 		bLocked = true;
@@ -141,6 +153,11 @@ void URadarWidget::OnSubmit()
 	// bypass cheat
 	if (in.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
 	{
+		if (AudioComp)
+		{
+			AudioComp->Stop();
+		}
+
 		OnClosed.Broadcast();
 		return;
 	}
@@ -148,6 +165,11 @@ void URadarWidget::OnSubmit()
 	const bool ok = (bLocked && in.Len() == CodeLen && in == LockedCode);
 	if (ok)
 	{
+		if (AudioComp)
+		{
+			AudioComp->Stop();
+		}
+
 		OnClosed.Broadcast();
 	}
 	else
