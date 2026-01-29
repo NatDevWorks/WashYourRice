@@ -115,6 +115,7 @@ void AInteractableZone::OpenUI(APlayerController* PC)
     {
         if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
         {
+            BC->CloseInventoryApp(PC);
             BC->SetComputerUIOpen(true);
         }
     }
@@ -162,3 +163,36 @@ void AInteractableZone::HandleComputerClosed()
 {
     ActiveWidget = nullptr;
 }
+
+// DEBUG
+void AInteractableZone::BeginPlay()
+{
+    Super::BeginPlay();
+
+    if (!TriggerBox) return;
+    
+    TriggerBox->UpdateOverlaps();
+    TArray<AActor*> Overlaps;
+    TriggerBox->GetOverlappingActors(Overlaps, ACharacter::StaticClass());
+
+    for (AActor* A : Overlaps)
+    {
+        if (ACharacter* Char = Cast<ACharacter>(A))
+        {
+            if (APlayerController* PC = Cast<APlayerController>(Char->GetController()))
+            {
+                PromptText->SetHiddenInGame(false);
+                TriggerBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+
+                EnableInput(PC);
+                if (InputComponent)
+                {
+                    InputComponent->BindAction("Interact", IE_Pressed, this, &AInteractableZone::OnInteract);
+                    SCREEN("Zone: bound Interact=E (BeginPlay overlap)", FColor::Green);
+                }
+                break;
+            }
+        }
+    }
+}
+
