@@ -164,7 +164,8 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 {
     // note!!!! DO NOT CALL SUPER
     // we still want tab button for phone from the base class:
-    IC->BindAction("TogglePhone", IE_Pressed, this, &APlayerCharacter::TogglePhone);
+    IC->BindAction("TogglePhone", IE_Pressed, this, &ABryceCharacter::TogglePhone);
+
 
     IC->BindAction("FaceForward", IE_Pressed,  this, &ABryceCharacter::FaceForwardPressed);
     IC->BindAction("FaceForward", IE_Released, this, &ABryceCharacter::FaceForwardReleased);
@@ -180,8 +181,12 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     IC->BindAction("Interact", IE_Pressed, this, &ABryceCharacter::InteractPressed);
 
-    IC->BindAction("ToggleInventory", IE_Pressed, this, &ABryceCharacter::ToggleInventory);
+    {
+        FInputActionBinding& InvBinding =
+            IC->BindAction("ToggleInventory", IE_Pressed, this, &ABryceCharacter::ToggleInventory);
 
+        InvBinding.bExecuteWhenPaused = true;
+    }
     IC->BindAxis("TurnCamera", this, &ABryceCharacter::OnTurn);
     IC->BindAxis("LookUp",     this, &ABryceCharacter::OnLookUp);
 
@@ -722,10 +727,11 @@ void ABryceCharacter::OpenInventoryApp(APlayerController* PC)
 
     PC->bShowMouseCursor = true;
 
-    FInputModeUIOnly Mode;
+    FInputModeGameAndUI Mode;
+    Mode.SetHideCursorDuringCapture(false);
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    Mode.SetWidgetToFocus(InventoryWidgetInstance->TakeWidget());
     PC->SetInputMode(Mode);
-
     PC->SetPause(true);
 }
 
@@ -936,6 +942,15 @@ void ABryceCharacter::OnLookUp(float AxisValue)
 
 void ABryceCharacter::ToggleInventory()
 {
+    if (ComputerUI.IsOpen())
+    {
+        return;
+    }
+    if (!bIsInventoryOpen && bIsPhoneOpen)
+    {
+        return;
+    }
+
     if (bIsInventoryOpen)
     {
         CloseInventoryApp();
@@ -944,6 +959,18 @@ void ABryceCharacter::ToggleInventory()
     {
         OpenInventoryApp();
     }
+}
+
+void ABryceCharacter::TogglePhone()
+{
+    if (!bIsPhoneOpen && bIsInventoryOpen)
+    {
+        return;
+    }
+
+    APlayerCharacter::TogglePhone();
+    
+    RefreshCrosshairVisibility();
 }
 
 void ABryceCharacter::DevMode()

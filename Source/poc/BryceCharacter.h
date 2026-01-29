@@ -45,7 +45,8 @@ public:
 
     UFUNCTION()
     void ToggleInventory();
-
+    UFUNCTION()
+    void TogglePhone();
     // Dev mode toggle
     UFUNCTION(BlueprintCallable, Category="Dev")
     void DevMode();
