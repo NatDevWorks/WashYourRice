@@ -22,6 +22,7 @@ void FComputerInterfaceUnitSpec::Define()
 	{
 		TestFalse("Closed", Controller.IsOpen());
 		TestTrue("Crosshair visible", Controller.IsCrosshairVisible());
+		TestTrue("Sanity HUD visible", Controller.IsSanityHudVisible());
 		TestFalse("Exit not requested", Controller.DidRequestExit());
 		TestEqual("Counter starts 0", Controller.GetCounter(), 0);
 	});
@@ -59,6 +60,47 @@ void FComputerInterfaceUnitSpec::Define()
 		Controller.IncrementCounter();
 		Controller.IncrementCounter();
 		TestEqual("Increment while open", Controller.GetCounter(), 2);
+	});
+
+	It("Sanity HUD hides while open and restores when closed", [this]()
+	{
+		TestTrue("Sanity HUD starts visible", Controller.IsSanityHudVisible());
+
+		Controller.Open();
+		TestFalse("Sanity HUD hidden while open", Controller.IsSanityHudVisible());
+
+		Controller.SetSanityHudVisible(true);
+		TestFalse("Sanity HUD stays hidden while open", Controller.IsSanityHudVisible());
+
+		Controller.Close();
+		TestTrue("Sanity HUD visible after close", Controller.IsSanityHudVisible());
+
+		Controller.SetSanityHudVisible(false);
+		TestFalse("Sanity HUD can be hidden while closed", Controller.IsSanityHudVisible());
+	});
+
+	It("Shutdown button closes the interface", [this]()
+	{
+		Controller.Open();
+		Controller.PressShutdownButton();
+		TestTrue("Shutdown requested", Controller.DidRequestShutdown());
+		TestFalse("Closed after shutdown", Controller.IsOpen());
+		TestTrue("Crosshair restored after shutdown", Controller.IsCrosshairVisible());
+		TestTrue("Sanity HUD restored after shutdown", Controller.IsSanityHudVisible());
+		TestFalse("Exit not requested by shutdown", Controller.DidRequestExit());
+	});
+
+	It("Reset button clears counter", [this]()
+	{
+		Controller.Open();
+		Controller.IncrementCounter();
+		Controller.IncrementCounter();
+		TestEqual("Counter incremented", Controller.GetCounter(), 2);
+
+		Controller.PressResetButton();
+		TestTrue("Reset requested", Controller.DidRequestReset());
+		TestEqual("Counter reset", Controller.GetCounter(), 0);
+		TestTrue("Still open after reset", Controller.IsOpen());
 	});
 }
 
