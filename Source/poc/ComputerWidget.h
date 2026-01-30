@@ -129,6 +129,18 @@ public:
 	FString GetFileName(EComputerFile File);
 	void ShowEditor(EComputerFile FileToShow);
 
+#if WITH_DEV_AUTOMATION_TESTS
+	void InitTest();
+	void ShowHomeTest();
+	bool IsEditorVisibleTest() const;
+	bool IsHomeVisibleTest() const;
+	FString GetDisplayedFileNameTest() const;
+	int32 GetAnswerBoxCountTest() const;
+	void SetAnswerTextTest(int32 Index, const FString& Text);
+	bool ValidateAnswersTest();
+	bool CheckBypassTest() const;
+#endif
+
 private:
 	// Progress
 	void SaveProgress();
