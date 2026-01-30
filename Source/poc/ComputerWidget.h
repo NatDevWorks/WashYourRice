@@ -58,6 +58,12 @@ public:
 	DECLARE_MULTICAST_DELEGATE(FOnComputerClosed);
 	FOnComputerClosed OnComputerClosed;
 
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnPuzzleCompleted, EComputerFile);
+	FOnPuzzleCompleted OnPuzzleCompleted;
+
+	DECLARE_MULTICAST_DELEGATE(FOnAllPuzzlesCompleted);
+	FOnAllPuzzlesCompleted OnAllPuzzlesCompleted;
+
 
 private:
 	// Computer Color Scheme
@@ -90,6 +96,7 @@ private:
 	// How we track puzzle progression
 	EComputerFile CurrentFile = EComputerFile::None;
 	int8 CurrentProgress = 1;
+	static constexpr int8 MaxPuzzleCount = static_cast<int8>(EComputerFile::PrimeCpp);
 
     void BuildHomeScreen();
     void BuildEditorScreen();

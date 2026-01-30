@@ -50,7 +50,7 @@ void FComputerInterfaceUnitSpec::Define()
 		TestTrue("Crosshair restored", Controller.IsCrosshairVisible());
 	});
 
-	It("Counter increments only when open (if that is your rule)", [this]()
+	It("Counter increments only when open", [this]()
 	{
 		Controller.IncrementCounter();
 		TestEqual("No increment while closed", Controller.GetCounter(), 0);
