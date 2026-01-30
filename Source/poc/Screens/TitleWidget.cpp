@@ -9,7 +9,7 @@
 void UTitleWidget::NativeConstruct()
 {
     Super::NativeConstruct();
-    UE_LOG(LogTemp, Error,
+    UE_LOG(LogTemp, Log,
         TEXT("[TitleWidget] NativeConstruct ran"));
 
     /* Binds New Game button if found. */
@@ -17,7 +17,7 @@ void UTitleWidget::NativeConstruct()
         NewGameButton->OnClicked.AddDynamic(
             this,
             &UTitleWidget::OnNewGameClicked);
-        UE_LOG(LogTemp, Error,
+        UE_LOG(LogTemp, Log,
             TEXT("[TitleWidget] Binding NewGameButton"));
     }
 
@@ -26,7 +26,7 @@ void UTitleWidget::NativeConstruct()
         LoadGameButton->OnClicked.AddDynamic(
             this,
             &UTitleWidget::OnLoadGameClicked);
-        UE_LOG(LogTemp, Error,
+        UE_LOG(LogTemp, Log,
             TEXT("[TitleWidget] Binding LoadGameButton"));
     }
 
@@ -35,7 +35,7 @@ void UTitleWidget::NativeConstruct()
         SettingGameButton->OnClicked.AddDynamic(
             this,
             &UTitleWidget::OnSettingsClicked);
-        UE_LOG(LogTemp, Error,
+        UE_LOG(LogTemp, Log,
             TEXT("[TitleWidget] Binding SettingGameButton"));
     }
 
@@ -44,7 +44,7 @@ void UTitleWidget::NativeConstruct()
         ExitGameButton->OnClicked.AddDynamic(
             this,
             &UTitleWidget::OnExitClicked);
-        UE_LOG(LogTemp, Error,
+        UE_LOG(LogTemp, Log,
             TEXT("[TitleWidget] Binding ExitGameButton"));
     }
 
@@ -53,7 +53,7 @@ void UTitleWidget::NativeConstruct()
         Btn_Exit->OnClicked.AddDynamic(
             this,
             &UTitleWidget::OnExitSettingsClicked);
-        UE_LOG(LogTemp, Error,
+        UE_LOG(LogTemp, Log,
             TEXT("[TitleWidget] Binding Btn_Exit"));
     }
 
@@ -62,7 +62,7 @@ void UTitleWidget::NativeConstruct()
         ResolutionDropdown->OnSelectionChanged.AddDynamic(
             this,
             &UTitleWidget::OnResolutionChanged);
-        UE_LOG(LogTemp, Error,
+        UE_LOG(LogTemp, Log,
             TEXT("[TitleWidget] Binding ResolutionDropdown"));
     }
 
@@ -71,7 +71,7 @@ void UTitleWidget::NativeConstruct()
         BrightnessSlider->OnValueChanged.AddDynamic(
             this,
             &UTitleWidget::OnBrightnessChanged);
-        UE_LOG(LogTemp, Error,
+        UE_LOG(LogTemp, Log,
             TEXT("[TitleWidget] Binding BrightnessSlider"));
     }
 
@@ -80,7 +80,7 @@ void UTitleWidget::NativeConstruct()
         VolumeSlider->OnValueChanged.AddDynamic(
             this,
             &UTitleWidget::OnVolumeChanged);
-        UE_LOG(LogTemp, Error,
+        UE_LOG(LogTemp, Log,
             TEXT("[TitleWidget] Binding VolumeSlider"));
     }
 
@@ -89,7 +89,7 @@ void UTitleWidget::NativeConstruct()
         Btn_ResetDefault->OnClicked.AddDynamic(
             this,
             &UTitleWidget::OnResetDefault);
-        UE_LOG(LogTemp, Error,
+        UE_LOG(LogTemp, Log,
             TEXT("[TitleWidget] Binding Btn_ResetDefault"));
     }
     
@@ -133,7 +133,7 @@ void UTitleWidget::NativeConstruct()
 /* Runs when the New Game button is clicked. Only logs the action. */
 void UTitleWidget::OnNewGameClicked()
 {
-    UE_LOG(LogTemp, Error,
+    UE_LOG(LogTemp, Log,
         TEXT("New Game clicked"));
     if (DifficultyOverlay) {
         DifficultyOverlay->SetVisibility(ESlateVisibility::Visible);
@@ -143,7 +143,7 @@ void UTitleWidget::OnNewGameClicked()
 /* Runs when the Load Game button is clicked. Only logs the action. */
 void UTitleWidget::OnLoadGameClicked()
 {
-    UE_LOG(LogTemp, Error,
+    UE_LOG(LogTemp, Log,
         TEXT("Load Game clicked"));
 }
 
@@ -159,7 +159,7 @@ void UTitleWidget::OnSettingsClicked()
 /* Called when the main menu's Exit Game button is clicked. */
 void UTitleWidget::OnExitClicked()
 {
-    UE_LOG(LogTemp, Error,
+    UE_LOG(LogTemp, Log,
         TEXT("Exit Game clicked"));
         
     UGameplayStatics::SetGamePaused(GetWorld(), true);
@@ -175,13 +175,13 @@ void UTitleWidget::OnExitClicked()
 /* Hides the settings overlay when its Exit button is clicked. */
 void UTitleWidget::OnExitSettingsClicked()
 {
-    UE_LOG(LogTemp, Error,
+    UE_LOG(LogTemp, Log,
         TEXT("Settings Exit clicked"));
 
     if (SettingsOverlay) {
         SettingsOverlay->SetVisibility(
             ESlateVisibility::Collapsed);
-        UE_LOG(LogTemp, Error,
+        UE_LOG(LogTemp, Log,
             TEXT("SettingsOverlay collapsed"));
     }
 }
@@ -264,7 +264,7 @@ void UTitleWidget::OnResetDefault()
 /* Handles selecting Easy difficulty.*/
 void UTitleWidget::OnDifficultyEasy()
 {
-    UE_LOG(LogTemp, Error,
+    UE_LOG(LogTemp, Log,
         TEXT("Difficulty: Easy"));
 
     /*
@@ -281,7 +281,7 @@ void UTitleWidget::OnDifficultyEasy()
 /* Handles selecting Normal difficulty. */
 void UTitleWidget::OnDifficultyNormal()
 {
-    UE_LOG(LogTemp, Error,
+    UE_LOG(LogTemp, Log,
         TEXT("Difficulty: Normal"));
 
     /*
@@ -298,7 +298,7 @@ void UTitleWidget::OnDifficultyNormal()
 /* Handles selecting Hard difficulty. */
 void UTitleWidget::OnDifficultyHard()
 {
-    UE_LOG(LogTemp, Error,
+    UE_LOG(LogTemp, Log,
         TEXT("Difficulty: Hard"));
 
     /*
@@ -317,7 +317,7 @@ void UTitleWidget::OnDifficultyHard()
    window. */
 void UTitleWidget::OnDifficultyBack()
 {
-    UE_LOG(LogTemp, Error,
+    UE_LOG(LogTemp, Log,
         TEXT("Difficulty Back clicked"));
 
     if (DifficultyOverlay) {

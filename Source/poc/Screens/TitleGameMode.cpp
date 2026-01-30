@@ -33,7 +33,7 @@ void ATitleGameMode::BeginPlay()
     Super::BeginPlay();
 
     /* Logs that BeginPlay was executed. */
-    UE_LOG(LogTemp, Error,
+    UE_LOG(LogTemp, Log,
         TEXT("[TitleGameMode] BeginPlay called"));
 
     /* Retrieves the first player controller for ownership of the UI. */
@@ -57,7 +57,7 @@ void ATitleGameMode::BeginPlay()
     }
 
     /* Logs the created widget's class name. */
-    UE_LOG(LogTemp, Error,
+    UE_LOG(LogTemp, Log,
         TEXT("[TitleGameMode] Widget created: %s"),
         *CreatedTitleWidget->GetClass()->GetName());
 
@@ -65,7 +65,7 @@ void ATitleGameMode::BeginPlay()
     if (UTitleWidget* TW =
         Cast<UTitleWidget>(CreatedTitleWidget)) {
 
-        UE_LOG(LogTemp, Error,
+        UE_LOG(LogTemp, Log,
             TEXT("[TitleGameMode] Widget is UTitleWidget"));
     }
 
