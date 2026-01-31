@@ -1,5 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -15,7 +13,10 @@ public:
     {
         bIsOpen = false;
         bCrosshairVisible = true;
+        bSanityHudVisible = true;
         bExitRequested = false;
+        bShutdownRequested = false;
+        bResetRequested = false;
         Counter = 0;
     }
 
@@ -23,12 +24,14 @@ public:
     {
         bIsOpen = true;
         bCrosshairVisible = false;
+        bSanityHudVisible = false;
     }
 
     void Close()
     {
         bIsOpen = false;
         bCrosshairVisible = true;
+        bSanityHudVisible = true;
     }
 
     void Exit()
@@ -47,6 +50,28 @@ public:
         bCrosshairVisible = bVisible;
     }
 
+    void SetSanityHudVisible(bool bVisible)
+    {
+        if (bIsOpen)
+        {
+            bSanityHudVisible = false;
+            return;
+        }
+        bSanityHudVisible = bVisible;
+    }
+
+    void PressShutdownButton()
+    {
+        bShutdownRequested = true;
+        Close();
+    }
+
+    void PressResetButton()
+    {
+        bResetRequested = true;
+        Counter = 0;
+    }
+
     void IncrementCounter()
     {
         if (bIsOpen)
@@ -57,7 +82,10 @@ public:
 
     bool IsOpen() const { return bIsOpen; }
     bool IsCrosshairVisible() const { return bCrosshairVisible; }
+    bool IsSanityHudVisible() const { return bSanityHudVisible; }
     bool DidRequestExit() const { return bExitRequested; }
+    bool DidRequestShutdown() const { return bShutdownRequested; }
+    bool DidRequestReset() const { return bResetRequested; }
     int32 GetCounter() const { return Counter; }
 	// ComputerInterfaceController();
 	// ~ComputerInterfaceController();
@@ -65,7 +93,10 @@ public:
 private:
     bool bIsOpen = false;
     bool bCrosshairVisible = true;
+    bool bSanityHudVisible = true;
     bool bExitRequested = false;
+    bool bShutdownRequested = false;
+    bool bResetRequested = false;
     int32 Counter = 0;
 };
 

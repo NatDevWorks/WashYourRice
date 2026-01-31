@@ -105,12 +105,13 @@ void ABryceCharacter::BeginPlay()
             USanityWidget* SanityHUD = CreateWidget<USanityWidget>(PC, SanityWidgetClass);
             if (SanityHUD)
             {
-                SanityHUD->SetVisibility(ESlateVisibility::HitTestInvisible);
-                SanityHUD->AddToViewport(50);
+                SanityWidgetInstance = SanityHUD;
+                SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
+                SanityWidgetInstance->AddToViewport(50);
 
                 if (SanityComponent)
                 {
-                    SanityHUD->BindToSanityComponent(SanityComponent);
+                    SanityWidgetInstance->BindToSanityComponent(SanityComponent);
                 }
             }
 
@@ -140,6 +141,13 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     else
     {
         ComputerUI.Close();
+    }
+
+    if (SanityWidgetInstance)
+    {
+        SanityWidgetInstance->SetVisibility(
+            bOpen ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible
+        );
     }
 
     RefreshCrosshairVisibility();

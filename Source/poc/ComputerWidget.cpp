@@ -86,7 +86,7 @@ void UComputerWidget::NativeConstruct()
 	// Load Save (This could cause issues -Allan)
 	UComputerSaveGame* SaveGame = Cast<UComputerSaveGame>(UGameplayStatics::LoadGameFromSlot("ComputerProgress", 0));
 	if (SaveGame) { CurrentProgress = SaveGame->PuzzleProgress; }
-	if (CurrentProgress < 1) { CurrentProgress = 1; }	// Defaults to SumCpp
+	CurrentProgress = FMath::Clamp<int8>(CurrentProgress, 1, MaxPuzzleCount);	// Defaults to SumCpp
 	
 	// On Editor
 	if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
@@ -314,7 +314,7 @@ void UComputerWidget::PopulateHomeButtons()
 		}
 	}
     
-	int8 NumPuzzles = CurrentProgress;
+	int8 NumPuzzles = FMath::Clamp<int8>(CurrentProgress, 1, MaxPuzzleCount);
 	float Spacing = 160.f;
 	float StartY = -((NumPuzzles - 1) * Spacing / 2.f);
     
@@ -337,7 +337,7 @@ void UComputerWidget::PopulateHomeButtons()
 	
 	if (ProgressText)
 	{
-		ProgressText->SetText(FText::FromString(FString::Printf(TEXT("Progress: %d/4"), CurrentProgress)));
+		ProgressText->SetText(FText::FromString(FString::Printf(TEXT("Progress: %d/%d"), NumPuzzles, MaxPuzzleCount)));
 	}
 
 }
@@ -350,7 +350,7 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 	case EComputerFile::FibCpp: return TEXT("fib.cpp");
 	case EComputerFile::FactCpp: return TEXT("fact.cpp");
 	case EComputerFile::PrimeCpp: return TEXT("prime.cpp");
-	default: return TEXT("You Win!");
+	default: return TEXT("");
 	}
 }
 
@@ -369,6 +369,59 @@ void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 	LoadFile(FileToShow);
 	if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+void UComputerWidget::InitTest()
+{
+	if (!WidgetTree || !ScreenSwitcher || !HomeScreen || !EditorScreen)
+	{
+		RebuildWidget();
+	}
+}
+
+void UComputerWidget::ShowHomeTest()
+{
+	ShowHome();
+}
+
+bool UComputerWidget::IsEditorVisibleTest() const
+{
+	return ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == EditorScreen;
+}
+
+bool UComputerWidget::IsHomeVisibleTest() const
+{
+	return ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == HomeScreen;
+}
+
+FString UComputerWidget::GetDisplayedFileNameTest() const
+{
+	return FileTitleText ? FileTitleText->GetText().ToString() : FString();
+}
+
+int32 UComputerWidget::GetAnswerBoxCountTest() const
+{
+	return AnswerBoxes.Num();
+}
+
+void UComputerWidget::SetAnswerTextTest(int32 Index, const FString& Text)
+{
+	if (AnswerBoxes.IsValidIndex(Index) && AnswerBoxes[Index])
+	{
+		AnswerBoxes[Index]->SetText(FText::FromString(Text));
+	}
+}
+
+bool UComputerWidget::ValidateAnswersTest()
+{
+	return ValidateAnswers();
+}
+
+bool UComputerWidget::CheckBypassTest() const
+{
+	return CheckBypass();
+}
+#endif
 
 // Opens File
 void UComputerWidget::LoadFile(EComputerFile FileToShow)
@@ -633,7 +686,15 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
     	// Updates and saves Puzzle Progress
     	if (static_cast<int8>(CurrentFile) == CurrentProgress)
     	{
-    		CurrentProgress++;
+    		OnPuzzleCompleted.Broadcast(CurrentFile);
+    		if (CurrentProgress < MaxPuzzleCount)
+    		{
+    			CurrentProgress++;
+    		}
+    		else
+    		{
+    			OnAllPuzzlesCompleted.Broadcast();
+    		}
     		SaveProgress();
     	}
     }
@@ -651,7 +712,7 @@ void UComputerWidget::SaveProgress()
 
 	if ( SaveGame )
 	{
-		SaveGame->PuzzleProgress = CurrentProgress;
+		SaveGame->PuzzleProgress = FMath::Clamp<int8>(CurrentProgress, 1, MaxPuzzleCount);
 		UGameplayStatics::SaveGameToSlot(SaveGame, "ComputerProgress", 0);
 	}
 }

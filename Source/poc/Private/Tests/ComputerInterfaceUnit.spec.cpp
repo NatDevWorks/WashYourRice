@@ -2,6 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "poc/ComputerInterfaceController.h"
+#include "poc/ComputerWidget.h"
 
 BEGIN_DEFINE_SPEC(
 	FComputerInterfaceUnitSpec,
@@ -10,6 +11,14 @@ BEGIN_DEFINE_SPEC(
 )
 	ComputerInterfaceController Controller;
 END_DEFINE_SPEC(FComputerInterfaceUnitSpec)
+
+BEGIN_DEFINE_SPEC(
+	FComputerWidgetUnitSpec,
+	"POC.ComputerWidget.Unit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter
+)
+	UComputerWidget* Widget = nullptr;
+END_DEFINE_SPEC(FComputerWidgetUnitSpec)
 
 void FComputerInterfaceUnitSpec::Define()
 {
@@ -22,6 +31,7 @@ void FComputerInterfaceUnitSpec::Define()
 	{
 		TestFalse("Closed", Controller.IsOpen());
 		TestTrue("Crosshair visible", Controller.IsCrosshairVisible());
+		TestTrue("Sanity HUD visible", Controller.IsSanityHudVisible());
 		TestFalse("Exit not requested", Controller.DidRequestExit());
 		TestEqual("Counter starts 0", Controller.GetCounter(), 0);
 	});
@@ -50,7 +60,7 @@ void FComputerInterfaceUnitSpec::Define()
 		TestTrue("Crosshair restored", Controller.IsCrosshairVisible());
 	});
 
-	It("Counter increments only when open (if that is your rule)", [this]()
+	It("Counter increments only when open", [this]()
 	{
 		Controller.IncrementCounter();
 		TestEqual("No increment while closed", Controller.GetCounter(), 0);
@@ -60,9 +70,146 @@ void FComputerInterfaceUnitSpec::Define()
 		Controller.IncrementCounter();
 		TestEqual("Increment while open", Controller.GetCounter(), 2);
 	});
+
+	It("Sanity HUD hides while open and restores when closed", [this]()
+	{
+		TestTrue("Sanity HUD starts visible", Controller.IsSanityHudVisible());
+
+		Controller.Open();
+		TestFalse("Sanity HUD hidden while open", Controller.IsSanityHudVisible());
+
+		Controller.SetSanityHudVisible(true);
+		TestFalse("Sanity HUD stays hidden while open", Controller.IsSanityHudVisible());
+
+		Controller.Close();
+		TestTrue("Sanity HUD visible after close", Controller.IsSanityHudVisible());
+
+		Controller.SetSanityHudVisible(false);
+		TestFalse("Sanity HUD can be hidden while closed", Controller.IsSanityHudVisible());
+	});
+
+	It("Shutdown button closes the interface", [this]()
+	{
+		Controller.Open();
+		Controller.PressShutdownButton();
+		TestTrue("Shutdown requested", Controller.DidRequestShutdown());
+		TestFalse("Closed after shutdown", Controller.IsOpen());
+		TestTrue("Crosshair restored after shutdown", Controller.IsCrosshairVisible());
+		TestTrue("Sanity HUD restored after shutdown", Controller.IsSanityHudVisible());
+		TestFalse("Exit not requested by shutdown", Controller.DidRequestExit());
+	});
+
+	It("Reset button clears counter", [this]()
+	{
+		Controller.Open();
+		Controller.IncrementCounter();
+		Controller.IncrementCounter();
+		TestEqual("Counter incremented", Controller.GetCounter(), 2);
+
+		Controller.PressResetButton();
+		TestTrue("Reset requested", Controller.DidRequestReset());
+		TestEqual("Counter reset", Controller.GetCounter(), 0);
+		TestTrue("Still open after reset", Controller.IsOpen());
+	});
+}
+
+void FComputerWidgetUnitSpec::Define()
+{
+	BeforeEach([this]()
+	{
+		Widget = NewObject<UComputerWidget>();
+		Widget->InitTest();
+		Widget->ShowHomeTest();
+	});
+
+	AfterEach([this]()
+	{
+		Widget = nullptr;
+	});
+
+	It("Opens and closes files by switching screens", [this]()
+	{
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		TestTrue("Editor visible after open", Widget->IsEditorVisibleTest());
+
+		Widget->ShowHomeTest();
+		TestTrue("Home visible after close", Widget->IsHomeVisibleTest());
+	});
+
+	It("Displays the correct file title when opened", [this]()
+	{
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		TestEqual("sum.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("sum.cpp")));
+
+		Widget->ShowEditor(EComputerFile::FibCpp);
+		TestEqual("fib.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("fib.cpp")));
+
+		Widget->ShowEditor(EComputerFile::FactCpp);
+		TestEqual("fact.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("fact.cpp")));
+
+		Widget->ShowEditor(EComputerFile::PrimeCpp);
+		TestEqual("prime.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("prime.cpp")));
+	});
+
+	It("Creates the expected number of answer boxes per file", [this]()
+	{
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		TestEqual("sum.cpp answers", Widget->GetAnswerBoxCountTest(), 1);
+
+		Widget->ShowEditor(EComputerFile::FibCpp);
+		TestEqual("fib.cpp answers", Widget->GetAnswerBoxCountTest(), 2);
+
+		Widget->ShowEditor(EComputerFile::FactCpp);
+		TestEqual("fact.cpp answers", Widget->GetAnswerBoxCountTest(), 2);
+
+		Widget->ShowEditor(EComputerFile::PrimeCpp);
+		TestEqual("prime.cpp answers", Widget->GetAnswerBoxCountTest(), 1);
+	});
+
+	It("Validates correct and incorrect answers per file", [this]()
+	{
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		Widget->SetAnswerTextTest(0, TEXT("x+y"));
+		TestTrue("sum.cpp correct", Widget->ValidateAnswersTest());
+		Widget->SetAnswerTextTest(0, TEXT("x-y"));
+		TestFalse("sum.cpp incorrect", Widget->ValidateAnswersTest());
+
+		Widget->ShowEditor(EComputerFile::FibCpp);
+		Widget->SetAnswerTextTest(0, TEXT("fib(n-1)+fib(n-2)"));
+		Widget->SetAnswerTextTest(1, TEXT("5"));
+		TestTrue("fib.cpp correct", Widget->ValidateAnswersTest());
+		Widget->SetAnswerTextTest(0, TEXT("fib(n-1)+fib(n-3)"));
+		Widget->SetAnswerTextTest(1, TEXT("0"));
+		TestFalse("fib.cpp incorrect", Widget->ValidateAnswersTest());
+
+		Widget->ShowEditor(EComputerFile::FactCpp);
+		Widget->SetAnswerTextTest(0, TEXT("n*fact(n-1)"));
+		Widget->SetAnswerTextTest(1, TEXT("3"));
+		TestTrue("fact.cpp correct", Widget->ValidateAnswersTest());
+		Widget->SetAnswerTextTest(0, TEXT("n+fact(n-1)"));
+		Widget->SetAnswerTextTest(1, TEXT("-1"));
+		TestFalse("fact.cpp incorrect", Widget->ValidateAnswersTest());
+
+		Widget->ShowEditor(EComputerFile::PrimeCpp);
+		Widget->SetAnswerTextTest(0, TEXT("n"));
+		TestTrue("prime.cpp correct", Widget->ValidateAnswersTest());
+		Widget->SetAnswerTextTest(0, TEXT("n-1"));
+		TestFalse("prime.cpp incorrect", Widget->ValidateAnswersTest());
+	});
+
+	It("Bypass answer works for any file", [this]()
+	{
+		Widget->ShowEditor(EComputerFile::FibCpp);
+		Widget->SetAnswerTextTest(0, TEXT("BYPASS"));
+		Widget->SetAnswerTextTest(1, TEXT("0"));
+		TestTrue("Bypass detected", Widget->CheckBypassTest());
+		TestTrue("Bypass validates", Widget->ValidateAnswersTest());
+	});
 }
 
 #endif
 
-// Source:
-// 1. Generated by ChatGPT 2.5
+// Sources:
+// Partially generated by
+//		1. ChatGPT 2.5
+//		2. GPT Codex 5.2 via Cursor

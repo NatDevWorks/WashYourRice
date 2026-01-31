@@ -58,6 +58,12 @@ public:
 	DECLARE_MULTICAST_DELEGATE(FOnComputerClosed);
 	FOnComputerClosed OnComputerClosed;
 
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnPuzzleCompleted, EComputerFile);
+	FOnPuzzleCompleted OnPuzzleCompleted;
+
+	DECLARE_MULTICAST_DELEGATE(FOnAllPuzzlesCompleted);
+	FOnAllPuzzlesCompleted OnAllPuzzlesCompleted;
+
 
 private:
 	// Computer Color Scheme
@@ -90,6 +96,7 @@ private:
 	// How we track puzzle progression
 	EComputerFile CurrentFile = EComputerFile::None;
 	int8 CurrentProgress = 1;
+	static constexpr int8 MaxPuzzleCount = static_cast<int8>(EComputerFile::PrimeCpp);
 
     void BuildHomeScreen();
     void BuildEditorScreen();
@@ -121,6 +128,18 @@ public:
 	static FLinearColor Hex(const FString& HexStr);
 	FString GetFileName(EComputerFile File);
 	void ShowEditor(EComputerFile FileToShow);
+
+#if WITH_DEV_AUTOMATION_TESTS
+	void InitTest();
+	void ShowHomeTest();
+	bool IsEditorVisibleTest() const;
+	bool IsHomeVisibleTest() const;
+	FString GetDisplayedFileNameTest() const;
+	int32 GetAnswerBoxCountTest() const;
+	void SetAnswerTextTest(int32 Index, const FString& Text);
+	bool ValidateAnswersTest();
+	bool CheckBypassTest() const;
+#endif
 
 private:
 	// Progress
