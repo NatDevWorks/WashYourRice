@@ -28,6 +28,8 @@
 #include "SanityComponent.h"
 #include "SanityWidget.h"
 #include "HallucinationWidget.h"
+#include "EngineUtils.h"
+#include "Components/SpotLightComponent.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -50,6 +52,25 @@ ABryceCharacter::ABryceCharacter()
         // keep bUsePawnControlRotation = true as set in APlayerCharacter 
     }
 
+    // flashlight (equipment)
+    Flashlight = CreateDefaultSubobject<USpotLightComponent>(TEXT("Flashlight"));
+    if (Camera)
+    {
+        Flashlight->SetupAttachment(Camera);
+    }
+    else
+    {
+        Flashlight->SetupAttachment(SpringArm);
+    }
+    Flashlight->Intensity = 8000.f;
+    Flashlight->AttenuationRadius = 800.f;
+    Flashlight->InnerConeAngle = 10.f;
+    Flashlight->OuterConeAngle = 18.f;
+    Flashlight->bUseInverseSquaredFalloff = false;
+    Flashlight->CastShadows = false;
+    Flashlight->SetVisibility(false);
+    Flashlight->SetHiddenInGame(true);
+
     bUseControllerRotationYaw   = true;
     bUseControllerRotationPitch = true;
     GetCharacterMovement()->bOrientRotationToMovement = false;
@@ -63,6 +84,8 @@ ABryceCharacter::ABryceCharacter()
     SanityComponent->MaxSanity = 100.f;
     SanityComponent->CurrentSanity = 100.f;
     SanityComponent->BaseHallucinationInterval = 8.0f;
+
+    FlashlightDisplayName = FText::FromString(TEXT("Flashlight"));
 
 }
 
@@ -117,6 +140,13 @@ void ABryceCharacter::BeginPlay()
 
         }
     }
+    
+    if (bStartWithFlashlight)
+    {
+        GiveFlashlight(false);
+    }
+    SetFlashlightOn(false);
+
 }
 
 void ABryceCharacter::CrosshairOff()
@@ -195,6 +225,13 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
         InvBinding.bExecuteWhenPaused = true;
     }
+
+{
+    FInputKeyBinding& FlashBinding =
+        IC->BindKey(EKeys::F, IE_Pressed, this, &ABryceCharacter::ToggleFlashlight);
+    FlashBinding.bExecuteWhenPaused = true;
+}
+
     IC->BindAxis("TurnCamera", this, &ABryceCharacter::OnTurn);
     IC->BindAxis("LookUp",     this, &ABryceCharacter::OnLookUp);
 
@@ -775,6 +812,133 @@ void ABryceCharacter::CloseInventoryApp(APlayerController* PC)
     }
 }
 
+bool ABryceCharacter::GiveItem(FName Id, int32 Count, const FText& DisplayName)
+{
+    if (!Inventory || Id.IsNone() || Count <= 0)
+        return false;
+
+    Inventory->RegisterDisplayName(Id, DisplayName);
+    return Inventory->Add(Id, Count);
+}
+
+void ABryceCharacter::GiveFlashlight(bool bAutoEquip)
+{
+    if (FlashlightDisplayName.IsEmpty())
+    {
+        FlashlightDisplayName = FText::FromString(TEXT("Flashlight"));
+    }
+
+    const bool bAdded = GiveItem(FlashlightItemId, 1, FlashlightDisplayName);
+    
+    if (bAdded && bAutoEquip)
+    {
+        SetFlashlightOn(true);
+    }
+}
+
+bool ABryceCharacter::HasFlashlight() const
+{
+    return (Inventory && Inventory->Has(FlashlightItemId, 1));
+}
+
+void ABryceCharacter::ToggleFlashlight()
+{
+    if (!HasFlashlight())
+    {
+        SCREEN("Flashlight not in inventory", FColor::Red);
+        return;
+    }
+
+    SetFlashlightOn(!bFlashlightOn);
+}
+
+void ABryceCharacter::SetFlashlightOn(bool bOn)
+{
+    bFlashlightOn = bOn;
+
+    if (Flashlight)
+    {
+        Flashlight->SetHiddenInGame(!bFlashlightOn);
+        Flashlight->SetVisibility(bFlashlightOn, true);
+    }
+
+    if (!bFlashlightOn)
+    {
+        RadarEnemyExposureSeconds.Empty();
+    }
+}
+
+void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
+{
+    if (!bFlashlightOn || !Flashlight || !GetWorld())
+    {
+        RadarEnemyExposureSeconds.Empty();
+        return;
+    }
+
+    const FVector Start   = Flashlight->GetComponentLocation();
+    const FVector Forward = Flashlight->GetForwardVector().GetSafeNormal();
+    
+    const float MaxDist      = Flashlight->AttenuationRadius;
+    const float CosHalfAngle = FMath::Cos(FMath::DegreesToRadians(Flashlight->OuterConeAngle));
+    
+    TSet<TWeakObjectPtr<ARadarEnemy>> LitThisFrame;
+
+    for (TActorIterator<ARadarEnemy> It(GetWorld()); It; ++It)
+    {
+        ARadarEnemy* Enemy = *It;
+        if (!IsValid(Enemy)) continue;
+        if (!Enemy->bCanBeClearedByFlashlight) continue;
+
+        const FVector EnemyPos = Enemy->GetActorLocation();
+        FVector ToEnemy = EnemyPos - Start;
+
+        const float Dist = ToEnemy.Size();
+        if (Dist <= KINDA_SMALL_NUMBER || Dist > MaxDist) continue;
+
+        const FVector ToDir = ToEnemy / Dist;
+        
+        const float Dot = FVector::DotProduct(Forward, ToDir);
+        if (Dot < CosHalfAngle) continue;
+        
+        FHitResult Hit;
+        FCollisionQueryParams Params(SCENE_QUERY_STAT(FlashlightLOS), true, this);
+        Params.AddIgnoredActor(this);
+
+        const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Start, EnemyPos, ECC_Visibility, Params);
+        if (bHit && Hit.GetActor() && Hit.GetActor() != Enemy)
+        {
+            continue;
+        }
+
+        TWeakObjectPtr<ARadarEnemy> Key(Enemy);
+        LitThisFrame.Add(Key);
+
+        float& Accum = RadarEnemyExposureSeconds.FindOrAdd(Key);
+        Accum += DeltaSeconds;
+
+        const float Required = (Enemy->FlashlightClearTimeSeconds > 0.f)
+            ? Enemy->FlashlightClearTimeSeconds
+            : FlashlightClearEnemySeconds;
+
+        if (Accum >= Required)
+        {
+            Enemy->ClearByFlashlight();
+            RadarEnemyExposureSeconds.Remove(Key);
+        }
+    }
+    
+    for (auto MapIt = RadarEnemyExposureSeconds.CreateIterator(); MapIt; ++MapIt)
+    {
+        if (!MapIt.Key().IsValid() || !LitThisFrame.Contains(MapIt.Key()))
+        {
+            MapIt.RemoveCurrent();
+        }
+    }
+}
+
+
+
 void ABryceCharacter::Tick(float DT)
 {
    if (bDevModeEnabled)
@@ -821,6 +985,7 @@ void ABryceCharacter::Tick(float DT)
                 GetCharacterMovement()->Velocity = FVector::ZeroVector;
             }
         }
+        UpdateFlashlightEnemyCheck(DT);
         return;
     }
     
@@ -836,6 +1001,8 @@ void ABryceCharacter::Tick(float DT)
     RefreshCrosshairVisibility();
 
     UpdateRotations(DT);
+
+    UpdateFlashlightEnemyCheck(DT);
 
     if (bMoving)
     {

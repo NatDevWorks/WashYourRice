@@ -17,6 +17,7 @@ class UInventoryComponent;
 class AItemPickup;
 class UInventoryAppWidget;
 class USanityComponent;
+class USpotLightComponent;
 
 
 UCLASS()
@@ -36,6 +37,22 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="UI")
     void SetComputerUIOpen(bool bOpen);
+
+    // Flashlight + scalable starter items
+    UFUNCTION(BlueprintCallable, Category="Inventory")
+    bool GiveItem(FName Id, int32 Count, const FText& DisplayName);
+
+    UFUNCTION(BlueprintCallable, Category="Flashlight")
+    void GiveFlashlight(bool bAutoEquip = true);
+
+    UFUNCTION(BlueprintCallable, Category="Flashlight")
+    void ToggleFlashlight();
+
+    UFUNCTION(BlueprintCallable, Category="Flashlight")
+    void SetFlashlightOn(bool bOn);
+
+    UFUNCTION(BlueprintPure, Category="Flashlight")
+    bool HasFlashlight() const;
 
     // inventory
     UFUNCTION(BlueprintCallable, Category="UI")
@@ -190,6 +207,28 @@ protected:
     
     UPROPERTY()
     AItemPickup* PendingPickup = nullptr;
+    
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Flashlight", meta=(AllowPrivateAccess="true"))
+    USpotLightComponent* Flashlight = nullptr;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Flashlight|Inventory", meta=(AllowPrivateAccess="true"))
+    FName FlashlightItemId = TEXT("flashlight");
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Flashlight|Inventory", meta=(AllowPrivateAccess="true"))
+    FText FlashlightDisplayName;
+    
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Flashlight|Inventory", meta=(AllowPrivateAccess="true"))
+    bool bStartWithFlashlight = true;
+    
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Flashlight|Tuning", meta=(ClampMin="0.0", AllowPrivateAccess="true"))
+    float FlashlightClearEnemySeconds = 1.0f;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Flashlight", meta=(AllowPrivateAccess="true"))
+    bool bFlashlightOn = false;
+
+    void UpdateFlashlightEnemyCheck(float DeltaSeconds);
+    
+    TMap<TWeakObjectPtr<ARadarEnemy>, float> RadarEnemyExposureSeconds;
 
     //Sanity
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Sanity")
