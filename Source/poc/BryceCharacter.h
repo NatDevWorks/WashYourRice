@@ -68,6 +68,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Sanity")
     void OnPuzzleAnswerValidated(bool bCorrect);
 
+    /** Broadcast when sanity is below threshold while computer is open; listener should force-close the computer UI. */
+    DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
+    FOnRequestForceCloseComputer OnRequestForceCloseComputer;
+
     // Invulnerability while in dev mode
     /*
     virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
@@ -208,6 +212,10 @@ protected:
     /** Seconds to show the sanity bar after puzzle submit before hiding it again (while computer is open). */
     UPROPERTY(EditAnywhere, Category="Sanity|Computer")
     float SanityBarDisplayDurationAfterPuzzle = 3.f;
+
+    /** When sanity fraction is below this (and computer is open), the computer UI is force-closed. */
+    UPROPERTY(EditAnywhere, Category="Sanity|Computer", meta=(ClampMin="0", ClampMax="1"))
+    float SanityForceCloseComputerThreshold = 0.15f;
 
     FTimerHandle SanityBarTemporaryShowTimerHandle;
     void HideSanityBarAfterPuzzleFeedback();

@@ -2,6 +2,8 @@
 #include "SanityWidget.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
+#include "TimerManager.h"
+#include "Engine/World.h"
 
 void USanityWidget::NativeConstruct()
 {
@@ -17,14 +19,37 @@ void USanityWidget::NativeConstruct()
 
 void USanityWidget::NativeDestruct()
 {
-	//unbind from sanity component
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(RevealEffectTimerHandle);
+	}
 	if (SanityComp)
 	{
 		SanityComp->OnSanityChanged.RemoveDynamic(this, &USanityWidget::HandleSanityChanged);
 		SanityComp->OnSanityStateChanged.RemoveDynamic(this, &USanityWidget::HandleSanityStateChanged);
 	}
-	
 	Super::NativeDestruct();
+}
+
+void USanityWidget::PlayRevealEffect()
+{
+	SetRenderScale(FVector2D(1.25f, 1.25f));
+	UWorld* World = GetWorld();
+	if (World)
+	{
+		World->GetTimerManager().ClearTimer(RevealEffectTimerHandle);
+		World->GetTimerManager().SetTimer(
+			RevealEffectTimerHandle,
+			this,
+			&USanityWidget::EndRevealEffect,
+			0.2f,
+			false);
+	}
+}
+
+void USanityWidget::EndRevealEffect()
+{
+	SetRenderScale(FVector2D(1.f, 1.f));
 }
 
 void USanityWidget::BindToSanityComponent(USanityComponent* InComponent)

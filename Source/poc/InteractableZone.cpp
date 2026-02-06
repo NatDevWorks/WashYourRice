@@ -117,9 +117,10 @@ void AInteractableZone::OpenUI(APlayerController* PC)
         {
             BC->CloseInventoryApp(PC);
             BC->SetComputerUIOpen(true);
+            BC->OnRequestForceCloseComputer.AddUObject(this, &AInteractableZone::HandleForceCloseComputer);
         }
     }
-    
+
     ActiveWidget = CreateWidget<UComputerWidget>(PC, ComputerWidgetClass);
     if (!ActiveWidget) return;
 
@@ -152,6 +153,7 @@ void AInteractableZone::CloseUI(APlayerController* PC)
         {
             if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
             {
+                BC->OnRequestForceCloseComputer.RemoveAll(this);
                 BC->SetComputerUIOpen(false);
             }
         }
@@ -175,6 +177,17 @@ void AInteractableZone::HandleAnswerValidated(bool bCorrect)
     if (ABryceCharacter* BC = Cast<ABryceCharacter>(PC->GetPawn()))
     {
         BC->OnPuzzleAnswerValidated(bCorrect);
+    }
+}
+
+void AInteractableZone::HandleForceCloseComputer()
+{
+    UWorld* World = GetWorld();
+    if (!World || !ActiveWidget) return;
+    APlayerController* PC = World->GetFirstPlayerController();
+    if (PC)
+    {
+        CloseUI(PC);
     }
 }
 

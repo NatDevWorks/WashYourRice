@@ -840,6 +840,11 @@ void ABryceCharacter::Tick(float DT)
 
     RefreshCrosshairVisibility();
 
+    if (ComputerUI.IsOpen() && SanityComponent && SanityComponent->GetSanityFraction() < SanityForceCloseComputerThreshold)
+    {
+        OnRequestForceCloseComputer.Broadcast();
+    }
+
     UpdateRotations(DT);
 
     if (bMoving)
@@ -1098,6 +1103,7 @@ void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
     if (SanityWidgetInstance && GetWorld())
     {
         SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
+        SanityWidgetInstance->PlayRevealEffect();
         GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
         GetWorld()->GetTimerManager().SetTimer(
             SanityBarTemporaryShowTimerHandle,

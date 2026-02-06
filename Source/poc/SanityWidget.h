@@ -19,6 +19,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void BindToSanityComponent(USanityComponent* InComponent);
 
+	/** Play a quick scale-up then back to draw attention (e.g. when shown after puzzle submit). */
+	UFUNCTION(BlueprintCallable, Category="Sanity")
+	void PlayRevealEffect();
+
 protected:
 	//UI elements
 	UPROPERTY(meta=(BindWidget))
@@ -35,6 +39,10 @@ protected:
 
 	UFUNCTION()
 	void HandleSanityStateChanged(ESanityState NewState);
+
+	void EndRevealEffect();
+
+	FTimerHandle RevealEffectTimerHandle;
 
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
