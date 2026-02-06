@@ -64,6 +64,14 @@ public:
     UFUNCTION(BlueprintCallable, Category="Sanity")
     void TestStopDrain();
 
+    /** Shows the sanity bar on computer. */
+    UFUNCTION(BlueprintCallable, Category="Sanity")
+    void OnPuzzleAnswerValidated(bool bCorrect);
+
+    /** Force close the computer on low sanity. */
+    DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
+    FOnRequestForceCloseComputer OnRequestForceCloseComputer;
+
     // Invulnerability while in dev mode
     /*
     virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
@@ -200,6 +208,17 @@ protected:
 
     UPROPERTY()
     class USanityWidget* SanityWidgetInstance = nullptr;
+
+    /** Display time for sanity bar. */
+    UPROPERTY(EditAnywhere, Category="Sanity|Computer")
+    float SanityBarDisplayDurationAfterPuzzle = 3.f;
+
+    /** Force Close threshold. */
+    UPROPERTY(EditAnywhere, Category="Sanity|Computer", meta=(ClampMin="0", ClampMax="1"))
+    float SanityForceCloseComputerThreshold = 0.15f;
+
+    FTimerHandle SanityBarTemporaryShowTimerHandle;
+    void HideSanityBarAfterPuzzleFeedback();
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<class UHallucinationWidget> HallucinationWidgetClass;
