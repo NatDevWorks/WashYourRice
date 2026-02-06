@@ -439,20 +439,21 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 	UVerticalBox* CodeVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CodeVBox"));
 	CodeScroll->AddChild(CodeVBox);
 
-	// Build selected FileToShow
+	const bool bFileCompleted = (static_cast<int8>(FileToShow) < CurrentProgress);
+
 	switch (FileToShow)
 	{
 		case EComputerFile::SumCpp:
-			BuildSumCpp(CodeVBox);
+			BuildSumCpp(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::FibCpp:
-			BuildFibCpp(CodeVBox);
+			BuildFibCpp(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::FactCpp:
-			BuildFactCpp(CodeVBox);
+			BuildFactCpp(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::PrimeCpp:
-			BuildPrimeCpp(CodeVBox);
+			BuildPrimeCpp(CodeVBox, bFileCompleted);
 			break;
 		default:
 			break;
@@ -486,6 +487,23 @@ void UComputerWidget::AddCodeSegment(UHorizontalBox* Parent, const FString& Code
     
     UHorizontalBoxSlot* HSlot = Parent->AddChildToHorizontalBox(Segment);
     HSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+}
+
+void UComputerWidget::AddCorrectAnswerSegment(UHorizontalBox* Parent, const FString& AnswerText)
+{
+    UTextBlock* Segment = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    Segment->SetText(FText::FromString(AnswerText));
+    Segment->SetAutoWrapText(false);
+    FSlateFontInfo Font = Segment->GetFont();
+    Font.Size = 24;
+    Segment->SetFont(Font);
+    Segment->SetColorAndOpacity(FLinearColor(0.2f, 0.55f, 0.2f, 1.f)); // green for completed answer
+    USizeBox* SizeWrapper = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+    SizeWrapper->SetMinDesiredWidth(150.f);
+    SizeWrapper->AddChild(Segment);
+    UHorizontalBoxSlot* HSlot = Parent->AddChildToHorizontalBox(SizeWrapper);
+    HSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+    HSlot->SetPadding(FMargin(0.f));
 }
 
 // Sets up the blank fillable box - added more functionality in terms of text customizations

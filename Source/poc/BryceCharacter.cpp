@@ -1102,8 +1102,12 @@ void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
 
     if (SanityWidgetInstance && GetWorld())
     {
+        const bool bWasHidden = (SanityWidgetInstance->GetVisibility() == ESlateVisibility::Hidden);
         SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
-        SanityWidgetInstance->PlayRevealEffect();
+        if (bWasHidden)
+        {
+            SanityWidgetInstance->PlayRevealEffect();
+        }
         GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
         GetWorld()->GetTimerManager().SetTimer(
             SanityBarTemporaryShowTimerHandle,

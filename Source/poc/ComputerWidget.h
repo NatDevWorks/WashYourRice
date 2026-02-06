@@ -106,13 +106,16 @@ private:
     void BuildEditorScreen();
     void ShowHome();
     void LoadFile(EComputerFile FileToShow);
-    
-    // Per-File Build Functions
-    void BuildSumCpp(UVerticalBox* CodeVBox);
-	void BuildFibCpp(UVerticalBox* CodeVBox);
-	void BuildFactCpp(UVerticalBox* CodeVBox);
-	void BuildPrimeCpp(UVerticalBox* CodeVBox);
-    
+
+    /** Add read-only correct answer text (used when file is already completed). */
+    void AddCorrectAnswerSegment(UHorizontalBox* Parent, const FString& AnswerText);
+
+    // Per-File Build Functions (bCompleted: show correct answer instead of editable boxes)
+    void BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildFactCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildPrimeCpp(UVerticalBox* CodeVBox, bool bCompleted);
+
     void AddCodeLine(UVerticalBox* Parent, const FString& Code);
     void AddCodeSegment(UHorizontalBox* Parent, const FString& Code);
     UEditableTextBox* AddAnswerBox(UHorizontalBox* Parent);
