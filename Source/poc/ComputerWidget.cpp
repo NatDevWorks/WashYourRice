@@ -368,6 +368,7 @@ void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 	ScreenSwitcher->SetActiveWidget(EditorScreen);
 	LoadFile(FileToShow);
 	if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
+	UpdateSubmitButtonVisibility();
 }
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -578,11 +579,27 @@ bool UComputerWidget::ValidateAnswers()
 	
 	if ( CheckBypass() )
 	{
-		for (int32 i = 0; i < AnswerBoxes.Num(); ++i) // Mark all boxes as correct easier than duplicating code below for each question 
+		for (int32 i = 0; i < AnswerBoxes.Num(); ++i)
 		{
 			BoxResults.Add(true);
 		}
 		ShowFeedback(true, BoxResults);
+		// BYPASS counts as correct: apply progress and sanity same as a normal correct submission
+		if (static_cast<int8>(CurrentFile) == CurrentProgress)
+		{
+			OnPuzzleCompleted.Broadcast(CurrentFile);
+			if (CurrentProgress < MaxPuzzleCount)
+			{
+				CurrentProgress++;
+			}
+			else
+			{
+				OnAllPuzzlesCompleted.Broadcast();
+			}
+			SaveProgress();
+		}
+		OnAnswerValidated.Broadcast(true);
+		UpdateSubmitButtonVisibility();
 		return true;
 	}
 	
@@ -651,6 +668,7 @@ bool UComputerWidget::ValidateAnswers()
     }
 
     ShowFeedback(bAllCorrect, BoxResults);
+    OnAnswerValidated.Broadcast(bAllCorrect);
     return bAllCorrect;
 }
 
@@ -696,6 +714,7 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
     			OnAllPuzzlesCompleted.Broadcast();
     		}
     		SaveProgress();
+    		UpdateSubmitButtonVisibility();
     	}
     }
     else
@@ -703,6 +722,16 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
         FeedbackText->SetText(FText::FromString(TEXT("✗ Incorrect.")));
         FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f)); // Red
     }
+}
+
+void UComputerWidget::UpdateSubmitButtonVisibility()
+{
+	if (CheckAnswerButton)
+	{
+		// Only show submit when this file is the current puzzle to solve (not yet completed)
+		const bool bShowSubmit = (CurrentFile != EComputerFile::None && static_cast<int8>(CurrentFile) == CurrentProgress);
+		CheckAnswerButton->SetVisibility(bShowSubmit ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
 }
 
 // Save Progress

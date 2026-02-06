@@ -44,6 +44,7 @@ protected:
 	virtual void BeginPlay() override;
 private:
 	void HandleComputerClosed();
+	void HandleAnswerValidated(bool bCorrect);
 	
 #if WITH_DEV_AUTOMATION_TESTS
 public:

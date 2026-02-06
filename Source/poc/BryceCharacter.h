@@ -64,6 +64,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Sanity")
     void TestStopDrain();
 
+    /** Called when the player submits a puzzle answer in the computer UI. Applies sanity delta and briefly shows the sanity bar. */
+    UFUNCTION(BlueprintCallable, Category="Sanity")
+    void OnPuzzleAnswerValidated(bool bCorrect);
+
     // Invulnerability while in dev mode
     /*
     virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
@@ -200,6 +204,13 @@ protected:
 
     UPROPERTY()
     class USanityWidget* SanityWidgetInstance = nullptr;
+
+    /** Seconds to show the sanity bar after puzzle submit before hiding it again (while computer is open). */
+    UPROPERTY(EditAnywhere, Category="Sanity|Computer")
+    float SanityBarDisplayDurationAfterPuzzle = 3.f;
+
+    FTimerHandle SanityBarTemporaryShowTimerHandle;
+    void HideSanityBarAfterPuzzleFeedback();
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<class UHallucinationWidget> HallucinationWidgetClass;

@@ -124,6 +124,7 @@ void AInteractableZone::OpenUI(APlayerController* PC)
     if (!ActiveWidget) return;
 
     ActiveWidget->OnComputerClosed.AddUObject(this, &AInteractableZone::HandleComputerClosed);
+    ActiveWidget->OnAnswerValidated.AddUObject(this, &AInteractableZone::HandleAnswerValidated);
 
     ActiveWidget->AddToViewport(10);
 
@@ -139,6 +140,7 @@ void AInteractableZone::CloseUI(APlayerController* PC)
     if (ActiveWidget)
     {
         ActiveWidget->OnComputerClosed.RemoveAll(this);
+        ActiveWidget->OnAnswerValidated.RemoveAll(this);
         ActiveWidget->RemoveFromParent();
         ActiveWidget = nullptr;
     }
@@ -162,6 +164,18 @@ void AInteractableZone::CloseUI(APlayerController* PC)
 void AInteractableZone::HandleComputerClosed()
 {
     ActiveWidget = nullptr;
+}
+
+void AInteractableZone::HandleAnswerValidated(bool bCorrect)
+{
+    UWorld* World = GetWorld();
+    if (!World) return;
+    APlayerController* PC = World->GetFirstPlayerController();
+    if (!PC || !PC->GetPawn()) return;
+    if (ABryceCharacter* BC = Cast<ABryceCharacter>(PC->GetPawn()))
+    {
+        BC->OnPuzzleAnswerValidated(bCorrect);
+    }
 }
 
 // DEBUG

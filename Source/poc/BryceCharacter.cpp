@@ -28,6 +28,7 @@
 #include "SanityComponent.h"
 #include "SanityWidget.h"
 #include "HallucinationWidget.h"
+#include "TimerManager.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -141,6 +142,10 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     else
     {
         ComputerUI.Close();
+        if (GetWorld())
+        {
+            GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
+        }
     }
 
     if (SanityWidgetInstance)
@@ -1079,6 +1084,35 @@ void ABryceCharacter::TestStopDrain()
     {
         SanityComponent->SetPersistentDrainActive(false);
         UE_LOG(LogTemp, Log, TEXT("Stopped sanity drain"));
+    }
+}
+
+void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
+{
+    if (SanityComponent)
+    {
+        const float Delta = bCorrect ? 5.f : -10.f;
+        SanityComponent->ApplySanityDelta(Delta);
+    }
+
+    if (SanityWidgetInstance && GetWorld())
+    {
+        SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
+        GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
+        GetWorld()->GetTimerManager().SetTimer(
+            SanityBarTemporaryShowTimerHandle,
+            this,
+            &ABryceCharacter::HideSanityBarAfterPuzzleFeedback,
+            SanityBarDisplayDurationAfterPuzzle,
+            false);
+    }
+}
+
+void ABryceCharacter::HideSanityBarAfterPuzzleFeedback()
+{
+    if (ComputerUI.IsOpen() && SanityWidgetInstance)
+    {
+        SanityWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
     }
 }
 

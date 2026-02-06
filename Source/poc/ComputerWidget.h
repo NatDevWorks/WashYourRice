@@ -64,6 +64,10 @@ public:
 	DECLARE_MULTICAST_DELEGATE(FOnAllPuzzlesCompleted);
 	FOnAllPuzzlesCompleted OnAllPuzzlesCompleted;
 
+	/** Broadcast when user submits answers: true = all correct, false = at least one wrong. Used for sanity feedback. */
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnAnswerValidated, bool);
+	FOnAnswerValidated OnAnswerValidated;
+
 
 private:
 	// Computer Color Scheme
@@ -115,7 +119,9 @@ private:
     
     bool ValidateAnswers();
     void ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults);
-	
+    /** Show submit button only when the current file is the next puzzle to solve (not yet completed). */
+    void UpdateSubmitButtonVisibility();
+
     UFUNCTION() void OnExitClicked();
     UFUNCTION() void OnCheckAnswerClicked();
 	
