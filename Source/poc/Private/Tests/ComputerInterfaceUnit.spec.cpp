@@ -205,6 +205,69 @@ void FComputerWidgetUnitSpec::Define()
 		TestTrue("Bypass detected", Widget->CheckBypassTest());
 		TestTrue("Bypass validates", Widget->ValidateAnswersTest());
 	});
+
+	It("OnAnswerValidated works properly", [this]()
+	{
+		TArray<bool> Results;
+		auto Handler = [&Results](bool bCorrect) { Results.Add(bCorrect); };
+		Widget->OnAnswerValidated.AddLambda(Handler);
+
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		Widget->SetAnswerTextTest(0, TEXT("x+y"));
+		Widget->ValidateAnswersTest();
+		TestEqual("One result after correct", Results.Num(), 1);
+		TestTrue("Correct result true", Results.Last());
+
+		Widget->SetAnswerTextTest(0, TEXT("wrong"));
+		Widget->ValidateAnswersTest();
+		TestEqual("Two results after incorrect", Results.Num(), 2);
+		TestFalse("Incorrect result false", Results.Last());
+	});
+
+	It("Submit button visibility", [this]()
+	{
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		TestTrue("Submit visible for current puzzle", Widget->IsSubmitButtonVisibleTest());
+
+		Widget->SetAnswerTextTest(0, TEXT("x+y"));
+		Widget->ValidateAnswersTest();
+		TestFalse("Submit hidden after correct", Widget->IsSubmitButtonVisibleTest());
+	});
+
+	It("Completed files do not display answer box", [this]()
+	{
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		TestEqual("sum.cpp has 1 answer box", Widget->GetAnswerBoxCountTest(), 1);
+		Widget->SetAnswerTextTest(0, TEXT("x+y"));
+		Widget->ValidateAnswersTest();
+
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		TestEqual("Completed sum.cpp shows 0 answer boxes", Widget->GetAnswerBoxCountTest(), 0);
+	});
+
+	It("Bypass advances progress", [this]()
+	{
+		Widget->ShowEditor(EComputerFile::FibCpp);
+		TestTrue("Submit visible before bypass", Widget->IsSubmitButtonVisibleTest());
+		Widget->SetAnswerTextTest(0, TEXT("BYPASS"));
+		Widget->SetAnswerTextTest(1, TEXT("0"));
+		Widget->ValidateAnswersTest();
+		TestFalse("Submit hidden after bypass", Widget->IsSubmitButtonVisibleTest());
+
+		Widget->ShowEditor(EComputerFile::FibCpp);
+		TestEqual("Completed fib.cpp shows 0 answer boxes", Widget->GetAnswerBoxCountTest(), 0);
+	});
+
+	It("Viewing completed files sumbit/answerbox visibility.", [this]()
+	{
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		Widget->SetAnswerTextTest(0, TEXT("x+y"));
+		Widget->ValidateAnswersTest();
+		Widget->ShowEditor(EComputerFile::FibCpp);
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		TestFalse("Submit hidden when viewing completed file", Widget->IsSubmitButtonVisibleTest());
+		TestEqual("No answer boxes when completed", Widget->GetAnswerBoxCountTest(), 0);
+	});
 }
 
 #endif

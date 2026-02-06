@@ -148,6 +148,8 @@ public:
 	void SetAnswerTextTest(int32 Index, const FString& Text);
 	bool ValidateAnswersTest();
 	bool CheckBypassTest() const;
+	/** True when the submit button is visible (current file is the next puzzle to solve). */
+	bool IsSubmitButtonVisibleTest() const;
 #endif
 
 private:

@@ -422,6 +422,11 @@ bool UComputerWidget::CheckBypassTest() const
 {
 	return CheckBypass();
 }
+
+bool UComputerWidget::IsSubmitButtonVisibleTest() const
+{
+	return CheckAnswerButton && CheckAnswerButton->GetVisibility() == ESlateVisibility::Visible;
+}
 #endif
 
 // Opens File
