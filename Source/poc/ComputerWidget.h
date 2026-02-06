@@ -64,6 +64,10 @@ public:
 	DECLARE_MULTICAST_DELEGATE(FOnAllPuzzlesCompleted);
 	FOnAllPuzzlesCompleted OnAllPuzzlesCompleted;
 
+	/** Broadcast when user submits answers: true = all correct, false = at least one wrong. Used for sanity feedback. */
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnAnswerValidated, bool);
+	FOnAnswerValidated OnAnswerValidated;
+
 
 private:
 	// Computer Color Scheme
@@ -102,20 +106,23 @@ private:
     void BuildEditorScreen();
     void ShowHome();
     void LoadFile(EComputerFile FileToShow);
-    
+
+    void AddCorrectAnswerSegment(UHorizontalBox* Parent, const FString& AnswerText);
+
     // Per-File Build Functions
-    void BuildSumCpp(UVerticalBox* CodeVBox);
-	void BuildFibCpp(UVerticalBox* CodeVBox);
-	void BuildFactCpp(UVerticalBox* CodeVBox);
-	void BuildPrimeCpp(UVerticalBox* CodeVBox);
-    
+    void BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildFactCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildPrimeCpp(UVerticalBox* CodeVBox, bool bCompleted);
+
     void AddCodeLine(UVerticalBox* Parent, const FString& Code);
     void AddCodeSegment(UHorizontalBox* Parent, const FString& Code);
     UEditableTextBox* AddAnswerBox(UHorizontalBox* Parent);
     
     bool ValidateAnswers();
     void ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults);
-	
+    void UpdateSubmitButtonVisibility();
+
     UFUNCTION() void OnExitClicked();
     UFUNCTION() void OnCheckAnswerClicked();
 	
@@ -139,6 +146,8 @@ public:
 	void SetAnswerTextTest(int32 Index, const FString& Text);
 	bool ValidateAnswersTest();
 	bool CheckBypassTest() const;
+	/** True when the submit button is visible (current file is the next puzzle to solve). */
+	bool IsSubmitButtonVisibleTest() const;
 #endif
 
 private:

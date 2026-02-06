@@ -30,6 +30,7 @@
 #include "HallucinationWidget.h"
 #include "EngineUtils.h"
 #include "Components/SpotLightComponent.h"
+#include "TimerManager.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -171,6 +172,10 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     else
     {
         ComputerUI.Close();
+        if (GetWorld())
+        {
+            GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
+        }
     }
 
     if (SanityWidgetInstance)
@@ -1000,6 +1005,11 @@ void ABryceCharacter::Tick(float DT)
 
     RefreshCrosshairVisibility();
 
+    if (ComputerUI.IsOpen() && SanityComponent && SanityComponent->GetSanityFraction() < SanityForceCloseComputerThreshold)
+    {
+        OnRequestForceCloseComputer.Broadcast();
+    }
+
     UpdateRotations(DT);
 
     UpdateFlashlightEnemyCheck(DT);
@@ -1246,6 +1256,40 @@ void ABryceCharacter::TestStopDrain()
     {
         SanityComponent->SetPersistentDrainActive(false);
         UE_LOG(LogTemp, Log, TEXT("Stopped sanity drain"));
+    }
+}
+
+void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
+{
+    if (SanityComponent)
+    {
+        const float Delta = bCorrect ? 5.f : -10.f;
+        SanityComponent->ApplySanityDelta(Delta);
+    }
+
+    if (SanityWidgetInstance && GetWorld())
+    {
+        const bool bWasHidden = (SanityWidgetInstance->GetVisibility() == ESlateVisibility::Hidden);
+        SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
+        if (bWasHidden)
+        {
+            SanityWidgetInstance->PlayRevealEffect();
+        }
+        GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
+        GetWorld()->GetTimerManager().SetTimer(
+            SanityBarTemporaryShowTimerHandle,
+            this,
+            &ABryceCharacter::HideSanityBarAfterPuzzleFeedback,
+            SanityBarDisplayDurationAfterPuzzle,
+            false);
+    }
+}
+
+void ABryceCharacter::HideSanityBarAfterPuzzleFeedback()
+{
+    if (ComputerUI.IsOpen() && SanityWidgetInstance)
+    {
+        SanityWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
     }
 }
 
