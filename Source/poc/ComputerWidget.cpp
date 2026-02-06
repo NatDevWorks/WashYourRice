@@ -83,7 +83,7 @@ void UComputerWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
-	// Load Save (This could cause issues -Allan)
+	// Load Save
 	UComputerSaveGame* SaveGame = Cast<UComputerSaveGame>(UGameplayStatics::LoadGameFromSlot("ComputerProgress", 0));
 	if (SaveGame) { CurrentProgress = SaveGame->PuzzleProgress; }
 	CurrentProgress = FMath::Clamp<int8>(CurrentProgress, 1, MaxPuzzleCount);	// Defaults to SumCpp
@@ -431,7 +431,7 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
     if (!FileBodyText) return;
     
     // Clear previous answer boxes and feedback
-    AnswerBoxes.Empty();	// If this is off, will we retain previous attempts? -Allan
+    AnswerBoxes.Empty();
     if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
     if (CodeScroll) { CodeScroll->ClearChildren(); }
     
@@ -538,7 +538,7 @@ void UComputerWidget::OnShutDownClicked()
 	CloseComputer();
 }
 
-// Resets Puzzle Progress. For dev purposes now, but could be usefull later. -Allan
+// Resets Puzzle Progress.
 void UComputerWidget::OnResetClicked()
 {
 	CurrentProgress = 1;
@@ -584,7 +584,7 @@ bool UComputerWidget::ValidateAnswers()
 			BoxResults.Add(true);
 		}
 		ShowFeedback(true, BoxResults);
-		// BYPASS counts as correct: apply progress and sanity same as a normal correct submission
+
 		if (static_cast<int8>(CurrentFile) == CurrentProgress)
 		{
 			OnPuzzleCompleted.Broadcast(CurrentFile);
@@ -672,7 +672,6 @@ bool UComputerWidget::ValidateAnswers()
     return bAllCorrect;
 }
 
-// The text that says correct/incorrect answer, just using an asic character for the checkmark and X
 void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults)
 {
     if (!FeedbackText) return;
