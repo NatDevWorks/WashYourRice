@@ -165,9 +165,6 @@ void AInteractableZone::CloseUI(APlayerController* PC)
 
 void AInteractableZone::HandleComputerClosed()
 {
-    // Run full CloseUI cleanup so OnRequestForceCloseComputer is unbound, SetComputerUIOpen(false)
-    // is called, and the sanity bar timer is cleared. Otherwise Tick would keep broadcasting
-    // force-close when sanity is low and the bar timer would never clear.
     UWorld* World = GetWorld();
     APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
     if (PC)

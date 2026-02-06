@@ -107,10 +107,9 @@ private:
     void ShowHome();
     void LoadFile(EComputerFile FileToShow);
 
-    /** Add read-only correct answer text (used when file is already completed). */
     void AddCorrectAnswerSegment(UHorizontalBox* Parent, const FString& AnswerText);
 
-    // Per-File Build Functions (bCompleted: show correct answer instead of editable boxes)
+    // Per-File Build Functions
     void BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildFactCpp(UVerticalBox* CodeVBox, bool bCompleted);
@@ -122,7 +121,6 @@ private:
     
     bool ValidateAnswers();
     void ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults);
-    /** Show submit button only when the current file is the next puzzle to solve (not yet completed). */
     void UpdateSubmitButtonVisibility();
 
     UFUNCTION() void OnExitClicked();

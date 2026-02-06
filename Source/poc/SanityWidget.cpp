@@ -33,7 +33,7 @@ void USanityWidget::NativeDestruct()
 
 void USanityWidget::PlayRevealEffect()
 {
-	SetRenderScale(FVector2D(1.25f, 1.25f));
+	SetRenderScale(FVector2D(1.55f, 1.55f));
 	UWorld* World = GetWorld();
 	if (World)
 	{

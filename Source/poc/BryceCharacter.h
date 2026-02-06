@@ -64,11 +64,11 @@ public:
     UFUNCTION(BlueprintCallable, Category="Sanity")
     void TestStopDrain();
 
-    /** Called when the player submits a puzzle answer in the computer UI. Applies sanity delta and briefly shows the sanity bar. */
+    /** Shows the sanity bar on computer. */
     UFUNCTION(BlueprintCallable, Category="Sanity")
     void OnPuzzleAnswerValidated(bool bCorrect);
 
-    /** Broadcast when sanity is below threshold while computer is open; listener should force-close the computer UI. */
+    /** Force close the computer on low sanity. */
     DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
     FOnRequestForceCloseComputer OnRequestForceCloseComputer;
 
@@ -209,11 +209,11 @@ protected:
     UPROPERTY()
     class USanityWidget* SanityWidgetInstance = nullptr;
 
-    /** Seconds to show the sanity bar after puzzle submit before hiding it again (while computer is open). */
+    /** Display time for sanity bar. */
     UPROPERTY(EditAnywhere, Category="Sanity|Computer")
     float SanityBarDisplayDurationAfterPuzzle = 3.f;
 
-    /** When sanity fraction is below this (and computer is open), the computer UI is force-closed. */
+    /** Force Close threshold. */
     UPROPERTY(EditAnywhere, Category="Sanity|Computer", meta=(ClampMin="0", ClampMax="1"))
     float SanityForceCloseComputerThreshold = 0.15f;
 

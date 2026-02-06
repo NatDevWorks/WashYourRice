@@ -19,7 +19,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void BindToSanityComponent(USanityComponent* InComponent);
 
-	/** Play a quick scale-up then back to draw attention (e.g. when shown after puzzle submit). */
+	/** Effect when revealing sanity. */
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void PlayRevealEffect();
 
