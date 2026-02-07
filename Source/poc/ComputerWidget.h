@@ -38,7 +38,10 @@ class POC_API UComputerSaveGame : public USaveGame
 
 public:
 	UPROPERTY(VisibleAnywhere, Category = Basic)
-	int8 PuzzleProgress = 1;	// Puzzle Progress
+	int32 PuzzleProgress = 1;	// Puzzle Progress
+	// Rewards
+	UPROPERTY(VisibleAnywhere, Category = Basic)
+	bool bSumBatteryRewardGranted = false;
 };
 
 UCLASS()
@@ -99,9 +102,10 @@ private:
 
 	// How we track puzzle progression
 	EComputerFile CurrentFile = EComputerFile::None;
-	int8 CurrentProgress = 1;
-	static constexpr int8 MaxPuzzleCount = static_cast<int8>(EComputerFile::PrimeCpp);
-
+	int32 CurrentProgress = 1;
+	static constexpr int32 MaxPuzzleCount = static_cast<int32>(EComputerFile::PrimeCpp);
+	// Reward gating (persisted in UComputerSaveGame)
+	bool bSumBatteryRewardGranted = false;
     void BuildHomeScreen();
     void BuildEditorScreen();
     void ShowHome();

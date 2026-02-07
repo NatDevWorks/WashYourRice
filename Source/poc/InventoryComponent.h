@@ -64,6 +64,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Inventory")
 	bool Combine(FName A, FName B); 
+	
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	void RegisterRecipe(FName ItemA, FName ItemB, FName Result);
 
 	UFUNCTION(BlueprintCallable, Category="Inventory")
 	const TArray<FItemStack>& GetItems() const { return Items; }

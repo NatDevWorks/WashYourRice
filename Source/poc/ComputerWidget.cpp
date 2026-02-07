@@ -26,6 +26,7 @@
 #include "FileButtonWidget.h"
 #include "GameFramework/SaveGame.h"
 #include "BryceCharacter.h"
+#include "ComputerProgressSubsystem.h"
 
 static const int32 Z_OVERLAY = 100;
 
@@ -83,10 +84,15 @@ void UComputerWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
-	// Load Save
-	UComputerSaveGame* SaveGame = Cast<UComputerSaveGame>(UGameplayStatics::LoadGameFromSlot("ComputerProgress", 0));
-	if (SaveGame) { CurrentProgress = SaveGame->PuzzleProgress; }
-	CurrentProgress = FMath::Clamp<int8>(CurrentProgress, 1, MaxPuzzleCount);	// Defaults to SumCpp
+	// Runtime-only progress
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			CurrentProgress = Sub->PuzzleProgress;
+		}
+	}
+	CurrentProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);	// Defaults to SumCpp
 	
 	// On Editor
 	if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
@@ -305,7 +311,7 @@ void UComputerWidget::PopulateHomeButtons()
 {
 	if (!HomeScreen) return;
 	
-	for (int8 i = HomeScreen->GetChildrenCount() - 1; i >= 0; --i)
+	for (int32 i = HomeScreen->GetChildrenCount() - 1; i >= 0; --i)
 	{
 		UWidget* Child = HomeScreen->GetChildAt(i);
 		if (Child && Child->IsA(UFileButtonWidget::StaticClass()))
@@ -314,13 +320,13 @@ void UComputerWidget::PopulateHomeButtons()
 		}
 	}
     
-	int8 NumPuzzles = FMath::Clamp<int8>(CurrentProgress, 1, MaxPuzzleCount);
+	int32 NumPuzzles = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);
 	float Spacing = 160.f;
 	float StartY = -((NumPuzzles - 1) * Spacing / 2.f);
     
-	for (int8 i = 1; i <= NumPuzzles; ++i)
+	for (int32 i = 1; i <= NumPuzzles; ++i)
 	{
-		EComputerFile File = static_cast<EComputerFile>(i);
+		EComputerFile File = static_cast<EComputerFile>(static_cast<uint8>(i));
 		FString Name = GetFileName(File);
 		if (Name.IsEmpty()) continue;
 
@@ -444,7 +450,7 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 	UVerticalBox* CodeVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CodeVBox"));
 	CodeScroll->AddChild(CodeVBox);
 
-	const bool bFileCompleted = (static_cast<int8>(FileToShow) < CurrentProgress);
+	const bool bFileCompleted = (static_cast<int32>(FileToShow) < CurrentProgress);
 
 	switch (FileToShow)
 	{
@@ -564,7 +570,24 @@ void UComputerWidget::OnShutDownClicked()
 // Resets Puzzle Progress.
 void UComputerWidget::OnResetClicked()
 {
-	CurrentProgress = 1;
+	// Reset should ONLY reset puzzle progression for this runtime.
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Progress = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			Progress->ResetPuzzleProgressOnly();
+			CurrentProgress = Progress->PuzzleProgress;
+		}
+		else
+		{
+			CurrentProgress = 1;
+		}
+	}
+	else
+	{
+		CurrentProgress = 1;
+	}
+
 	SaveProgress();
 	PopulateHomeButtons();
 }
@@ -608,8 +631,37 @@ bool UComputerWidget::ValidateAnswers()
 		}
 		ShowFeedback(true, BoxResults);
 
-		if (static_cast<int8>(CurrentFile) == CurrentProgress)
+		if (static_cast<int32>(CurrentFile) == CurrentProgress)
 		{
+			// One-time reward: Battery for completing sum.cpp
+			if (CurrentFile == EComputerFile::SumCpp && !bSumBatteryRewardGranted)
+			{
+				ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
+				if (!Bryce)
+				{
+					if (FeedbackText)
+					{
+						FeedbackText->SetText(FText::FromString(TEXT("Reward failed: no player pawn")));
+						FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+					}
+					return false;
+				}
+
+				const bool bAdded = Bryce->GiveItemById(Bryce->GetBatteryItemId(), 1, Bryce->GetBatteryDisplayName());
+				if (!bAdded)
+				{
+					if (FeedbackText)
+					{
+						FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Battery.")));
+						FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+					}
+					return false;
+				}
+
+				bSumBatteryRewardGranted = true;
+			}
+
+
 			OnPuzzleCompleted.Broadcast(CurrentFile);
 			if (CurrentProgress < MaxPuzzleCount)
 			{
@@ -724,8 +776,29 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
         FeedbackText->SetColorAndOpacity(FLinearColor(0.2f, 1.f, 0.3f, 1.f)); // Green
     	
     	// Updates and saves Puzzle Progress
-    	if (static_cast<int8>(CurrentFile) == CurrentProgress)
+	    if (static_cast<int32>(CurrentFile) == CurrentProgress)
     	{
+	    	// One-time reward: Battery for completing sum.cpp
+	    	if (CurrentFile == EComputerFile::SumCpp && !bSumBatteryRewardGranted)
+	    	{
+	    		ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
+	    		if (!Bryce)
+	    		{
+	    			FeedbackText->SetText(FText::FromString(TEXT("Reward failed: no player pawn")));
+	    			FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+	    			return; // don't advance progress
+	    		}
+	    		const bool bAdded = Bryce->GiveItemById(Bryce->GetBatteryItemId(), 1, Bryce->GetBatteryDisplayName());
+	    		if (!bAdded)
+	    		{
+	    			FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Battery.")));
+	    			FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+	    			return; // don't advance progress
+	    		}
+	    		bSumBatteryRewardGranted = true;
+	    	}
+
+
     		OnPuzzleCompleted.Broadcast(CurrentFile);
     		if (CurrentProgress < MaxPuzzleCount)
     		{
@@ -751,7 +824,7 @@ void UComputerWidget::UpdateSubmitButtonVisibility()
 	if (CheckAnswerButton)
 	{
 		// Only show submit when this file is the current puzzle to solve (not yet completed)
-		const bool bShowSubmit = (CurrentFile != EComputerFile::None && static_cast<int8>(CurrentFile) == CurrentProgress);
+		const bool bShowSubmit = (CurrentFile != EComputerFile::None && static_cast<int32>(CurrentFile) == CurrentProgress);
 		CheckAnswerButton->SetVisibility(bShowSubmit ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
 }
@@ -759,12 +832,12 @@ void UComputerWidget::UpdateSubmitButtonVisibility()
 // Save Progress
 void UComputerWidget::SaveProgress()
 {
-	UComputerSaveGame* SaveGame = Cast<UComputerSaveGame>(UGameplayStatics::CreateSaveGameObject(UComputerSaveGame::StaticClass()));
-
-	if ( SaveGame )
+	if (UGameInstance* GI = GetGameInstance())
 	{
-		SaveGame->PuzzleProgress = FMath::Clamp<int8>(CurrentProgress, 1, MaxPuzzleCount);
-		UGameplayStatics::SaveGameToSlot(SaveGame, "ComputerProgress", 0);
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			Sub->PuzzleProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);
+		}
 	}
 }
 

@@ -102,6 +102,13 @@ bool UInventoryComponent::Combine(FName A, FName B)
 	Add(Result, 1);
 	return true;
 }
+
+void UInventoryComponent::RegisterRecipe(FName ItemA, FName ItemB, FName Result)
+{
+	if (ItemA.IsNone() || ItemB.IsNone() || Result.IsNone()) return;
+	const FString Key = MakeKey(ItemA, ItemB);
+	Recipes.Add(Key, Result);
+}
 void UInventoryComponent::RegisterDisplayName(FName Id, const FText& DisplayName)
 {
 	if (Id.IsNone())
