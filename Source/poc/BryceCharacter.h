@@ -5,6 +5,7 @@
 #include "Engine/HitResult.h"
 #include "Templates/SubclassOf.h"
 #include "ComputerInterfaceController.h"
+#include "TimerManager.h"
 #include "BryceCharacter.generated.h"
 
 class USpringArmComponent;
@@ -17,6 +18,7 @@ class UInventoryComponent;
 class AItemPickup;
 class UInventoryAppWidget;
 class USanityComponent;
+class USpotLightComponent;
 
 
 UCLASS()
@@ -50,6 +52,43 @@ public:
     // Dev mode toggle
     UFUNCTION(BlueprintCallable, Category="Dev")
     void DevMode();
+	// Inventory helpers
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	bool GiveItemById(FName ItemId, int32 Count = 1, const FText& DisplayName = FText());
+
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	bool HasItem(FName ItemId, int32 Count = 1) const;
+
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	UInventoryComponent* GetInventoryComponent() const { return Inventory; }
+
+	// flashlight crafting item accessors
+	UFUNCTION(BlueprintCallable, Category="Flashlight|Items")
+	FName GetBatteryItemId() const { return BatteryItemId; }
+
+	UFUNCTION(BlueprintCallable, Category="Flashlight|Items")
+	FText GetBatteryDisplayName() const { return BatteryDisplayName; }
+
+	UFUNCTION(BlueprintCallable, Category="Flashlight|Items")
+	FName GetBrokenFlashlightItemId() const { return BrokenFlashlightItemId; }
+
+	UFUNCTION(BlueprintCallable, Category="Flashlight|Items")
+	FText GetBrokenFlashlightDisplayName() const { return BrokenFlashlightDisplayName; }
+
+	UFUNCTION(BlueprintCallable, Category="Flashlight|Items")
+	FName GetFlashlightItemId() const { return FlashlightItemId; }
+
+	UFUNCTION(BlueprintCallable, Category="Flashlight|Items")
+	FText GetFlashlightDisplayName() const { return FlashlightDisplayName; }
+
+	// flashlight
+	UFUNCTION(BlueprintCallable, Category="Flashlight")
+	void ToggleFlashlight();
+
+	UFUNCTION(BlueprintCallable, Category="Flashlight")
+	bool IsFlashlightOn() const { return bFlashlightOn; }
+
+
 
     // Sanity testing functions
     UFUNCTION(BlueprintCallable, Category="Sanity")
@@ -64,13 +103,14 @@ public:
     UFUNCTION(BlueprintCallable, Category="Sanity")
     void TestStopDrain();
 
-    /** Shows the sanity bar on computer. */
-    UFUNCTION(BlueprintCallable, Category="Sanity")
-    void OnPuzzleAnswerValidated(bool bCorrect);
+	/** Called by the computer zone after the player checks an answer.
+	 *  bCorrect=true should slightly reward, false should penalize. */
+	UFUNCTION(BlueprintCallable, Category="Sanity")
+	void OnPuzzleAnswerValidated(bool bCorrect);
 
-    /** Force close the computer on low sanity. */
-    DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
-    FOnRequestForceCloseComputer OnRequestForceCloseComputer;
+	/** Force close the computer UI when sanity is too low. */
+	DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
+	FOnRequestForceCloseComputer OnRequestForceCloseComputer;
 
     // Invulnerability while in dev mode
     /*
@@ -88,6 +128,26 @@ protected:
 
     UPROPERTY(VisibleAnywhere, Category="Camera")
     USpringArmComponent* SpringArm = nullptr;
+	// flashlight component (always exists; only usable when FlashlightItemId is in inventory)
+	UPROPERTY(VisibleAnywhere, Category="Flashlight")
+	USpotLightComponent* FlashlightLight = nullptr;
+
+	UPROPERTY(VisibleAnywhere, Category="Flashlight")
+	bool bFlashlightOn = false;
+
+	bool bHadFlashlightItem = false;
+
+	// tracks continuous exposure time on a radar enemy
+	UPROPERTY()
+	TWeakObjectPtr<ARadarEnemy> FlashlightTrackedEnemy;
+
+	float FlashlightEnemyExposureSeconds = 0.f;
+
+	UFUNCTION()
+	void HandleInventoryChanged();
+
+	void UpdateFlashlightEnemyCheck(float DeltaSeconds);
+
 
     bool bW=false, bA=false, bS=false, bD=false;
     bool bRequireKeyRepress=false;
@@ -187,6 +247,34 @@ protected:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Inventory")
     UInventoryComponent* Inventory = nullptr;
     
+	// flashlight item IDs
+	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
+	FName BatteryItemId = TEXT("battery");
+
+	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
+	FName BrokenFlashlightItemId = TEXT("broken_flashlight");
+
+	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
+	FName FlashlightItemId = TEXT("flashlight");
+
+	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
+	bool bStartWithBrokenFlashlight = true;
+
+	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
+	bool bAutoRegisterFlashlightRecipe = true;
+
+	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
+	bool bAutoTurnOnFlashlightWhenCrafted = true;
+
+	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
+	FText BatteryDisplayName = FText::FromString(TEXT("Battery"));
+
+	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
+	FText BrokenFlashlightDisplayName = FText::FromString(TEXT("Broken Flashlight"));
+
+	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
+	FText FlashlightDisplayName = FText::FromString(TEXT("Flashlight"));
+
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<UInventoryAppWidget> InventoryWidgetClass;
 
@@ -209,16 +297,16 @@ protected:
     UPROPERTY()
     class USanityWidget* SanityWidgetInstance = nullptr;
 
-    /** Display time for sanity bar. */
-    UPROPERTY(EditAnywhere, Category="Sanity|Computer")
-    float SanityBarDisplayDurationAfterPuzzle = 3.f;
+	/** How long to show the sanity bar after answer feedback while on the computer. */
+	UPROPERTY(EditAnywhere, Category="Sanity|Computer")
+	float SanityBarDisplayDurationAfterPuzzle = 3.0f;
 
-    /** Force Close threshold. */
-    UPROPERTY(EditAnywhere, Category="Sanity|Computer", meta=(ClampMin="0", ClampMax="1"))
-    float SanityForceCloseComputerThreshold = 0.15f;
+	/** When sanity fraction drops below this while on the computer, force close it. */
+	UPROPERTY(EditAnywhere, Category="Sanity|Computer", meta=(ClampMin="0", ClampMax="1"))
+	float SanityForceCloseComputerThreshold = 0.15f;
 
-    FTimerHandle SanityBarTemporaryShowTimerHandle;
-    void HideSanityBarAfterPuzzleFeedback();
+	FTimerHandle SanityBarTemporaryShowTimerHandle;
+	void HideSanityBarAfterPuzzleFeedback();
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<class UHallucinationWidget> HallucinationWidgetClass;
