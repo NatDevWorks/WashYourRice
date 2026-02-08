@@ -659,6 +659,7 @@ bool UComputerWidget::ValidateAnswers()
 				}
 
 				bSumBatteryRewardGranted = true;
+				Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
 			}
 
 
@@ -796,6 +797,7 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
 	    			return; // don't advance progress
 	    		}
 	    		bSumBatteryRewardGranted = true;
+	    		Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
 	    	}
 
 
