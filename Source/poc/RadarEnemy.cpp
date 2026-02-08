@@ -18,3 +18,9 @@ ARadarEnemy::ARadarEnemy()
 	InteractBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	InteractBox->SetCollisionResponseToAllChannels(ECR_Overlap);
 }
+
+
+void ARadarEnemy::ClearByFlashlight()
+{
+	Destroy();
+}

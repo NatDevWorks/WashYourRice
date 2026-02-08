@@ -23,4 +23,13 @@ public:
 
 	UPROPERTY(VisibleAnywhere)
 	UBoxComponent* InteractBox;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flashlight")
+	bool bCanBeClearedByFlashlight = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flashlight", meta=(ClampMin="0.0"))
+	float FlashlightClearTimeSeconds = 1.0f;
+
+	UFUNCTION(BlueprintCallable, Category="Flashlight")
+	void ClearByFlashlight();
 };
