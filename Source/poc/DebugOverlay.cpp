@@ -68,7 +68,7 @@ void UDebugOverlay::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 
 	Lines.Add(FString::Printf(TEXT("FPS: %.1f"), SmoothedFPS));
 	Lines.Add(FString::Printf(TEXT("RAM (Physical): %.1f MB"), UsedPhysicalMB));
-	Lines.Add(FString::Printf(TEXT("Memory (Virtua: %.1f MB"), UsedVirtualMB));
+	Lines.Add(FString::Printf(TEXT("Memory (Virtual): %.1f MB"), UsedVirtualMB));
 	Lines.Add(FString::Printf(TEXT("NoClip Mode: %s"), bDevModeEnabled ? TEXT("ENABLED") : TEXT("DISABLED")));
 	Lines.Add(TEXT("Hint: type BYPASS in answer box to bypass puzzles"));
 	Lines.Add(TEXT("Hint: N = NoClip, F12 = Toggle Debug Overlay"));
