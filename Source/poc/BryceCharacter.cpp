@@ -29,6 +29,8 @@
 #include "SanityComponent.h"
 #include "SanityWidget.h"
 #include "HallucinationWidget.h"
+#include "TimerManager.h"
+#include "DebugOverlay.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -76,6 +78,8 @@ ABryceCharacter::ABryceCharacter()
     AutoPossessPlayer = EAutoReceiveInput::Player0;    // for testing
 
     Inventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("Inventory"));
+    
+    DebugOverlay = CreateDefaultSubobject<UDebugOverlay>(TEXT("DebugOverlay"));
 
     SanityComponent = CreateDefaultSubobject<USanityComponent>(TEXT("SanityComponent"));
     SanityComponent->MaxSanity = 100.f;
@@ -128,6 +132,11 @@ void ABryceCharacter::BeginPlay()
     {
         PC->bShowMouseCursor = false;                // keep visible for click move
         PC->SetInputMode(FInputModeGameOnly());
+    }
+    
+    if (DebugOverlay)
+    {
+        DebugOverlay->SetDevModeEnabled(bDevModeEnabled);
     }
 
     // crosshair
@@ -263,6 +272,8 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     IC->BindKey(EKeys::O, IE_Pressed, this, &ABryceCharacter::TestStartDrain);
     IC->BindKey(EKeys::P, IE_Pressed, this, &ABryceCharacter::TestStopDrain);
+    
+    IC->BindKey(EKeys::F12, IE_Pressed, this, &ABryceCharacter::ToggleDebugOverlay);
 }
 
 void ABryceCharacter::KeyW(bool P){ if (bMoving || bRequireKeyRepress) return; bW=P; }
@@ -1052,9 +1063,25 @@ void ABryceCharacter::TogglePhone()
     RefreshCrosshairVisibility();
 }
 
+void ABryceCharacter::ToggleDebugOverlay()
+{
+    if (!DebugOverlay)
+    {
+        return;
+    }
+
+    DebugOverlay->SetOverlayEnabled(!DebugOverlay->IsOverlayEnabled());
+}
+
+
 void ABryceCharacter::DevMode()
 {
     bDevModeEnabled = !bDevModeEnabled;
+    
+    if (DebugOverlay)
+    {
+        DebugOverlay->SetDevModeEnabled(bDevModeEnabled);
+    }
 
     if (bDevModeEnabled)
     {

@@ -18,6 +18,7 @@ class UInventoryComponent;
 class AItemPickup;
 class UInventoryAppWidget;
 class USanityComponent;
+class UDebugOverlay;
 class USpotLightComponent;
 
 
@@ -49,7 +50,11 @@ public:
     void ToggleInventory();
     UFUNCTION()
     void TogglePhone();
+    
     // Dev mode toggle
+    UFUNCTION()
+    void ToggleDebugOverlay();
+    
     UFUNCTION(BlueprintCallable, Category="Dev")
     void DevMode();
 	// Inventory helpers
@@ -312,6 +317,9 @@ protected:
     TSubclassOf<class UHallucinationWidget> HallucinationWidgetClass;
 
     // Developer mode
+    UPROPERTY(VisibleAnywhere, Category="Debug")
+    UDebugOverlay* DebugOverlay = nullptr;
+    
     UPROPERTY(EditAnywhere, Category="DevMode")
     float DevFlySpeed = 3000.f;   // high-speed fly while in dev mode
     bool bDevModeEnabled = false;
