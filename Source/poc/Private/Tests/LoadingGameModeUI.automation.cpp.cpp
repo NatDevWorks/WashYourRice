@@ -81,5 +81,4 @@ bool FLoadingGameMode_TransitionsToMainMapTest::RunTest(const FString& Parameter
 
 	return true;
 }
-
 #endif

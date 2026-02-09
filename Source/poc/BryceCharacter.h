@@ -17,6 +17,7 @@ class UInventoryComponent;
 class AItemPickup;
 class UInventoryAppWidget;
 class USanityComponent;
+class UPauseMenuControllerWidget;
 
 
 UCLASS()
@@ -67,6 +68,19 @@ public:
     /** Shows the sanity bar on computer. */
     UFUNCTION(BlueprintCallable, Category="Sanity")
     void OnPuzzleAnswerValidated(bool bCorrect);
+
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    TSubclassOf<class UPauseMenuWidget> PauseMenuClass;
+
+    UPROPERTY()
+    UPauseMenuWidget* PauseMenuInstance = nullptr;
+    
+    /** Open the pause menu. */
+    void OpenPauseMenu();
+    /** Closes the pause menu. */
+    void ClosePauseMenu();
+    // Toggles the visibility of the pause menu */
+    void TogglePauseMenu();
 
     /** Force close the computer on low sanity. */
     DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
@@ -234,4 +248,12 @@ protected:
 
     FVector SavedLocation;
     FRotator SavedRotation;
+
+    // Pause Menu
+
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    FName MainMenuLevelName = "MainMenu";
+    
+    UPROPERTY()
+    bool bIsPauseMenuOpen = false;
 };
