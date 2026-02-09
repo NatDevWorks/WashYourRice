@@ -13,6 +13,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "CrosshairWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "InteractableZone.h"
@@ -31,6 +32,7 @@
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Screens/PauseMenuWidget.h"
+#include "DebugOverlay.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -62,6 +64,23 @@ ABryceCharacter::ABryceCharacter()
         // keep bUsePawnControlRotation = true as set in APlayerCharacter 
     }
 
+    // flashlight construction -- always present but player has to craft it for it to work
+    FlashlightLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("FlashlightLight"));
+    if (FlashlightLight)
+    {
+        FlashlightLight->SetupAttachment(Camera ? (USceneComponent*)Camera : (USceneComponent*)SpringArm);
+        FlashlightLight->SetRelativeLocation(FVector(0.f, 0.f, 0.f));
+        FlashlightLight->SetRelativeRotation(FRotator(0.f, 0.f, 0.f));
+        FlashlightLight->Intensity = 30000.f;
+        FlashlightLight->AttenuationRadius = 6000.f;
+        FlashlightLight->InnerConeAngle = 10.f;
+        FlashlightLight->OuterConeAngle = 18.f;
+        FlashlightLight->bUseInverseSquaredFalloff = true;
+        FlashlightLight->SetVisibility(false);
+        FlashlightLight->SetHiddenInGame(true);
+    }
+
+
     bUseControllerRotationYaw   = true;
     bUseControllerRotationPitch = true;
     GetCharacterMovement()->bOrientRotationToMovement = false;
@@ -70,6 +89,8 @@ ABryceCharacter::ABryceCharacter()
     AutoPossessPlayer = EAutoReceiveInput::Player0;    // for testing
 
     Inventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("Inventory"));
+    
+    DebugOverlay = CreateDefaultSubobject<UDebugOverlay>(TEXT("DebugOverlay"));
 
     SanityComponent = CreateDefaultSubobject<USanityComponent>(TEXT("SanityComponent"));
     SanityComponent->MaxSanity = 100.f;
@@ -83,6 +104,35 @@ ABryceCharacter::ABryceCharacter()
 void ABryceCharacter::BeginPlay()
 {
     Super::BeginPlay();
+    // basic item recipes that are default
+    if (Inventory)
+    {
+        Inventory->RegisterDisplayName(BatteryItemId, BatteryDisplayName);
+        Inventory->RegisterDisplayName(BrokenFlashlightItemId, BrokenFlashlightDisplayName);
+        Inventory->RegisterDisplayName(FlashlightItemId, FlashlightDisplayName);
+
+        if (bAutoRegisterFlashlightRecipe)
+        {
+            Inventory->RegisterRecipe(BatteryItemId, BrokenFlashlightItemId, FlashlightItemId);
+        }
+
+        if (bStartWithBrokenFlashlight && !Inventory->Has(BrokenFlashlightItemId, 1) && !Inventory->Has(FlashlightItemId, 1))
+        {
+            Inventory->Add(BrokenFlashlightItemId, 1);
+        }
+
+        bHadFlashlightItem = Inventory->Has(FlashlightItemId, 1);
+        Inventory->OnInventoryChanged.AddDynamic(this, &ABryceCharacter::HandleInventoryChanged);
+    }
+
+    // verify flashlight starts like this
+    bFlashlightOn = false;
+    if (FlashlightLight)
+    {
+        FlashlightLight->SetVisibility(false);
+        FlashlightLight->SetHiddenInGame(true);
+    }
+
 
     BaseYawDeg = 0.f;
     CurrentBasePitch = IdlePitch;
@@ -95,6 +145,11 @@ void ABryceCharacter::BeginPlay()
     {
         PC->bShowMouseCursor = false;                // keep visible for click move
         PC->SetInputMode(FInputModeGameOnly());
+    }
+    
+    if (DebugOverlay)
+    {
+        DebugOverlay->SetDevModeEnabled(bDevModeEnabled);
     }
 
     // crosshair
@@ -155,10 +210,11 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     else
     {
         ComputerUI.Close();
-        if (GetWorld())
-        {
-            GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
-        }
+		// If we were temporarily showing the sanity bar for puzzle feedback, stop that timer.
+		if (GetWorld())
+		{
+			GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
+		}
     }
 
     if (SanityWidgetInstance)
@@ -210,11 +266,17 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     {
         FInputActionBinding& InvBinding =
             IC->BindAction("ToggleInventory", IE_Pressed, this, &ABryceCharacter::ToggleInventory);
-
+    
         InvBinding.bExecuteWhenPaused = true;
     }
     IC->BindAxis("TurnCamera", this, &ABryceCharacter::OnTurn);
     IC->BindAxis("LookUp",     this, &ABryceCharacter::OnLookUp);
+    // flashlight toggle
+    {
+        FInputKeyBinding& FlashBind = IC->BindKey(EKeys::F, IE_Pressed, this, &ABryceCharacter::ToggleFlashlight);
+        FlashBind.bExecuteWhenPaused = true;
+    }
+
 
     IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
 
@@ -228,6 +290,8 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     auto& PauseBind =
         IC->BindKey(EKeys::F9, IE_Pressed, this, &ABryceCharacter::TogglePauseMenu);
     PauseBind.bExecuteWhenPaused = true;
+    
+    IC->BindKey(EKeys::F12, IE_Pressed, this, &ABryceCharacter::ToggleDebugOverlay);
 }
 
 void ABryceCharacter::KeyW(bool P){ if (bMoving || bRequireKeyRepress) return; bW=P; }
@@ -848,6 +912,9 @@ void ABryceCharacter::Tick(float DT)
     }
     
     Super::Tick(DT);
+    UpdateFlashlightEnemyCheck(DT);
+
+
     const bool WantCursor =
                     bIsPhoneOpen ||
                     ComputerUI.IsOpen() ||
@@ -862,10 +929,16 @@ void ABryceCharacter::Tick(float DT)
 
     RefreshCrosshairVisibility();
 
-    if (ComputerUI.IsOpen() && SanityComponent && SanityComponent->GetSanityFraction() < SanityForceCloseComputerThreshold)
-    {
-        OnRequestForceCloseComputer.Broadcast();
-    }
+	// While the player is at the computer, auto-close it if sanity gets too low.
+	if (ComputerUI.IsOpen() && SanityComponent)
+	{
+		const float Denom = FMath::Max(1e-6f, SanityComponent->MaxSanity);
+		const float SanityFrac = SanityComponent->CurrentSanity / Denom;
+		if (SanityFrac < SanityForceCloseComputerThreshold)
+		{
+			OnRequestForceCloseComputer.Broadcast();
+		}
+	}
 
     UpdateRotations(DT);
 
@@ -1013,9 +1086,25 @@ void ABryceCharacter::TogglePhone()
     RefreshCrosshairVisibility();
 }
 
+void ABryceCharacter::ToggleDebugOverlay()
+{
+    if (!DebugOverlay)
+    {
+        return;
+    }
+
+    DebugOverlay->SetOverlayEnabled(!DebugOverlay->IsOverlayEnabled());
+}
+
+
 void ABryceCharacter::DevMode()
 {
     bDevModeEnabled = !bDevModeEnabled;
+    
+    if (DebugOverlay)
+    {
+        DebugOverlay->SetDevModeEnabled(bDevModeEnabled);
+    }
 
     if (bDevModeEnabled)
     {
@@ -1116,37 +1205,197 @@ void ABryceCharacter::TestStopDrain()
 
 void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
 {
-    if (SanityComponent)
-    {
-        const float Delta = bCorrect ? 5.f : -10.f;
-        SanityComponent->ApplySanityDelta(Delta);
-    }
+	// apply sanity changes
+	if (SanityComponent)
+	{
+		const float Delta = bCorrect ? 5.0f : -10.0f;
+		SanityComponent->ApplySanityDelta(Delta);
+	}
 
-    if (SanityWidgetInstance && GetWorld())
-    {
-        const bool bWasHidden = (SanityWidgetInstance->GetVisibility() == ESlateVisibility::Hidden);
-        SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
-        if (bWasHidden)
-        {
-            SanityWidgetInstance->PlayRevealEffect();
-        }
-        GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
-        GetWorld()->GetTimerManager().SetTimer(
-            SanityBarTemporaryShowTimerHandle,
-            this,
-            &ABryceCharacter::HideSanityBarAfterPuzzleFeedback,
-            SanityBarDisplayDurationAfterPuzzle,
-            false);
-    }
+	// show the sanity bar temporarily while the computer is open
+	if (SanityWidgetInstance && GetWorld())
+	{
+		SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
+		GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
+		GetWorld()->GetTimerManager().SetTimer(
+			SanityBarTemporaryShowTimerHandle,
+			this,
+			&ABryceCharacter::HideSanityBarAfterPuzzleFeedback,
+			SanityBarDisplayDurationAfterPuzzle,
+			false
+		);
+	}
 }
 
 void ABryceCharacter::HideSanityBarAfterPuzzleFeedback()
 {
-    if (ComputerUI.IsOpen() && SanityWidgetInstance)
+	if (ComputerUI.IsOpen() && SanityWidgetInstance)
+	{
+		SanityWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
+	}
+}
+
+
+bool ABryceCharacter::GiveItemById(FName ItemId, int32 Count, const FText& DisplayName)
+{
+    if (!Inventory) return false;
+    Inventory->RegisterDisplayName(ItemId, DisplayName);
+    return Inventory->Add(ItemId, Count);
+}
+
+bool ABryceCharacter::HasItem(FName ItemId, int32 Count) const
+{
+    return Inventory ? Inventory->Has(ItemId, Count) : false;
+}
+
+void ABryceCharacter::ToggleFlashlight()
+{
+    // only allow flashlight use if the repaired flashlight item exists
+    if (!Inventory || !Inventory->Has(FlashlightItemId, 1))
     {
-        SanityWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
+        if (GEngine)
+        {
+            const bool bHasBroken = Inventory && Inventory->Has(BrokenFlashlightItemId, 1);
+            const FString Msg = bHasBroken ? TEXT("Flashlight is broken. Find a battery.") : TEXT("You don't have a flashlight.");
+            GEngine->AddOnScreenDebugMessage(-1, 1.5f, FColor::Silver, Msg);
+        }
+        return;
+    }
+
+    bFlashlightOn = !bFlashlightOn;
+    if (FlashlightLight)
+    {
+        FlashlightLight->SetVisibility(bFlashlightOn);
+        FlashlightLight->SetHiddenInGame(!bFlashlightOn);
+    }
+
+    if (!bFlashlightOn)
+    {
+        FlashlightTrackedEnemy = nullptr;
+        FlashlightEnemyExposureSeconds = 0.f;
     }
 }
+
+void ABryceCharacter::HandleInventoryChanged()
+{
+    const bool bHasFlashlightNow = Inventory && Inventory->Has(FlashlightItemId, 1);
+    if (bHasFlashlightNow && !bHadFlashlightItem)
+    {
+        // flashlight crafted
+        if (bAutoTurnOnFlashlightWhenCrafted && !bFlashlightOn)
+        {
+            bFlashlightOn = true;
+            if (FlashlightLight)
+            {
+                FlashlightLight->SetVisibility(true);
+                FlashlightLight->SetHiddenInGame(false);
+            }
+        }
+    }
+    bHadFlashlightItem = bHasFlashlightNow;
+}
+
+void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
+{
+    if (!bFlashlightOn || !FlashlightLight)
+    {
+        FlashlightTrackedEnemy = nullptr;
+        FlashlightEnemyExposureSeconds = 0.f;
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World) return;
+
+    const FVector Start = FlashlightLight->GetComponentLocation();
+    const FVector Forward = FlashlightLight->GetForwardVector();
+    const float Range = FlashlightLight->AttenuationRadius;
+    const float ConeHalfAngleRad = FMath::DegreesToRadians(FlashlightLight->OuterConeAngle);
+
+    // find radar enemies near the flashlight
+    TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes;
+    ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_WorldDynamic));
+    ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_WorldStatic));
+
+    TArray<AActor*> Ignore;
+    Ignore.Add(this);
+
+    TArray<AActor*> Hits;
+    const bool bAny = UKismetSystemLibrary::SphereOverlapActors(
+        World,
+        Start,
+        Range,
+        ObjectTypes,
+        ARadarEnemy::StaticClass(),
+        Ignore,
+        Hits
+    );
+
+    ARadarEnemy* BestEnemy = nullptr;
+    float BestDist = FLT_MAX;
+
+    if (bAny)
+    {
+        for (AActor* A : Hits)
+        {
+            ARadarEnemy* Enemy = Cast<ARadarEnemy>(A);
+            if (!Enemy || !Enemy->bCanBeClearedByFlashlight) continue;
+
+            const FVector To = Enemy->GetActorLocation() - Start;
+            const float Dist = To.Size();
+            if (Dist <= KINDA_SMALL_NUMBER || Dist > Range) continue;
+
+            const FVector Dir = To / Dist;
+            const float Dot = FVector::DotProduct(Forward, Dir);
+            if (Dot <= 0.f) continue;
+
+            const float Angle = FMath::Acos(FMath::Clamp(Dot, -1.f, 1.f));
+            if (Angle > ConeHalfAngleRad) continue;
+
+            // line of sight check
+            FHitResult Hit;
+            FCollisionQueryParams Params(SCENE_QUERY_STAT(FlashlightLOS), true, this);
+            Params.AddIgnoredActor(this);
+
+            const FVector End = Enemy->GetActorLocation();
+            const bool bHit = World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);
+            if (bHit && Hit.GetActor() && Hit.GetActor() != Enemy)
+            {
+                continue;
+            }
+
+            if (Dist < BestDist)
+            {
+                BestDist = Dist;
+                BestEnemy = Enemy;
+            }
+        }
+    }
+
+    if (!BestEnemy)
+    {
+        FlashlightTrackedEnemy = nullptr;
+        FlashlightEnemyExposureSeconds = 0.f;
+        return;
+    }
+
+    if (FlashlightTrackedEnemy.Get() != BestEnemy)
+    {
+        FlashlightTrackedEnemy = BestEnemy;
+        FlashlightEnemyExposureSeconds = 0.f;
+    }
+
+    FlashlightEnemyExposureSeconds += DeltaSeconds;
+    const float Required = FMath::Max(0.f, BestEnemy->FlashlightClearTimeSeconds);
+
+    if (FlashlightEnemyExposureSeconds >= Required)
+    {
+        BestEnemy->ClearByFlashlight();
+        FlashlightTrackedEnemy = nullptr;
+        FlashlightEnemyExposureSeconds = 0.f;
+    }
+}
+
 
 void ABryceCharacter::TogglePauseMenu()
 {
