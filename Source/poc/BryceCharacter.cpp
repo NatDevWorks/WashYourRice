@@ -29,6 +29,9 @@
 #include "SanityComponent.h"
 #include "SanityWidget.h"
 #include "HallucinationWidget.h"
+#include "GameNotificationWidget.h"
+#include "DialogueWidget.h"
+#include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
 #include "DebugOverlay.h"
 
@@ -173,6 +176,65 @@ void ABryceCharacter::BeginPlay()
 
         }
     }
+
+    // Game and Dialogue Widgets
+	if (PC)
+	{
+		UClass* NotifClass = GameNotificationWidgetClass ? GameNotificationWidgetClass.Get() : UGameNotificationWidget::StaticClass();
+		GameNotificationInstance = CreateWidget<UGameNotificationWidget>(PC, NotifClass);
+		if (GameNotificationInstance)
+		{
+			GameNotificationInstance->AddToViewport(150);
+			GameNotificationInstance->SetVisibility(ESlateVisibility::Hidden);
+			GameNotificationInstance->TakeWidget();
+			GameNotificationInstance->TextBuffer();
+		}
+		UClass* DialogueClass = DialogueWidgetClass ? DialogueWidgetClass.Get() : UDialogueWidget::StaticClass();
+		DialogueInstance = CreateWidget<UDialogueWidget>(PC, DialogueClass);
+		if (DialogueInstance)
+		{
+			DialogueInstance->AddToViewport(140);
+			DialogueInstance->SetVisibility(ESlateVisibility::Hidden);
+			DialogueInstance->TakeWidget();
+			DialogueInstance->TextBuffer();
+		}
+	}
+
+	// One-time game hints (can be overridden by setting GameNotificationWidgetClass to null or skipping in Blueprint)
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(PopupWASDHintTimerHandle, this, &ABryceCharacter::ShowWASDHintDelayed, 2.0f, false);
+		World->GetTimerManager().SetTimer(PopupInventoryHintTimerHandle, this, &ABryceCharacter::ShowInventoryHintDelayed, 5.0f, false);
+	}
+}
+
+void ABryceCharacter::ShowWASDHintDelayed()
+{
+	ShowGameNotificationOnce(FName("WASD"), FText::FromString(TEXT("To look around use WASD")));
+}
+
+void ABryceCharacter::ShowInventoryHintDelayed()
+{
+	ShowGameNotificationOnce(FName("InventoryKey"), FText::FromString(TEXT("To use your inventory Press I")));
+}
+
+void ABryceCharacter::ShowGameNotification(const FText& Text)
+{
+    if (!GameNotificationInstance) return;
+    GameNotificationInstance->Show(Text);
+}
+
+void ABryceCharacter::ShowGameNotificationOnce(FName Id, const FText& Text)
+{
+    if (Id.IsNone() || ShownNotificationIds.Contains(Id)) return;
+    ShownNotificationIds.Add(Id);
+    ShowGameNotification(Text);
+}
+
+void ABryceCharacter::ShowDialogue(const FText& Text, float DisplayDuration, FLinearColor TextColor)
+{
+    if (!DialogueInstance) return;
+    DialogueInstance->Show(Text, DisplayDuration, TextColor);
 }
 
 void ABryceCharacter::CrosshairOff()
