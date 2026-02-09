@@ -21,6 +21,8 @@ class USanityComponent;
 class UDebugOverlay;
 class USpotLightComponent;
 class UPauseMenuControllerWidget;
+class UGameNotificationWidget;
+class UDialogueWidget;
 
 
 UCLASS()
@@ -133,6 +135,14 @@ public:
 	/** Force close the computer UI when sanity is too low. */
 	DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
 	FOnRequestForceCloseComputer OnRequestForceCloseComputer;
+
+    /** Game notifciations and Dialogue */
+	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
+	void ShowGameNotification(const FText& Text);
+	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
+	void ShowGameNotificationOnce(FName Id, const FText& Text);
+	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
+	void ShowDialogue(const FText& Text, float DisplayDuration = 6.f, FLinearColor TextColor = FLinearColor::White);
 
     // Invulnerability while in dev mode
     /*
@@ -333,6 +343,26 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<class UHallucinationWidget> HallucinationWidgetClass;
 
+	UPROPERTY(EditDefaultsOnly, Category = "UI|Popups")
+	TSubclassOf<UGameNotificationWidget> GameNotificationWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "UI|Popups")
+	TSubclassOf<UDialogueWidget> DialogueWidgetClass;
+
+	UPROPERTY()
+	UGameNotificationWidget* GameNotificationInstance = nullptr;
+
+	UPROPERTY()
+	UDialogueWidget* DialogueInstance = nullptr;
+
+	TSet<FName> ShownNotificationIds;
+
+	FTimerHandle PopupWASDHintTimerHandle;
+	FTimerHandle PopupInventoryHintTimerHandle;
+	UFUNCTION() void ShowWASDHintDelayed();
+	UFUNCTION() void ShowInventoryHintDelayed();
+
+	// Developer mode
     // Developer mode
     UPROPERTY(VisibleAnywhere, Category="Debug")
     UDebugOverlay* DebugOverlay = nullptr;
