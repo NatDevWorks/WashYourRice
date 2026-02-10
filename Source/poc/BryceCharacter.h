@@ -129,9 +129,6 @@ public:
     // Toggles the visibility of the pause menu */
     void TogglePauseMenu();
 
-    /** Force close the computer on low sanity. */
-    DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
-    FOnRequestForceCloseComputer OnRequestForceCloseComputer;
 	/** Force close the computer UI when sanity is too low. */
 	DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
 	FOnRequestForceCloseComputer OnRequestForceCloseComputer;
