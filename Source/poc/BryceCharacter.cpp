@@ -33,6 +33,8 @@
 #include "DialogueWidget.h"
 #include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Screens/PauseMenuWidget.h"
 #include "DebugOverlay.h"
 
 #ifndef SCREEN
@@ -42,7 +44,16 @@
 ABryceCharacter::ABryceCharacter()
 {
     PrimaryActorTick.bCanEverTick = true;
+    
+    static ConstructorHelpers::FClassFinder<UUserWidget> PauseFind(
+        TEXT("/Game/Ui/UserInterface/WBP_PauseMenu")
+    );
 
+    if (PauseFind.Succeeded())
+    {
+        PauseMenuClass = PauseFind.Class;
+    }
+    
     // spring arm for camera stuff
     SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
     SpringArm->SetupAttachment(GetCapsuleComponent());
@@ -88,6 +99,8 @@ ABryceCharacter::ABryceCharacter()
     SanityComponent->MaxSanity = 100.f;
     SanityComponent->CurrentSanity = 100.f;
     SanityComponent->BaseHallucinationInterval = 8.0f;
+
+    
 
 }
 
@@ -279,10 +292,10 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
 
 void ABryceCharacter::RefreshCrosshairVisibility()
 {
-    const bool bAnyUIBlocking =
+    const bool WantCursor  =
         bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen;
 
-    const bool bShouldShow = !bAnyUIBlocking && ComputerUI.IsCrosshairVisible();
+    const bool bShouldShow = !WantCursor  && ComputerUI.IsCrosshairVisible();
 
     if (CrosshairInstance)
     {
@@ -334,6 +347,11 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     IC->BindKey(EKeys::O, IE_Pressed, this, &ABryceCharacter::TestStartDrain);
     IC->BindKey(EKeys::P, IE_Pressed, this, &ABryceCharacter::TestStopDrain);
+
+    // Pause menu
+    auto& PauseBind =
+        IC->BindKey(EKeys::F9, IE_Pressed, this, &ABryceCharacter::TogglePauseMenu);
+    PauseBind.bExecuteWhenPaused = true;
     
     IC->BindKey(EKeys::F12, IE_Pressed, this, &ABryceCharacter::ToggleDebugOverlay);
 }
@@ -959,9 +977,14 @@ void ABryceCharacter::Tick(float DT)
     UpdateFlashlightEnemyCheck(DT);
 
 
+    const bool WantCursor =
+                    bIsPhoneOpen ||
+                    ComputerUI.IsOpen() ||
+                    bIsRadarOpen ||
+                    bIsInventoryOpen ||
+                    bIsPauseMenuOpen;
     if (APlayerController* PC0 = Cast<APlayerController>(GetController()))
     {
-        const bool WantCursor = bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen;
         if (PC0->bShowMouseCursor != WantCursor)
             PC0->bShowMouseCursor = WantCursor;
     }
@@ -1432,6 +1455,87 @@ void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
         BestEnemy->ClearByFlashlight();
         FlashlightTrackedEnemy = nullptr;
         FlashlightEnemyExposureSeconds = 0.f;
+    }
+}
+
+
+void ABryceCharacter::TogglePauseMenu()
+{
+    UE_LOG(LogTemp, Warning, TEXT("TogglePauseMenu called"));
+
+    if (PauseMenuInstance)
+    {
+        ClosePauseMenu();
+    }
+    else
+    {
+        OpenPauseMenu();
+    }
+}
+
+void ABryceCharacter::OpenPauseMenu()
+{
+    UE_LOG(LogTemp, Warning, TEXT("OpenPauseMenu called"));
+
+    if (PauseMenuInstance)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Pause menu already open"));
+        return;
+    }
+
+    APlayerController* PC = Cast<APlayerController>(GetController());
+
+    UE_LOG(LogTemp, Warning, TEXT("PC=%s PauseMenuClass=%s World=%s"),
+        *GetNameSafe(PC),
+        *GetNameSafe(PauseMenuClass),
+        *GetNameSafe(GetWorld())
+    );
+
+    if (!PC || !PauseMenuClass) return;
+
+    PauseMenuInstance = CreateWidget<UPauseMenuWidget>(PC, PauseMenuClass);
+
+    UE_LOG(LogTemp, Warning, TEXT("CreateWidget result: %s"),
+        *GetNameSafe(PauseMenuInstance)
+    );
+
+    if (!PauseMenuInstance) return;
+
+    bIsPauseMenuOpen = true;
+
+    PauseMenuInstance->Init(MainMenuLevelName);
+    PauseMenuInstance->OnResumeRequested.AddDynamic(this, &ABryceCharacter::ClosePauseMenu);
+    PauseMenuInstance->AddToViewport(500);
+
+    UE_LOG(LogTemp, Warning, TEXT("Added to viewport. IsInViewport=%d"),
+        PauseMenuInstance->IsInViewport() ? 1 : 0
+    );
+
+    UGameplayStatics::SetGamePaused(GetWorld(), true);
+
+    PC->bShowMouseCursor = true;
+
+    FInputModeUIOnly Mode;
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    PC->SetInputMode(Mode);
+}
+
+void ABryceCharacter::ClosePauseMenu()
+{
+    APlayerController* PC = Cast<APlayerController>(GetController());
+    if (PauseMenuInstance)
+    {
+        PauseMenuInstance->RemoveFromParent();
+        PauseMenuInstance = nullptr;
+    }
+
+    bIsPauseMenuOpen = false;
+    UGameplayStatics::SetGamePaused(GetWorld(), false);
+
+    if (PC)
+    {
+        PC->bShowMouseCursor = false;
+        PC->SetInputMode(FInputModeGameOnly());
     }
 }
 

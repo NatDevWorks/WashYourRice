@@ -20,6 +20,7 @@ class UInventoryAppWidget;
 class USanityComponent;
 class UDebugOverlay;
 class USpotLightComponent;
+class UPauseMenuControllerWidget;
 class UGameNotificationWidget;
 class UDialogueWidget;
 
@@ -114,6 +115,19 @@ public:
 	 *  bCorrect=true should slightly reward, false should penalize. */
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void OnPuzzleAnswerValidated(bool bCorrect);
+
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    TSubclassOf<class UPauseMenuWidget> PauseMenuClass;
+
+    UPROPERTY()
+    UPauseMenuWidget* PauseMenuInstance = nullptr;
+    
+    /** Open the pause menu. */
+    void OpenPauseMenu();
+    /** Closes the pause menu. */
+    void ClosePauseMenu();
+    // Toggles the visibility of the pause menu */
+    void TogglePauseMenu();
 
 	/** Force close the computer UI when sanity is too low. */
 	DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
@@ -360,4 +374,12 @@ protected:
 
     FVector SavedLocation;
     FRotator SavedRotation;
+
+    // Pause Menu
+
+    UPROPERTY(EditDefaultsOnly, Category="UI")
+    FName MainMenuLevelName = "MainMenu";
+    
+    UPROPERTY()
+    bool bIsPauseMenuOpen = false;
 };
