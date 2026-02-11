@@ -36,6 +36,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Screens/PauseMenuWidget.h"
 #include "DebugOverlay.h"
+#include "ElapsedTimeCounter.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -219,6 +220,12 @@ void ABryceCharacter::BeginPlay()
 		World->GetTimerManager().SetTimer(PopupWASDHintTimerHandle, this, &ABryceCharacter::ShowWASDHintDelayed, 2.0f, false);
 		World->GetTimerManager().SetTimer(PopupInventoryHintTimerHandle, this, &ABryceCharacter::ShowInventoryHintDelayed, 5.0f, false);
 	}
+    
+    // Once timer hits 6 events called
+    if (UElapsedTimeCounter* NightCounter = TimeCounter())
+    {
+        NightCounter->OnNightCompleted.AddUObject(this, &ABryceCharacter::HandleNightCompleted);
+    }
 }
 
 void ABryceCharacter::ShowWASDHintDelayed()
@@ -354,6 +361,19 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     PauseBind.bExecuteWhenPaused = true;
     
     IC->BindKey(EKeys::F12, IE_Pressed, this, &ABryceCharacter::ToggleDebugOverlay);
+    
+    
+    // Testing Keys
+    /*
+    IC->BindKey(EKeys::One,   IE_Pressed, this, &ABryceCharacter::DemoTimeStart);
+    IC->BindKey(EKeys::Two,   IE_Pressed, this, &ABryceCharacter::DemoTimePause);
+    IC->BindKey(EKeys::Three, IE_Pressed, this, &ABryceCharacter::DemoTimeResume);
+    IC->BindKey(EKeys::Four,  IE_Pressed, this, &ABryceCharacter::DemoTimeReset);
+    IC->BindKey(EKeys::Five,   IE_Pressed, this, &ABryceCharacter::DemoTimeAdd15Min);
+    IC->BindKey(EKeys::Six, IE_Pressed, this, &ABryceCharacter::DemoTimeSub15Min);
+    IC->BindKey(EKeys::Seven, IE_Pressed, this, &ABryceCharacter::DemoTimeStartNextNight);
+    IC->BindKey(EKeys::Eight,  IE_Pressed, this, &ABryceCharacter::DemoTimeAdd30RealSeconds);
+    */
 }
 
 void ABryceCharacter::KeyW(bool P){ if (bMoving || bRequireKeyRepress) return; bW=P; }
@@ -922,6 +942,22 @@ void ABryceCharacter::CloseInventoryApp(APlayerController* PC)
             PC->SetInputMode(FInputModeGameOnly());
         }
     }
+}
+
+// Setting up the point to TimeCounter
+UElapsedTimeCounter* ABryceCharacter::TimeCounter() const
+{
+    if (UWorld* World = GetWorld())
+    {
+        return World->GetSubsystem<UElapsedTimeCounter>();
+    }
+    return nullptr;
+}
+
+// The actual night complete message
+void ABryceCharacter::HandleNightCompleted()
+{
+    ShowDialogue(FText::FromString(TEXT("Night complete.")), 5.f, FLinearColor::Green);
 }
 
 void ABryceCharacter::Tick(float DT)
@@ -1539,6 +1575,80 @@ void ABryceCharacter::ClosePauseMenu()
     }
 }
 
+// Testing code
+/*
+void ABryceCharacter::DemoTimeStart()
+{
+    if (UElapsedTimeCounter* Time = TimeCounter())
+    {
+        Time->StartCounter();
+        if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Green, TEXT("[Time Demo] StartCounter"));
+    }
+}
+
+void ABryceCharacter::DemoTimePause()
+{
+    if (UElapsedTimeCounter* Time = TimeCounter())
+    {
+        Time->PauseCounter();
+        if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Yellow, TEXT("[Time Demo] PauseCounter"));
+    }
+}
+
+void ABryceCharacter::DemoTimeResume()
+{
+    if (UElapsedTimeCounter* Time = TimeCounter())
+    {
+        Time->ResumeCounter();
+        if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Green, TEXT("[Time Demo] ResumeCounter"));
+    }
+}
+
+void ABryceCharacter::DemoTimeReset()
+{
+    if (UElapsedTimeCounter* Time = TimeCounter())
+    {
+        Time->ResetCounter(false);
+        if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Cyan, TEXT("[Time Demo] ResetCounter(false)"));
+    }
+}
+
+void ABryceCharacter::DemoTimeAdd15Min()
+{
+    if (UElapsedTimeCounter* Time = TimeCounter())
+    {
+        Time->AddInGameMinutes(15.f);
+        if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Silver, TEXT("[Time Demo] +15 in-game minutes"));
+    }
+}
+
+void ABryceCharacter::DemoTimeSub15Min()
+{
+    if (UElapsedTimeCounter* Time = TimeCounter())
+    {
+        Time->AddInGameMinutes(-15.f);
+        if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Silver, TEXT("[Time Demo] -15 in-game minutes"));
+    }
+}
+
+void ABryceCharacter::DemoTimeStartNextNight()
+{
+    if (UElapsedTimeCounter* Time = TimeCounter())
+    {
+        Time->StartNextNight();
+        if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Green, TEXT("[Time Demo] StartNextNight"));
+    }
+}
+
+void ABryceCharacter::DemoTimeAdd30RealSeconds()
+{
+    if (UElapsedTimeCounter* Time = TimeCounter())
+    {
+        Time->AddElapsedSeconds(30.f);
+        if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Silver, TEXT("[Time Demo] +30 real seconds"));
+    }
+}
+*/
 
 /*
 float ABryceCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
