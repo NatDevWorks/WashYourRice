@@ -23,6 +23,7 @@ class USpotLightComponent;
 class UPauseMenuControllerWidget;
 class UGameNotificationWidget;
 class UDialogueWidget;
+class UElapsedTimeCounter;
 
 
 UCLASS()
@@ -147,7 +148,23 @@ public:
                              AController* EventInstigator, AActor* DamageCauser) override;
     */
     bool bIsInvulnerable = false;
+	
+	// Night/Time Progression
+	UElapsedTimeCounter* TimeCounter() const;
+	
+	// testing
+	/*
+	void DemoTimeStart();
+	void DemoTimePause();
+	void DemoTimeResume();
+	void DemoTimeReset();
+	void DemoTimeAdd15Min();
+	void DemoTimeSub15Min();
+	void DemoTimeStartNextNight();
+	void DemoTimeAdd30RealSeconds();
+	*/
 
+	
 protected:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
@@ -382,4 +399,8 @@ protected:
     
     UPROPERTY()
     bool bIsPauseMenuOpen = false;
+	
+	// Elapsed Time Counter
+	void HandleNightCompleted();
+
 };
