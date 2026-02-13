@@ -108,7 +108,7 @@ ABryceCharacter::ABryceCharacter()
 void ABryceCharacter::BeginPlay()
 {
     Super::BeginPlay();
-    // basic item recipes that are default
+// basic item recipes that are default
     if (Inventory)
     {
         Inventory->RegisterDisplayName(BatteryItemId, BatteryDisplayName);
@@ -222,10 +222,6 @@ void ABryceCharacter::BeginPlay()
 	}
     
     // Once timer hits 6 events called
-    if (UElapsedTimeCounter* NightCounter = TimeCounter())
-    {
-        NightCounter->OnNightCompleted.AddUObject(this, &ABryceCharacter::HandleNightCompleted);
-    }
 }
 
 void ABryceCharacter::ShowWASDHintDelayed()
@@ -787,7 +783,9 @@ void ABryceCharacter::InteractPressed()
         {
             if (APlayerController* PC = Cast<APlayerController>(GetController()))
             {
+                RadarEnemyForWidget = Radar;
                 OpenRadarUI(PC);
+
             }
             return;
         }
@@ -887,7 +885,13 @@ void ABryceCharacter::HandleRadarClosed()
     {
         CloseRadarUI(PC);
     }
+    if (RadarEnemyForWidget.IsValid())
+    {
+        RadarEnemyForWidget->Destroy();
+        RadarEnemyForWidget = nullptr;
+    }
 }
+
 
 void ABryceCharacter::OpenInventoryApp(APlayerController* PC)
 {
@@ -954,11 +958,52 @@ UElapsedTimeCounter* ABryceCharacter::TimeCounter() const
     return nullptr;
 }
 
-// The actual night complete message
-void ABryceCharacter::HandleNightCompleted()
+
+void ABryceCharacter::OnNightStarted(int32 NightNumber)
 {
-    ShowDialogue(FText::FromString(TEXT("Night complete.")), 5.f, FLinearColor::Green);
+    if (bIsPauseMenuOpen)
+    {
+        ClosePauseMenu();
+    }
+
+    APlayerController* PC = Cast<APlayerController>(GetController());
+    
+    if (bIsInventoryOpen)
+    {
+        CloseInventoryApp(PC);
+    }
+    
+    if (bIsRadarOpen)
+    {
+        CloseRadarUI(PC);
+    }
+    if (PC)
+    {
+        PC->bShowMouseCursor = false;
+        PC->SetInputMode(FInputModeGameOnly());
+    }
+
+    UE_LOG(LogTemp, Log, TEXT("[Night] Started Night %d"), NightNumber);
 }
+
+
+void ABryceCharacter::ForceOpenRadarPuzzle(ARadarEnemy* Enemy)
+{
+    if (!Enemy)
+    {
+        return;
+    }
+
+    if (bIsRadarOpen)
+    {
+        return;
+    }
+
+    RadarEnemyForWidget = Enemy;
+    OpenRadarUI(Cast<APlayerController>(GetController()));
+}
+
+// The actual night complete message
 
 void ABryceCharacter::Tick(float DT)
 {
@@ -1574,6 +1619,14 @@ void ABryceCharacter::ClosePauseMenu()
         PC->SetInputMode(FInputModeGameOnly());
     }
 }
+
+// NIGHT 1 STUFF
+
+// debug toggle
+static bool G_RadarNight1Debug = true;
+
+
+
 
 // Testing code
 /*

@@ -141,3 +141,24 @@ FText UInventoryComponent::GetDisplayName(FName Id) const
 	return FText::FromString(Raw);
 }
 
+
+void UInventoryComponent::SetItems(const TArray<FItemStack>& NewItems)
+{
+	Items = NewItems;
+	
+	for (int32 i = Items.Num() - 1; i >= 0; --i)
+	{
+		if (Items[i].Id.IsNone() || Items[i].Count <= 0)
+		{
+			Items.RemoveAt(i);
+		}
+	}
+
+	OnInventoryChanged.Broadcast();
+}
+
+void UInventoryComponent::ClearAll()
+{
+	Items.Reset();
+	OnInventoryChanged.Broadcast();
+}

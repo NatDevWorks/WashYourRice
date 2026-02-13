@@ -70,6 +70,12 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Inventory")
 	const TArray<FItemStack>& GetItems() const { return Items; }
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	void SetItems(const TArray<FItemStack>& NewItems);
+
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	void ClearAll();
+
 
 	UFUNCTION(BlueprintCallable, Category="Inventory")
 	void RegisterDisplayName(FName Id, const FText& DisplayName);

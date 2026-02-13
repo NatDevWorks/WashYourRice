@@ -1,0 +1,145 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "NightFlowSubsystem.generated.h"
+
+class ABryceCharacter;
+class UElapsedTimeCounter;
+class UNightScenarioBase;
+class UPocSaveGame;
+
+UENUM(BlueprintType)
+enum class EGameDifficulty : uint8
+{
+	Easy,
+	Normal,
+	Hard
+};
+
+UENUM(BlueprintType)
+enum class ENightFlowState : uint8
+{
+	Title,
+	Loading,
+	InNight,
+	Transition
+};
+
+UENUM()
+enum class ENightStartMode : uint8
+{
+	None,
+	NewGame,
+	ContinueGame,
+	RestartNight
+};
+
+USTRUCT(BlueprintType)
+struct FNightScenarioEntry
+{
+	GENERATED_BODY()
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Night")
+	int32 NightNumber = 1;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Night")
+	TSubclassOf<UNightScenarioBase> ScenarioClass;
+};
+
+/**
+ * Global game-flow + night state machine. Persists across map loads.
+ *
+ * Responsibilities:
+ *  - TitleScreen: new game resets save; difficulty selects queue a night start.
+ *  - LoadingScreen: sits while delay happens.
+ *  - Night map: starts the night clock, spins up the active night scenario.
+ *  - Night completion: saves progress and returns to TitleScreen.
+ */
+UCLASS()
+class POC_API UNightFlowSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	// UGameInstanceSubsystem
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	void BeginNewGameFlow();
+	void BeginContinueFlow();
+	void QueueStartNightFromTitle(int32 NightNumber, EGameDifficulty Difficulty);
+
+	ENightFlowState GetFlowState() const { return FlowState; }
+	int32 GetActiveNightNumber() const { return ActiveNightNumber; }
+	
+	UPocSaveGame* GetSave() const { return CurrentSave; }
+	bool HasSaveOnDisk() const;
+	
+	UFUNCTION(BlueprintCallable, Category="Flow")
+	bool CanContinueGame() const;
+
+	UFUNCTION(BlueprintCallable, Category="Flow")
+	int32 GetSavedNextNightToPlay() const;
+
+	UFUNCTION(BlueprintCallable, Category="Flow")
+	int32 GetMaxImplementedNight() const;
+
+private:
+	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
+	FName TitleMapName = "TitleScreen";
+
+	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
+	FName NightMapName = "MainMap";
+
+	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
+	FName LoadingMapName = "LoadingScreen";
+	
+	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
+	float LoadingToNightDelaySeconds = 3.0f;
+	UPROPERTY(EditDefaultsOnly, Category="Flow|Nights")
+	TArray<FNightScenarioEntry> ImplementedNights;
+	ENightFlowState FlowState = ENightFlowState::Title;
+	ENightStartMode PendingStartMode = ENightStartMode::None;
+	EGameDifficulty PendingDifficulty = EGameDifficulty::Normal;
+	int32 PendingNightNumber = 1;
+	int32 ActiveNightNumber = 0;
+	EGameDifficulty ActiveDifficulty = EGameDifficulty::Normal;
+
+	UPROPERTY()
+	TObjectPtr<UNightScenarioBase> ActiveScenario;
+
+	UPROPERTY()
+	TObjectPtr<UPocSaveGame> CurrentSave;
+
+	FDelegateHandle PostLoadMapHandle;
+	
+	void HandlePostLoadMapWithWorld(UWorld* LoadedWorld);
+	FString GetCleanMapName(UWorld* World) const;
+	
+	void StartNightIfReady(UWorld* World, ENightStartMode StartMode, int32 NightNumber, EGameDifficulty Difficulty);
+	void TryAttachToPlayerAndStartScenario(UWorld* World);
+	void StartScenarioForNight(UWorld* World, ABryceCharacter* Player, UElapsedTimeCounter* Counter);
+
+	FTimerHandle PlayerPollTimer;
+	TWeakObjectPtr<UWorld> PlayerPollWorld;
+
+	// Night completion
+	void BindNightCompletion(UWorld* World, UElapsedTimeCounter* Counter);
+	void UnbindNightCompletion(UElapsedTimeCounter* Counter);
+	void HandleNightCompleted();
+	FTimerHandle ReturnToTitleTimer;
+
+	// Saving
+	static const FString SaveSlot;
+	static const int32 SaveUserIndex = 0;
+	void DeleteSaveOnDisk();
+	void LoadOrCreateSave();
+	void WriteSaveToDisk();
+	void ApplySaveToRuntime(UWorld* World, ABryceCharacter* Player);
+	void CaptureRuntimeToSave(ABryceCharacter* Player);
+
+	// Scenario helpers
+	void EnsureDefaultNightEntries();
+	TSubclassOf<UNightScenarioBase> ResolveScenarioClass(int32 NightNumber) const;
+};

@@ -52,9 +52,6 @@ void UPauseMenuWidget::NativeConstruct()
 		Btn_Back->OnClicked.AddDynamic(this, &UPauseMenuWidget::OnBackClicked);
 		UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Binding Btn_Back"));
 	}
-
-	// your existing dropdown/slider bindings can stay as-is
-
 	if (SettingsOverlay)
 	{
 		SettingsOverlay->SetVisibility(ESlateVisibility::Collapsed);

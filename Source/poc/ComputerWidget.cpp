@@ -90,6 +90,7 @@ void UComputerWidget::NativeConstruct()
 		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
 		{
 			CurrentProgress = Sub->PuzzleProgress;
+			bSumBatteryRewardGranted = Sub->bSumBatteryRewardGranted;
 		}
 	}
 	CurrentProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);	// Defaults to SumCpp
@@ -839,6 +840,7 @@ void UComputerWidget::SaveProgress()
 		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
 		{
 			Sub->PuzzleProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);
+			Sub->bSumBatteryRewardGranted = bSumBatteryRewardGranted;
 		}
 	}
 }

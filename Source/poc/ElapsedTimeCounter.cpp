@@ -51,13 +51,20 @@ void UElapsedTimeCounter::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 
 	ResetCounter(false);
-	if (AutoStart)
+	if (AutoStart && bEnabledForNight)
 	{
 		StartCounter();
 	}
 
-	EnsureClockOverlayWidget();
-	UpdateClockOverlayText();
+	if (bEnabledForNight && ShowClockOverlay)
+	{
+		EnsureClockOverlayWidget();
+		UpdateClockOverlayText();
+	}
+	else
+	{
+		RemoveClockOverlayWidget();
+	}
 }
 
 void UElapsedTimeCounter::Deinitialize()
@@ -75,6 +82,12 @@ bool UElapsedTimeCounter::ShouldCreateSubsystem(UObject* Outer) const
 
 void UElapsedTimeCounter::Tick(float DeltaSeconds)
 {
+	if (!bEnabledForNight)
+	{
+		RemoveClockOverlayWidget();
+		return;
+	}
+
 	if (ShowClockOverlay)
 	{
 		EnsureClockOverlayWidget();
@@ -109,8 +122,54 @@ bool UElapsedTimeCounter::IsTickable() const
 	return true;
 }
 
+void UElapsedTimeCounter::SetEnabledForNight(bool bEnable, bool bReset)
+{
+	if (bEnabledForNight == bEnable)
+	{
+		if (bReset && bEnabledForNight)
+		{
+			ResetCounter(false);
+		}
+		return;
+	}
+
+	bEnabledForNight = bEnable;
+
+	if (!bEnabledForNight)
+	{
+		StopCounter();
+		RemoveClockOverlayWidget();
+		return;
+	}
+
+	// Enabled
+	Completed = false;
+	LastHourIndex = INDEX_NONE;
+	if (bReset)
+	{
+		ResetCounter(false);
+	}
+
+	if (ShowClockOverlay)
+	{
+		EnsureClockOverlayWidget();
+		UpdateClockOverlayText();
+	}
+}
+
+void UElapsedTimeCounter::StopCounter()
+{
+	Running = false;
+	Completed = false;
+}
+
 void UElapsedTimeCounter::StartCounter()
 {
+	if (!bEnabledForNight)
+	{
+		return;
+	}
+
 	Completed = false;
 	Running = true;
 	BroadcastUpdate();
@@ -123,6 +182,11 @@ void UElapsedTimeCounter::PauseCounter()
 
 void UElapsedTimeCounter::ResumeCounter()
 {
+	if (!bEnabledForNight)
+	{
+		return;
+	}
+
 	if (!Completed)
 	{
 		Running = true;
@@ -133,7 +197,7 @@ void UElapsedTimeCounter::ResetCounter(bool StartAfterReset)
 {
 	ElapsedSeconds = 0.f;
 	Completed = false;
-	Running = StartAfterReset;
+	Running = StartAfterReset && bEnabledForNight;
 	LastHourIndex = INDEX_NONE;
 	BroadcastUpdate();
 }
@@ -287,7 +351,7 @@ int32 UElapsedTimeCounter::ResolveHour24(int32 HourIndex) const
 
 void UElapsedTimeCounter::EnsureClockOverlayWidget()
 {
-	if (ClockOverlayWidget || !ShowClockOverlay)
+	if (ClockOverlayWidget || !ShowClockOverlay || !bEnabledForNight)
 	{
 		return;
 	}

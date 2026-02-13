@@ -61,7 +61,7 @@ public:
 
 	// Should timer start the moment you load in
 	UPROPERTY(EditAnywhere, Category="Time Counter")
-	bool AutoStart = true;
+	bool AutoStart = false;
 
 	// Should the timer loop and start over the moment it hits the set time above
 	UPROPERTY(EditAnywhere, Category="Time Counter")
@@ -97,6 +97,13 @@ public:
 	bool IsRunning() const { return Running; }
 	bool IsCompleted() const { return Completed; }
 
+	// NightFlowSubsystem controls when the clock is active (e.g., only during night maps).
+	void SetEnabledForNight(bool bEnable, bool bReset = false);
+	bool IsEnabledForNight() const { return bEnabledForNight; }
+	
+	// Fully stop the counter (does not broadcast completion).
+	void StopCounter();
+
 	// Stuff for when a proper night tracking system is put in place
 	void StartNextNight();
 	FOnNightTimeUpdated OnNightTimeUpdated;
@@ -107,6 +114,7 @@ private:
 	float ElapsedSeconds = 0.f;
 	bool Running = false;
 	bool Completed = false;
+	bool bEnabledForNight = false;
 	int32 LastHourIndex = INDEX_NONE;
 
 	UPROPERTY()
