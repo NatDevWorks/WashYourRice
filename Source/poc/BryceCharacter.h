@@ -175,7 +175,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Enemies|Radar")
 	bool IsRadarUIOpen() const { return bIsRadarOpen; }
 
-	// Night 1 radar tuning (kept on the character for now so existing BPs keep working)
+	// sanity interaction for the radar tuning puzzle
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sanity|Radar", meta=(ClampMin="0.0"))
+	float RadarPuzzleSanityDrainPerSecond = 0.25f;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sanity|Radar", meta=(ClampMin="0.01"))
+	float RadarPuzzleSanityDrainTickInterval = 1.0f;
+	
 	bool IsRadarNight1Enabled() const { return bEnableRadarNight1; }
 	TSubclassOf<ARadarEnemy> GetRadarEnemyNight1Class() const { return RadarEnemyClass; }
 	int32 GetRadarNight1StartHour() const { return RadarNight1StartHour24; }
@@ -313,6 +319,11 @@ protected:
 
     UFUNCTION()
     void HandleRadarClosed();
+
+	// Radar puzzle sanity drain runtime state
+	float RadarPuzzleDrainAccumSeconds = 0.f;
+	float RadarPuzzleElapsedSeconds = 0.f;
+	bool  bRadarPuzzleDrainActive = false;
 
     // inventory
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Inventory")

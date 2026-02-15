@@ -570,7 +570,7 @@ void ABryceCharacter::ClickInteract()
             Hit = Behind; // use the hit behind the enemy
         }
     }
-    // item move
+    // item pickup click-move
     if (AActor* HitActor = Hit.GetActor())
     {
         AItemPickup* Pickup = Cast<AItemPickup>(HitActor);
@@ -608,7 +608,8 @@ void ABryceCharacter::ClickInteract()
             bW=bA=bS=bD=false;
             return;
         }
-        
+
+        // zone click-move
         if (AInteractableZone* Zone = Cast<AInteractableZone>(HitActor))
         {
             FVector DockPos;
@@ -648,22 +649,19 @@ void ABryceCharacter::InteractPressed()
 {
     SCREEN("Interact pressed", FColor::Yellow);
 
-  
     if (bIsInventoryOpen)
         return;
     
     if (UWorld* World = GetWorld())
     {
-        // sphere around player
-        const float PickupRadius = 120.f;         
-        const FVector Center    = GetActorLocation();
+        const float PickupRadius = 120.f;
+        const FVector Center = GetActorLocation();
 
-     
         TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes;
         ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_WorldDynamic));
 
         TArray<AActor*> ActorsToIgnore;
-        ActorsToIgnore.Add(this);              
+        ActorsToIgnore.Add(this);
 
         TArray<AActor*> Hits;
         const bool bHitSomething = UKismetSystemLibrary::SphereOverlapActors(
@@ -671,7 +669,7 @@ void ABryceCharacter::InteractPressed()
             Center,
             PickupRadius,
             ObjectTypes,
-            AItemPickup::StaticClass(),             
+            AItemPickup::StaticClass(),
             ActorsToIgnore,
             Hits
         );
@@ -691,12 +689,12 @@ void ABryceCharacter::InteractPressed()
                         {
                             SCREEN("Picked up item", FColor::Cyan);
                             Pickup->Destroy();
-                            return;                 
+                            return;
                         }
                         else
                         {
                             SCREEN("Inventory full", FColor::Red);
-                            return;                    
+                            return;
                         }
                     }
                 }
@@ -709,61 +707,9 @@ void ABryceCharacter::InteractPressed()
     }
     
     if (bIsRadarOpen) return;
-
-    FHitResult Hit;
-    if (!TraceCenter(Hit, {})) return;
-
-    ARadarEnemy* Radar = nullptr;
-    if (Hit.GetActor())
-    {
-        Radar = Cast<ARadarEnemy>(Hit.GetActor());
-        if (!Radar && Hit.GetComponent())
-        {
-            Radar = Cast<ARadarEnemy>(Hit.GetComponent()->GetOwner());
-        }
-    }
-    if (!Radar) return;
-
-    FVector DockPos;
-    float   DockYaw = GetControlRotation().Yaw;
-
-    if (!GetDockFromBox(Radar->InteractBox, DockPos, DockYaw))
-    {
-        DockPos = Radar->GetActorLocation();
-        DockPos.Z = GetActorLocation().Z;
-
-        FVector ToR = Radar->GetActorLocation() - GetActorLocation();
-        ToR.Z = 0.f;
-        DockYaw = ToR.IsNearlyZero() ? GetControlRotation().Yaw : ToR.Rotation().Yaw;
-    }
-
-    {
-        FVector Flat = DockPos - GetActorLocation(); Flat.Z = 0.f;
-        if (Flat.Size() <= AcceptanceRadius)
-        {
-            if (APlayerController* PC = Cast<APlayerController>(GetController()))
-            {
-                RadarEnemyForWidget = Radar;
-                OpenRadarUI(PC);
-
-            }
-            return;
-        }
-    }
-
-    PendingRadarEnemy = Radar;
-
-    ApproachDirWorld = FRotationMatrix(FRotator(0.f, DockYaw, 0.f)).GetUnitAxis(EAxis::X);
-    ArrivalYawDeg    = DockYaw;
-
-    FVector ToDest = DockPos - GetActorLocation(); ToDest.Z = 0.f;
-    TravelYawDeg   = ToDest.IsNearlyZero() ? GetControlRotation().Yaw : ToDest.Rotation().Yaw;
-
-    MoveTarget         = DockPos;
-    bMoving            = true;
-    bRequireKeyRepress = true;
-    bW=bA=bS=bD=false;
+    return;
 }
+
 
 void ABryceCharacter::CancelMove()
 {
@@ -813,6 +759,15 @@ void ABryceCharacter::OpenRadarUI(APlayerController* PC)
     RadarWidgetInstance->AddToViewport(10);
 
     bIsRadarOpen = true;
+
+	// begin sanity drain while the player is inside the radar tuning puzzle
+	bRadarPuzzleDrainActive = true;
+	RadarPuzzleDrainAccumSeconds = 0.f;
+	RadarPuzzleElapsedSeconds = 0.f;
+	UE_LOG(LogTemp, Verbose, TEXT("[Radar] Opened radar puzzle. Starting sanity drain at %.3f / sec (tick=%.2fs)"),
+		RadarPuzzleSanityDrainPerSecond,
+		RadarPuzzleSanityDrainTickInterval);
+
     RefreshCrosshairVisibility();
 
     PC->bShowMouseCursor = true;
@@ -830,6 +785,11 @@ void ABryceCharacter::CloseRadarUI(APlayerController* PC)
         RadarWidgetInstance = nullptr;
     }
     bIsRadarOpen = false;
+    // stop drain if ui closes
+	bRadarPuzzleDrainActive = false;
+	RadarPuzzleDrainAccumSeconds = 0.f;
+	RadarPuzzleElapsedSeconds = 0.f;
+
     RefreshCrosshairVisibility();
 
     if (PC)
@@ -841,6 +801,9 @@ void ABryceCharacter::CloseRadarUI(APlayerController* PC)
 
 void ABryceCharacter::HandleRadarClosed()
 {
+	const float Elapsed = RadarPuzzleElapsedSeconds;
+	const float ApproxDrain = RadarPuzzleSanityDrainPerSecond * Elapsed;
+
     if (APlayerController* PC = Cast<APlayerController>(GetController()))
     {
         CloseRadarUI(PC);
@@ -850,6 +813,8 @@ void ABryceCharacter::HandleRadarClosed()
         RadarEnemyForWidget->Destroy();
         RadarEnemyForWidget = nullptr;
     }
+
+	UE_LOG(LogTemp, Log, TEXT("[Radar] Puzzle closed. Time inside: %.2fs (approx drain: %.2f)"), Elapsed, ApproxDrain);
 }
 
 
@@ -1040,6 +1005,20 @@ void ABryceCharacter::Tick(float DT)
 		if (SanityFrac < SanityForceCloseComputerThreshold)
 		{
 			OnRequestForceCloseComputer.Broadcast();
+		}
+	}
+
+	// drain a small amount of sanity while the player is stuck in the radar tuning puzzle
+	if (bIsRadarOpen && bRadarPuzzleDrainActive && SanityComponent && RadarPuzzleSanityDrainPerSecond > 0.f)
+	{
+		const float Interval = FMath::Max(0.01f, RadarPuzzleSanityDrainTickInterval);
+		RadarPuzzleDrainAccumSeconds += DT;
+		RadarPuzzleElapsedSeconds += DT;
+
+		while (RadarPuzzleDrainAccumSeconds >= Interval)
+		{
+			RadarPuzzleDrainAccumSeconds -= Interval;
+			SanityComponent->ApplySanityDelta(-(RadarPuzzleSanityDrainPerSecond * Interval));
 		}
 	}
 
