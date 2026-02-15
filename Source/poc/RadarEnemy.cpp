@@ -37,7 +37,7 @@ void ARadarEnemy::OnInteractBoxOverlapBegin(UPrimitiveComponent* OverlappedCompo
 	if (!OtherActor) return;
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(OtherActor))
 	{
-		Bryce->ShowDialogue(FText::FromString(TEXT("Go Away")), 3.f, FLinearColor::Red);
+		Bryce->ShowDialogue(FText::FromString(TEXT("GO AWAY!")), 3.f, FLinearColor::Red);
 	}
 }
 

@@ -547,28 +547,38 @@ void ABryceCharacter::ClickInteract()
 
     FHitResult Hit;
     if (!TraceCenter(Hit, Ignore)) return;
-
-    ARadarEnemy* Radar = nullptr;
-    if (Hit.GetActor())
+    
+    if (AActor* HitActor = Hit.GetActor())
     {
-        Radar = Cast<ARadarEnemy>(Hit.GetActor());
-        if (!Radar && Hit.GetComponent())
+        ARadarEnemy* RadarHit = Cast<ARadarEnemy>(HitActor);
+        if (!RadarHit && Hit.GetComponent())
         {
-            Radar = Cast<ARadarEnemy>(Hit.GetComponent()->GetOwner());
+            RadarHit = Cast<ARadarEnemy>(Hit.GetComponent()->GetOwner());
+        }
+
+        if (RadarHit)
+        {
+            TArray<AActor*> IgnoreRadar = Ignore;
+            IgnoreRadar.Add(RadarHit);
+
+            FHitResult Behind;
+            if (!TraceCenter(Behind, IgnoreRadar))
+            {
+                return; // clicked only the enemy, do nothing
+            }
+
+            Hit = Behind; // use the hit behind the enemy
         }
     }
-
-    if (!Radar)
+    // item move
+    if (AActor* HitActor = Hit.GetActor())
     {
-        AItemPickup* Pickup = nullptr;
-        if (Hit.GetActor())
+        AItemPickup* Pickup = Cast<AItemPickup>(HitActor);
+        if (!Pickup && Hit.GetComponent())
         {
-            Pickup = Cast<AItemPickup>(Hit.GetActor());
-            if (!Pickup && Hit.GetComponent())
-            {
-                Pickup = Cast<AItemPickup>(Hit.GetComponent()->GetOwner());
-            }
+            Pickup = Cast<AItemPickup>(Hit.GetComponent()->GetOwner());
         }
+
         if (Pickup)
         {
             FVector DockPos;
@@ -598,89 +608,39 @@ void ABryceCharacter::ClickInteract()
             bW=bA=bS=bD=false;
             return;
         }
-
-        if (AInteractableZone* Zone = Cast<AInteractableZone>(Hit.GetActor()))
+        
+        if (AInteractableZone* Zone = Cast<AInteractableZone>(HitActor))
         {
-            TArray<AActor*> Ignore2 = Ignore;
-            Ignore2.Add(Zone);
+            FVector DockPos;
+            float   DockYaw = GetControlRotation().Yaw;
 
-            FHitResult Hit2;
-            if (TraceCenter(Hit2, Ignore2))
+            if (!GetZoneDockFromPlayerSide(Zone, DockPos, DockYaw))
             {
-                if (Hit2.GetActor())
-                {
-                    Radar = Cast<ARadarEnemy>(Hit2.GetActor());
-                    if (!Radar && Hit2.GetComponent())
-                    {
-                        Radar = Cast<ARadarEnemy>(Hit2.GetComponent()->GetOwner());
-                    }
-                }
+                DockPos = Zone->GetActorLocation();
+                DockPos.Z = GetActorLocation().Z;
+
+                FVector ToZone = Zone->GetActorLocation() - GetActorLocation();
+                ToZone.Z = 0.f;
+                DockYaw = ToZone.IsNearlyZero() ? GetControlRotation().Yaw : ToZone.Rotation().Yaw;
             }
 
-            if (!Radar)
-            {
-                FVector DockPos;
-                float   DockYaw = GetControlRotation().Yaw;
+            ActiveMoveZone = Zone;
 
-                if (!GetZoneDockFromPlayerSide(Zone, DockPos, DockYaw))
-                {
-                    DockPos = Zone->GetActorLocation();
-                    DockPos.Z = GetActorLocation().Z;
+            ApproachDirWorld = FRotationMatrix(FRotator(0.f, DockYaw, 0.f)).GetUnitAxis(EAxis::X);
+            ArrivalYawDeg    = DockYaw;
 
-                    FVector ToZone = Zone->GetActorLocation() - GetActorLocation();
-                    ToZone.Z = 0.f;
-                    DockYaw = ToZone.IsNearlyZero() ? GetControlRotation().Yaw : ToZone.Rotation().Yaw;
-                }
+            FVector ToDest = DockPos - GetActorLocation(); ToDest.Z = 0.f;
+            TravelYawDeg   = ToDest.IsNearlyZero() ? GetControlRotation().Yaw : ToDest.Rotation().Yaw;
 
-                ActiveMoveZone = Zone;
-
-                ApproachDirWorld = FRotationMatrix(FRotator(0.f, DockYaw, 0.f)).GetUnitAxis(EAxis::X);
-                ArrivalYawDeg    = DockYaw;
-
-                FVector ToDest = DockPos - GetActorLocation(); ToDest.Z = 0.f;
-                TravelYawDeg   = ToDest.IsNearlyZero() ? GetControlRotation().Yaw : ToDest.Rotation().Yaw;
-
-                MoveTarget         = DockPos;
-                bMoving            = true;
-                bRequireKeyRepress = true;
-                bW=bA=bS=bD=false;
-                return;
-            }
-        }
-        else
-        {
+            MoveTarget         = DockPos;
+            bMoving            = true;
+            bRequireKeyRepress = true;
+            bW=bA=bS=bD=false;
             return;
         }
     }
 
-    {
-        FVector DockPos;
-        float   DockYaw = GetControlRotation().Yaw;
-
-        if (!GetDockFromBox(Radar->InteractBox, DockPos, DockYaw))
-        {
-            DockPos = Radar->GetActorLocation();
-            DockPos.Z = GetActorLocation().Z;
-
-            FVector ToR = Radar->GetActorLocation() - GetActorLocation();
-            ToR.Z = 0.f;
-            DockYaw = ToR.IsNearlyZero() ? GetControlRotation().Yaw : ToR.Rotation().Yaw;
-        }
-
-        PendingRadarEnemy = Radar;
-
-        ApproachDirWorld = FRotationMatrix(FRotator(0.f, DockYaw, 0.f)).GetUnitAxis(EAxis::X);
-        ArrivalYawDeg    = DockYaw;
-
-        FVector ToDest = DockPos - GetActorLocation(); ToDest.Z = 0.f;
-        TravelYawDeg   = ToDest.IsNearlyZero() ? GetControlRotation().Yaw : ToDest.Rotation().Yaw;
-
-        MoveTarget         = DockPos;
-        bMoving            = true;
-        bRequireKeyRepress = true;
-        bW=bA=bS=bD=false;
-        return;
-    }
+    // Anything else: do nothing
 }
 
 
