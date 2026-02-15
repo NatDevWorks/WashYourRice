@@ -34,6 +34,18 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Flashlight")
 	void ClearByFlashlight();
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Facing")
+	bool bFacePlayerOnSpawn = true;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Facing")
+	bool bOnlyYaw = true;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Facing")
+	float FacingYawOffsetDegrees = 0.0f;
+
+	UFUNCTION(BlueprintCallable, Category="Facing")
+	void FacePlayerNow();
 
 protected:
 	virtual void BeginPlay() override;

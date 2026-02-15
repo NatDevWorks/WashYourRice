@@ -3,6 +3,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "BryceCharacter.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/Character.h"
 
 ARadarEnemy::ARadarEnemy()
 {
@@ -26,10 +28,38 @@ void ARadarEnemy::BeginPlay()
 {
 	Super::BeginPlay();
 
+	if (bFacePlayerOnSpawn)
+	{
+		FacePlayerNow();
+	}
+
 	if (InteractBox)
 	{
 		InteractBox->OnComponentBeginOverlap.AddDynamic(this, &ARadarEnemy::OnInteractBoxOverlapBegin);
 	}
+}
+
+void ARadarEnemy::FacePlayerNow()
+{
+	ACharacter* PlayerChar = UGameplayStatics::GetPlayerCharacter(this, 0);
+	if (!PlayerChar) return;
+
+	FVector ToPlayer = PlayerChar->GetActorLocation() - GetActorLocation();
+
+	if (bOnlyYaw)
+	{
+		ToPlayer.Z = 0.0f; // stay upright
+	}
+
+	if (ToPlayer.IsNearlyZero())
+	{
+		return;
+	}
+
+	FRotator LookRot = ToPlayer.Rotation();
+	LookRot.Yaw += FacingYawOffsetDegrees;
+
+	SetActorRotation(LookRot);
 }
 
 void ARadarEnemy::OnInteractBoxOverlapBegin(
