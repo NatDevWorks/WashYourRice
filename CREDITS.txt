@@ -9,6 +9,9 @@ Tools
 - FL Studio
 
 Assets
-TBD
+1. Free Low Poly Male Base Mesh - created by libblekibble (Kristen)
+[Model Link](https://sketchfab.com/3d-models/free-low-poly-male-base-mesh-bb256587ff3041bc8dfc310b01049815)
+[Creator Page](https://sketchfab.com/libblekibble)
+[Creator Contact](https://www.instagram.com/libblekibble/)
 
 See LICENSES.md for full license details and links.
