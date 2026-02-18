@@ -163,8 +163,39 @@ public:
 	void DemoTimeStartNextNight();
 	void DemoTimeAdd30RealSeconds();
 	*/
-
 	
+	// Night scripting hooks (driven by UNightFlowSubsystem / scenario classes)
+	UFUNCTION(BlueprintCallable, Category="Night")
+	void OnNightStarted(int32 NightNumber);
+
+	// Radar puzzle control (scenario-driven)
+	UFUNCTION(BlueprintCallable, Category="Enemies|Radar")
+	void ForceOpenRadarPuzzle(ARadarEnemy* Enemy);
+
+	UFUNCTION(BlueprintCallable, Category="Enemies|Radar")
+	bool IsRadarUIOpen() const { return bIsRadarOpen; }
+
+	// sanity interaction for the radar tuning puzzle
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sanity|Radar", meta=(ClampMin="0.0"))
+	float RadarPuzzleSanityDrainPerSecond = 0.25f;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sanity|Radar", meta=(ClampMin="0.01"))
+	float RadarPuzzleSanityDrainTickInterval = 1.0f;
+	
+	bool IsRadarNight1Enabled() const { return bEnableRadarNight1; }
+	TSubclassOf<ARadarEnemy> GetRadarEnemyNight1Class() const { return RadarEnemyClass; }
+	int32 GetRadarNight1StartHour() const { return RadarNight1StartHour24; }
+	int32 GetRadarNight1StartMinute() const { return RadarNight1StartMinute; }
+	float GetRadarNight1ForcePuzzleAfterSeconds() const { return RadarNight1ForcePuzzleAfterSeconds; }
+	float GetRadarNight1FirstSpawnDelayMinMinutes() const { return RadarNight1FirstSpawnDelayMinMinutes; }
+	float GetRadarNight1FirstSpawnDelayMaxMinutes() const { return RadarNight1FirstSpawnDelayMaxMinutes; }
+	float GetRadarNight1SpawnIntervalMinMinutes() const { return RadarNight1SpawnIntervalMinMinutes; }
+	float GetRadarNight1SpawnIntervalMaxMinutes() const { return RadarNight1SpawnIntervalMaxMinutes; }
+	float GetRadarSpawnMinDistance() const { return RadarSpawnMinDistance; }
+	float GetRadarSpawnMaxDistance() const { return RadarSpawnMaxDistance; }
+	float GetRadarSpawnCollisionRadius() const { return RadarSpawnCollisionRadius; }
+	int32 GetRadarSpawnMaxAttempts() const { return RadarSpawnMaxAttempts; }
+
 protected:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
@@ -289,6 +320,11 @@ protected:
     UFUNCTION()
     void HandleRadarClosed();
 
+	// Radar puzzle sanity drain runtime state
+	float RadarPuzzleDrainAccumSeconds = 0.f;
+	float RadarPuzzleElapsedSeconds = 0.f;
+	bool  bRadarPuzzleDrainActive = false;
+
     // inventory
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Inventory")
     UInventoryComponent* Inventory = nullptr;
@@ -395,12 +431,59 @@ protected:
     // Pause Menu
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
-    FName MainMenuLevelName = "MainMenu";
+    FName MainMenuLevelName = "TitleScreen";
     
     UPROPERTY()
     bool bIsPauseMenuOpen = false;
 	
-	// Elapsed Time Counter
-	void HandleNightCompleted();
+
+	// NIGHT 1 - RADAR ENEMY (TUNING ONLY; SPAWN LOGIC IS IN UNight1Scenario)
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1")
+	bool bEnableRadarNight1 = true;
+	
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1")
+	TSubclassOf<ARadarEnemy> RadarEnemyClass;
+
+	// radar enemy may begin spawning at 1:30 AM
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1")
+	int32 RadarNight1StartHour24 = 1;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1")
+	int32 RadarNight1StartMinute = 30;
+
+	// counter for how long has elapsed without killing enemy
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1", meta=(ClampMin="0.1"))
+	float RadarNight1ForcePuzzleAfterSeconds = 10.0f;
+
+	// spawn delay
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1", meta=(ClampMin="0"))
+	float RadarNight1FirstSpawnDelayMinMinutes = 15.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1", meta=(ClampMin="0"))
+	float RadarNight1FirstSpawnDelayMaxMinutes = 45.0f;
+	
+	// spawn interval
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1", meta=(ClampMin="0"))
+	float RadarNight1SpawnIntervalMinMinutes = 120.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1", meta=(ClampMin="0"))
+	float RadarNight1SpawnIntervalMaxMinutes = 180.0f;
+
+	// spawn distance
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1", meta=(ClampMin="0"))
+	float RadarSpawnMinDistance = 180.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1", meta=(ClampMin="0"))
+	float RadarSpawnMaxDistance = 420.0f;
+	
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1", meta=(ClampMin="0"))
+	float RadarSpawnCollisionRadius = 90.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1", meta=(ClampMin="1"))
+	int32 RadarSpawnMaxAttempts = 16;
+	
+	UPROPERTY()
+	TWeakObjectPtr<ARadarEnemy> RadarEnemyForWidget;
 
 };

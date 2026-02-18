@@ -1,8 +1,10 @@
 #include "RadarEnemy.h"
-#include "Components/StaticMeshComponent.h"
+
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/BoxComponent.h"
-#include "GameFramework/Character.h"
 #include "BryceCharacter.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/Character.h"
 
 ARadarEnemy::ARadarEnemy()
 {
@@ -10,8 +12,8 @@ ARadarEnemy::ARadarEnemy()
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
-
-	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	
+	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh"));
 	Mesh->SetupAttachment(Root);
 
 	InteractBox = CreateDefaultSubobject<UBoxComponent>(TEXT("InteractBox"));
@@ -25,19 +27,54 @@ ARadarEnemy::ARadarEnemy()
 void ARadarEnemy::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (bFacePlayerOnSpawn)
+	{
+		FacePlayerNow();
+	}
+
 	if (InteractBox)
 	{
 		InteractBox->OnComponentBeginOverlap.AddDynamic(this, &ARadarEnemy::OnInteractBoxOverlapBegin);
 	}
 }
 
-void ARadarEnemy::OnInteractBoxOverlapBegin(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
-	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+void ARadarEnemy::FacePlayerNow()
+{
+	ACharacter* PlayerChar = UGameplayStatics::GetPlayerCharacter(this, 0);
+	if (!PlayerChar) return;
+
+	FVector ToPlayer = PlayerChar->GetActorLocation() - GetActorLocation();
+
+	if (bOnlyYaw)
+	{
+		ToPlayer.Z = 0.0f; // stay upright
+	}
+
+	if (ToPlayer.IsNearlyZero())
+	{
+		return;
+	}
+
+	FRotator LookRot = ToPlayer.Rotation();
+	LookRot.Yaw += FacingYawOffsetDegrees;
+
+	SetActorRotation(LookRot);
+}
+
+void ARadarEnemy::OnInteractBoxOverlapBegin(
+	UPrimitiveComponent* OverlappedComponent,
+	AActor* OtherActor,
+	UPrimitiveComponent* OtherComp,
+	int32 OtherBodyIndex,
+	bool bFromSweep,
+	const FHitResult& SweepResult)
 {
 	if (!OtherActor) return;
+
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(OtherActor))
 	{
-		Bryce->ShowDialogue(FText::FromString(TEXT("Go Away")), 3.f, FLinearColor::Red);
+		Bryce->ShowDialogue(FText::FromString(TEXT("GO AWAY!")), 3.f, FLinearColor::Red);
 	}
 }
 

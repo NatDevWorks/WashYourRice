@@ -4,8 +4,10 @@
 #include "GameFramework/Actor.h"
 #include "RadarEnemy.generated.h"
 
-class UStaticMeshComponent;
+class USceneComponent;
+class USkeletalMeshComponent;
 class UBoxComponent;
+class UPrimitiveComponent;
 
 UCLASS()
 class POC_API ARadarEnemy : public AActor
@@ -15,13 +17,13 @@ class POC_API ARadarEnemy : public AActor
 public:
 	ARadarEnemy();
 
-	UPROPERTY(VisibleAnywhere)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	USceneComponent* Root;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	USkeletalMeshComponent* Mesh;
 
-	UPROPERTY(VisibleAnywhere)
-	UStaticMeshComponent* Mesh;
-
-	UPROPERTY(VisibleAnywhere)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	UBoxComponent* InteractBox;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flashlight")
@@ -32,11 +34,29 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Flashlight")
 	void ClearByFlashlight();
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Facing")
+	bool bFacePlayerOnSpawn = true;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Facing")
+	bool bOnlyYaw = true;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Facing")
+	float FacingYawOffsetDegrees = 0.0f;
+
+	UFUNCTION(BlueprintCallable, Category="Facing")
+	void FacePlayerNow();
 
 protected:
 	virtual void BeginPlay() override;
 
 	UFUNCTION()
-	void OnInteractBoxOverlapBegin(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
-		UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+	void OnInteractBoxOverlapBegin(
+		UPrimitiveComponent* OverlappedComponent,
+		AActor* OtherActor,
+		UPrimitiveComponent* OtherComp,
+		int32 OtherBodyIndex,
+		bool bFromSweep,
+		const FHitResult& SweepResult
+	);
 };
