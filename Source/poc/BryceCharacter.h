@@ -486,4 +486,23 @@ protected:
 	UPROPERTY()
 	TWeakObjectPtr<ARadarEnemy> RadarEnemyForWidget;
 
+	// Game Over
+	UPROPERTY(EditAnywhere, Category="GameOver")
+	TSubclassOf<class UGameOverWidget> GameOverWidgetClass;
+
+	UPROPERTY()
+	UGameOverWidget* GameOverWidgetInstance;
+
+	UPROPERTY(EditAnywhere, Category="GameOver")
+	float GameOverDelaySeconds = 180.0f;
+
+	FTimerHandle GameOverTimerHandle;
+
+	bool bIsGameOver = false;
+
+	UFUNCTION()
+	void EndGameAndShowGameOver();
+
+	UFUNCTION()
+	void DevTriggerGameOver();
 };

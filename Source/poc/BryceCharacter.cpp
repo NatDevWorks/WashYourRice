@@ -37,6 +37,9 @@
 #include "Screens/PauseMenuWidget.h"
 #include "DebugOverlay.h"
 #include "ElapsedTimeCounter.h"
+#include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Screens/GameOverWidget.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -358,7 +361,8 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     
     IC->BindKey(EKeys::F12, IE_Pressed, this, &ABryceCharacter::ToggleDebugOverlay);
     
-    
+    // Game over if in Dev mode
+    IC->BindKey(EKeys::G, IE_Pressed, this, &ABryceCharacter::DevTriggerGameOver);
     // Testing Keys
     /*
     IC->BindKey(EKeys::One,   IE_Pressed, this, &ABryceCharacter::DemoTimeStart);
@@ -1219,7 +1223,7 @@ void ABryceCharacter::DevMode()
         {
             CrosshairInstance->SetCrosshairVisible(false);
         }
-
+        
         UE_LOG(LogTemp, Log, TEXT("[DevMode] ENABLED"));
     }
     else
@@ -1559,12 +1563,72 @@ void ABryceCharacter::ClosePauseMenu()
     }
 }
 
+void ABryceCharacter::DevTriggerGameOver()
+{
+    if (!bDevModeEnabled)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("DevTriggerGameOver ignored (not in DevMode)"));
+        return;
+    }
+
+    UE_LOG(LogTemp, Warning, TEXT("DevTriggerGameOver: Calling Game Over"));
+
+    EndGameAndShowGameOver();
+}
+
+void ABryceCharacter::EndGameAndShowGameOver()
+{
+    if (bIsGameOver) return;
+    bIsGameOver = true;
+
+    if (GetWorld())
+    {
+        GetWorld()->GetTimerManager().ClearTimer(GameOverTimerHandle);
+    }
+
+    if (bIsPauseMenuOpen)
+    {
+        ClosePauseMenu();
+    }
+
+    APlayerController* PC = Cast<APlayerController>(GetController());
+
+    if (bIsInventoryOpen)
+    {
+        CloseInventoryApp(PC);
+    }
+
+    if (bIsRadarOpen)
+    {
+        CloseRadarUI(PC);
+    }
+
+    if (ComputerUI.IsOpen())
+    {
+        SetComputerUIOpen(false);
+    }
+
+    if (!PC || !GameOverWidgetClass) return;
+
+    GameOverWidgetInstance = CreateWidget<UGameOverWidget>(PC, GameOverWidgetClass);
+    if (!GameOverWidgetInstance) return;
+
+    GameOverWidgetInstance->AddToViewport(600);
+
+    UGameplayStatics::SetGamePaused(GetWorld(), true);
+
+    PC->bShowMouseCursor = true;
+
+    FInputModeUIOnly Mode;
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    Mode.SetWidgetToFocus(GameOverWidgetInstance->TakeWidget());
+    PC->SetInputMode(Mode);
+}
+
 // NIGHT 1 STUFF
 
 // debug toggle
 static bool G_RadarNight1Debug = true;
-
-
 
 
 // Testing code
