@@ -1,0 +1,32 @@
+﻿#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "GameOverWidget.generated.h"
+
+class UButton;
+
+UCLASS()
+class POC_API  UGameOverWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+protected:
+	virtual void NativeConstruct() override;
+
+	UPROPERTY(meta = (BindWidget))
+	class UButton* Btn_RestartButton;
+
+	UPROPERTY(meta = (BindWidget))
+	class UButton* Btn_MainMenuButton;
+
+	UFUNCTION()
+	void OnRestartClicked();
+
+	UFUNCTION()
+	void OnMainMenuClicked();
+
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="GameOver")
+	FName MainMenuLevelName = "TitleLevel";
+};
