@@ -49,10 +49,6 @@ public:
     UFUNCTION()
     void OnTutorialClicked();
     
-<<<<<<< HEAD
-  
-=======
->>>>>>> tutorial-safety
     UFUNCTION()
     void OnDifficultyEasy();
 
@@ -80,12 +76,10 @@ public:
     UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UButton* Btn_DifficultyBack;
 
-<<<<<<< HEAD
-=======
+
     UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UButton* Btn_Tutorial;
 
->>>>>>> tutorial-safety
     UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UButton* NewGameButton;
     

@@ -113,14 +113,13 @@ ABryceCharacter::ABryceCharacter()
 void ABryceCharacter::BeginPlay()
 {
     Super::BeginPlay();
-<<<<<<< HEAD
+
 // basic item recipes that are default
-=======
+
 
 	TutorialSequence = NewObject<UTutorialSequence>(this);
 	TutorialSequence->Init(this);
 
->>>>>>> tutorial-safety
     if (Inventory)
     {
         Inventory->RegisterDisplayName(BatteryItemId, BatteryDisplayName);
@@ -226,20 +225,9 @@ void ABryceCharacter::BeginPlay()
 			DialogueInstance->TextBuffer();
 		}
 	}
-
-<<<<<<< HEAD
-	// One-time game hints (can be overridden by setting GameNotificationWidgetClass to null or skipping in Blueprint)
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().SetTimer(PopupWASDHintTimerHandle, this, &ABryceCharacter::ShowWASDHintDelayed, 2.0f, false);
-		World->GetTimerManager().SetTimer(PopupInventoryHintTimerHandle, this, &ABryceCharacter::ShowInventoryHintDelayed, 5.0f, false);
-	}
     
     // Once timer hits 6 events called
-=======
 	// Tutorial is triggered by OnNightStarted when bTutorialRequested is set by NightFlowSubsystem
-
->>>>>>> tutorial-safety
 }
 
 bool ABryceCharacter::IsTutorialActive() const
@@ -667,10 +655,7 @@ void ABryceCharacter::ClickInteract()
             bMoving            = true;
             bRequireKeyRepress = true;
             bW=bA=bS=bD=false;
-<<<<<<< HEAD
-=======
             if (TutorialSequence) TutorialSequence->HandleClickToMove();
->>>>>>> tutorial-safety
             return;
         }
     }
@@ -952,8 +937,6 @@ void ABryceCharacter::OnNightStarted(int32 NightNumber)
         PC->SetInputMode(FInputModeGameOnly());
     }
 
-<<<<<<< HEAD
-=======
     if (bTutorialRequested && TutorialSequence)
     {
         bTutorialRequested = false;
@@ -965,7 +948,6 @@ void ABryceCharacter::OnNightStarted(int32 NightNumber)
         TutorialSequence->PauseGameSystems();
     }
 
->>>>>>> tutorial-safety
     UE_LOG(LogTemp, Log, TEXT("[Night] Started Night %d"), NightNumber);
 }
 
@@ -1703,8 +1685,7 @@ void ABryceCharacter::EndGameAndShowGameOver()
     PC->SetInputMode(Mode);
 }
 
-<<<<<<< HEAD
-=======
+
 void ABryceCharacter::SetPositionAndYaw(const FVector& Position, float YawDeg)
 {
     SetActorLocation(Position);
@@ -1769,7 +1750,6 @@ void ABryceCharacter::DimWorldLights(float Factor)
     }
 }
 
->>>>>>> tutorial-safety
 // NIGHT 1 STUFF
 
 // debug toggle

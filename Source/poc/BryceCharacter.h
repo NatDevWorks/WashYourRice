@@ -24,11 +24,7 @@ class UPauseMenuControllerWidget;
 class UGameNotificationWidget;
 class UDialogueWidget;
 class UElapsedTimeCounter;
-<<<<<<< HEAD
-
-=======
 class UTutorialSequence;
->>>>>>> tutorial-safety
 
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter

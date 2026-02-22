@@ -135,15 +135,14 @@ void UNight1Scenario::SpawnRadarEnemy()
 	UWorld* LocalWorld = GetWorldSafe();
 	ABryceCharacter* LocalPlayer = GetPlayer();
 
-<<<<<<< HEAD
-=======
+
 	if (LocalPlayer && LocalPlayer->IsTutorialActive())
 	{
 		ScheduleNextRadarSpawn(false);
 		return;
 	}
 
->>>>>>> tutorial-safety
+
 	if (!LocalWorld || !LocalPlayer)
 	{
 		return;

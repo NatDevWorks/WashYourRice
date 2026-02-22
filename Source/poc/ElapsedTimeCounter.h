@@ -49,11 +49,7 @@ public:
 
 	// How many real seconds will it take to reach NightEndHour
 	UPROPERTY(EditAnywhere, Category="Time Counter")
-<<<<<<< HEAD
-	float NightLengthSeconds = 60.f;
-=======
 	float NightLengthSeconds = 900.f;
->>>>>>> tutorial-safety
 
 	// The hour for the round to end in 24 hour terms
 	UPROPERTY(EditAnywhere, Category="Time Counter")

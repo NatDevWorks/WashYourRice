@@ -6,11 +6,7 @@
 
 #include "poc/BryceCharacter.h"
 #include "poc/ElapsedTimeCounter.h"
-<<<<<<< HEAD
-#include "poc/ComputerProgressSubsystem.h"
-=======
 #include "poc/Computer/ComputerProgressSubsystem.h"
->>>>>>> tutorial-safety
 #include "poc/InventoryComponent.h"
 
 #include "Kismet/GameplayStatics.h"
@@ -295,10 +291,8 @@ void UNightFlowSubsystem::StartScenarioForNight(UWorld* World, ABryceCharacter* 
 	UnbindNightCompletion(Counter);
 	BindNightCompletion(World, Counter);
 	ApplySaveToRuntime(World, Player);
-<<<<<<< HEAD
 	Player->OnNightStarted(ActiveNightNumber);
 	Player->ShowDialogue(FText::FromString(FString::Printf(TEXT("Night %d - 12:00 AM"), ActiveNightNumber)), 2.0f, FLinearColor::White);
-=======
 
 	if (bStartWithTutorial)
 	{
@@ -312,7 +306,6 @@ void UNightFlowSubsystem::StartScenarioForNight(UWorld* World, ABryceCharacter* 
 	{
 		Player->ShowDialogue(FText::FromString(FString::Printf(TEXT("Night %d - 12:00 AM"), ActiveNightNumber)), 2.0f, FLinearColor::White);
 	}
->>>>>>> tutorial-safety
 	
 	if (ActiveScenario)
 	{
