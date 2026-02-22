@@ -25,7 +25,7 @@
 #include "Fonts/SlateFontInfo.h"
 #include "FileButtonWidget.h"
 #include "GameFramework/SaveGame.h"
-#include "BryceCharacter.h"
+#include "poc/BryceCharacter.h"
 #include "ComputerProgressSubsystem.h"
 
 static const int32 Z_OVERLAY = 100;
@@ -93,7 +93,7 @@ void UComputerWidget::NativeConstruct()
 			bSumBatteryRewardGranted = Sub->bSumBatteryRewardGranted;
 		}
 	}
-	CurrentProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);	// Defaults to SumCpp
+	CurrentProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);	// Defaults to TenC
 	
 	// On Editor
 	if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
@@ -353,7 +353,7 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 {
 	switch (File)
 	{
-	case EComputerFile::SumCpp: return TEXT("sum.cpp");
+	case EComputerFile::TenC: return TEXT("ten.c");
 	case EComputerFile::FibCpp: return TEXT("fib.cpp");
 	case EComputerFile::FactCpp: return TEXT("fact.cpp");
 	case EComputerFile::PrimeCpp: return TEXT("prime.cpp");
@@ -455,8 +455,8 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 
 	switch (FileToShow)
 	{
-		case EComputerFile::SumCpp:
-			BuildSumCpp(CodeVBox, bFileCompleted);
+		case EComputerFile::TenC:
+			BuildTenC(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::FibCpp:
 			BuildFibCpp(CodeVBox, bFileCompleted);
@@ -634,8 +634,8 @@ bool UComputerWidget::ValidateAnswers()
 
 		if (static_cast<int32>(CurrentFile) == CurrentProgress)
 		{
-			// One-time reward: Battery for completing sum.cpp
-			if (CurrentFile == EComputerFile::SumCpp && !bSumBatteryRewardGranted)
+			// One-time reward: Cable for completing ten.c
+			if (CurrentFile == EComputerFile::TenC && !bSumBatteryRewardGranted)
 			{
 				ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
 				if (!Bryce)
@@ -648,12 +648,14 @@ bool UComputerWidget::ValidateAnswers()
 					return false;
 				}
 
-				const bool bAdded = Bryce->GiveItemById(Bryce->GetBatteryItemId(), 1, Bryce->GetBatteryDisplayName());
+				const FName CableId = TEXT("cable");
+				const FText CableName = FText::FromString(TEXT("Cable"));
+				const bool bAdded = Bryce->GiveItemById(CableId, 1, CableName);
 				if (!bAdded)
 				{
 					if (FeedbackText)
 					{
-						FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Battery.")));
+						FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Cable.")));
 						FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
 					}
 					return false;
@@ -680,7 +682,7 @@ bool UComputerWidget::ValidateAnswers()
 		return true;
 	}
 	
-    if (CurrentFile == EComputerFile::SumCpp)
+    if (CurrentFile == EComputerFile::TenC)
     {
         if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
         {
@@ -780,8 +782,8 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
     	// Updates and saves Puzzle Progress
 	    if (static_cast<int32>(CurrentFile) == CurrentProgress)
     	{
-	    	// One-time reward: Battery for completing sum.cpp
-	    	if (CurrentFile == EComputerFile::SumCpp && !bSumBatteryRewardGranted)
+	    	// One-time reward: Cable for completing ten.c
+	    	if (CurrentFile == EComputerFile::TenC && !bSumBatteryRewardGranted)
 	    	{
 	    		ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
 	    		if (!Bryce)
@@ -790,10 +792,12 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
 	    			FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
 	    			return; // don't advance progress
 	    		}
-	    		const bool bAdded = Bryce->GiveItemById(Bryce->GetBatteryItemId(), 1, Bryce->GetBatteryDisplayName());
+	    		const FName CableId = TEXT("cable");
+	    		const FText CableName = FText::FromString(TEXT("Cable"));
+	    		const bool bAdded = Bryce->GiveItemById(CableId, 1, CableName);
 	    		if (!bAdded)
 	    		{
-	    			FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Battery.")));
+	    			FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Cable.")));
 	    			FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
 	    			return; // don't advance progress
 	    		}

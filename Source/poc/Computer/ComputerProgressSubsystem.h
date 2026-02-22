@@ -10,7 +10,7 @@ class POC_API UComputerProgressSubsystem : public UGameInstanceSubsystem
     GENERATED_BODY()
 
 public:
-	// 1 = SumCpp, 2 = FibCpp, etc
+	// 1 = TenC, 2 = FibCpp, etc
 	UPROPERTY(BlueprintReadWrite, Category="Computer|Progress")
 	int32 PuzzleProgress = 1;
 	

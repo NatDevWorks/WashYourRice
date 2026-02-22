@@ -4,7 +4,7 @@
 #include "PlayerCharacter.h"
 #include "Engine/HitResult.h"
 #include "Templates/SubclassOf.h"
-#include "ComputerInterfaceController.h"
+#include "Computer/ComputerInterfaceController.h"
 #include "TimerManager.h"
 #include "BryceCharacter.generated.h"
 
@@ -24,7 +24,11 @@ class UPauseMenuControllerWidget;
 class UGameNotificationWidget;
 class UDialogueWidget;
 class UElapsedTimeCounter;
+<<<<<<< HEAD
 
+=======
+class UTutorialSequence;
+>>>>>>> tutorial-safety
 
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
@@ -117,6 +121,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void OnPuzzleAnswerValidated(bool bCorrect);
 
+	UFUNCTION(BlueprintCallable, Category="Sanity")
+	void ApplySanityDelta(float Delta);
+
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<class UPauseMenuWidget> PauseMenuClass;
 
@@ -134,13 +141,35 @@ public:
 	DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
 	FOnRequestForceCloseComputer OnRequestForceCloseComputer;
 
-    /** Game notifciations and Dialogue */
+	bool IsTutorialActive() const;
+	bool IsComputerLockedByTutorial() const;
+
+	UPROPERTY(EditAnywhere, Category="Tutorial")
+	FVector TutorialEndPosition = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, Category="Tutorial")
+	float TutorialEndYaw = 0.f;
+
+	void SetPositionAndYaw(const FVector& Position, float YawDeg);
+	void SetFacingYaw(float YawDeg);
+	void DimWorldLights(float Factor);
+
+	void HideSanityBar();
+	void ShowSanityBar();
+
+	/** Game notifciations and Dialogue */
 	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
 	void ShowGameNotification(const FText& Text);
+	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
+	void ShowGameNotificationCentered(const FText& Text);
 	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
 	void ShowGameNotificationOnce(FName Id, const FText& Text);
 	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
 	void ShowDialogue(const FText& Text, float DisplayDuration = 6.f, FLinearColor TextColor = FLinearColor::White);
+
+	UGameNotificationWidget* GetGameNotificationWidget() const { return GameNotificationInstance; }
+
+	bool bTutorialRequested = false;
 
     // Invulnerability while in dev mode
     /*
@@ -407,10 +436,9 @@ protected:
 
 	TSet<FName> ShownNotificationIds;
 
-	FTimerHandle PopupWASDHintTimerHandle;
-	FTimerHandle PopupInventoryHintTimerHandle;
-	UFUNCTION() void ShowWASDHintDelayed();
-	UFUNCTION() void ShowInventoryHintDelayed();
+	// Tutorial flow (delegated to UTutorialSequence in Tutorial/)
+	UPROPERTY()
+	UTutorialSequence* TutorialSequence = nullptr;
 
 	// Developer mode
     // Developer mode

@@ -7,10 +7,10 @@
 #include "Components/TextBlock.h"
 // #include "Components/EditableTextBox.h"      unused?
 
-/* sum.cpp layout */
-void UComputerWidget::BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted)
+/* ten.c layout */
+void UComputerWidget::BuildTenC(UVerticalBox* CodeVBox, bool bCompleted)
 {
-    if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("sum.cpp")));
+    if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("ten.c")));
 
     AddCodeLine(CodeVBox, TEXT("#include <bits/stdc++.h>"));
     AddCodeLine(CodeVBox, TEXT("using namespace std;\n"));

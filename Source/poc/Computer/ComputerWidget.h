@@ -24,7 +24,7 @@ UENUM()
 enum class EComputerFile : uint8
 {
     None,	// Could be used for "Tutorial Puzzle" on new games -Allan
-    SumCpp,
+    TenC,
     FibCpp,
 	FactCpp,
 	PrimeCpp
@@ -114,7 +114,7 @@ private:
     void AddCorrectAnswerSegment(UHorizontalBox* Parent, const FString& AnswerText);
 
     // Per-File Build Functions
-    void BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted);
+    void BuildTenC(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildFactCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildPrimeCpp(UVerticalBox* CodeVBox, bool bCompleted);
