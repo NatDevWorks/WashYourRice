@@ -15,7 +15,7 @@
 
 #include "poc/BryceCharacter.h"
 #include "poc/InventoryAppWidget.h"
-#include "poc/ComputerWidget.h"
+#include "poc/Computer/ComputerWidget.h"
 
 static int32 CountWidgetsInViewportOfClass(UWorld* World, UClass* WidgetClass)
 {

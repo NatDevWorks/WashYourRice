@@ -72,6 +72,8 @@ public:
 
 	ENightFlowState GetFlowState() const { return FlowState; }
 	int32 GetActiveNightNumber() const { return ActiveNightNumber; }
+
+	bool bStartWithTutorial = false;
 	
 	UPocSaveGame* GetSave() const { return CurrentSave; }
 	bool HasSaveOnDisk() const;

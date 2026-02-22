@@ -1,8 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
-#include "poc/ComputerInterfaceController.h"
-#include "poc/ComputerWidget.h"
+#include "poc/Computer/ComputerInterfaceController.h"
+#include "poc/Computer/ComputerWidget.h"
 
 BEGIN_DEFINE_SPEC(
 	FComputerInterfaceUnitSpec,

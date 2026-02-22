@@ -103,6 +103,12 @@ void UTitleWidget::NativeConstruct()
 	{
 		Btn_DifficultyBack->OnClicked.AddDynamic(this, &UTitleWidget::OnDifficultyBack);
 	}
+
+	if (Btn_Tutorial)
+	{
+		Btn_Tutorial->OnClicked.AddDynamic(this, &UTitleWidget::OnTutorialClicked);
+	}
+
 	
 	if (LoadGameButton)
 	{
@@ -223,6 +229,22 @@ void UTitleWidget::OnResetDefault()
 	UKismetSystemLibrary::ExecuteConsoleCommand(this, "r.SetRes 1920x1080f");
 	UKismetSystemLibrary::ExecuteConsoleCommand(this, "r.gamma 1.0");
 	UGameplayStatics::SetSoundMixClassOverride(this, nullptr, nullptr, 0.75f, 1.0f, 0.1f);
+}
+
+void UTitleWidget::OnTutorialClicked()
+{
+	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Tutorial clicked"));
+	if (UNightFlowSubsystem* Flow = GetFlow(this))
+	{
+		Flow->BeginNewGameFlow();
+		Flow->bStartWithTutorial = true;
+		Flow->QueueStartNightFromTitle(1, EGameDifficulty::Normal);
+	}
+	if (DifficultyOverlay)
+	{
+		DifficultyOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	UGameplayStatics::OpenLevel(this, FName("LoadingScreen"));
 }
 
 void UTitleWidget::OnDifficultyEasy()

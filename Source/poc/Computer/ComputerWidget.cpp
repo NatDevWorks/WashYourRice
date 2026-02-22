@@ -25,7 +25,7 @@
 #include "Fonts/SlateFontInfo.h"
 #include "FileButtonWidget.h"
 #include "GameFramework/SaveGame.h"
-#include "BryceCharacter.h"
+#include "poc/BryceCharacter.h"
 #include "ComputerProgressSubsystem.h"
 
 static const int32 Z_OVERLAY = 100;
@@ -91,6 +91,7 @@ void UComputerWidget::NativeConstruct()
 		{
 			CurrentProgress = Sub->PuzzleProgress;
 			bSumBatteryRewardGranted = Sub->bSumBatteryRewardGranted;
+			bTutorialCircuitRewardGranted = Sub->bTutorialCircuitRewardGranted;
 		}
 	}
 	CurrentProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);	// Defaults to SumCpp
@@ -634,8 +635,8 @@ bool UComputerWidget::ValidateAnswers()
 
 		if (static_cast<int32>(CurrentFile) == CurrentProgress)
 		{
-			// One-time reward: Battery for completing sum.cpp
-			if (CurrentFile == EComputerFile::SumCpp && !bSumBatteryRewardGranted)
+			// One-time reward for completing sum.cpp depends on whether we're in the tutorial.
+			if (CurrentFile == EComputerFile::SumCpp)
 			{
 				ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
 				if (!Bryce)
@@ -648,19 +649,47 @@ bool UComputerWidget::ValidateAnswers()
 					return false;
 				}
 
-				const bool bAdded = Bryce->GiveItemById(Bryce->GetBatteryItemId(), 1, Bryce->GetBatteryDisplayName());
-				if (!bAdded)
+				const bool bTutorial = Bryce->IsTutorialActive();
+				if (bTutorial)
 				{
-					if (FeedbackText)
+					if (!bTutorialCircuitRewardGranted)
 					{
-						FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Battery.")));
-						FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+						// tutorial reward for sum.cpp: Cable (player already starts with Circuit + Plastic).
+						const FName CableId = TEXT("cable");
+						const FText CableName = FText::FromString(TEXT("Cable"));
+						const bool bAdded = Bryce->GiveItemById(CableId, 1, CableName);
+						if (!bAdded)
+						{
+							if (FeedbackText)
+							{
+								FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Cable.")));
+								FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+							}
+							return false;
+						}
+						bTutorialCircuitRewardGranted = true;
+						Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
 					}
-					return false;
 				}
-
-				bSumBatteryRewardGranted = true;
-				Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
+				else
+				{
+					// Night 1+ reward: Battery
+					if (!bSumBatteryRewardGranted)
+					{
+						const bool bAdded = Bryce->GiveItemById(Bryce->GetBatteryItemId(), 1, Bryce->GetBatteryDisplayName());
+						if (!bAdded)
+						{
+							if (FeedbackText)
+							{
+								FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Battery.")));
+								FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+							}
+							return false;
+						}
+						bSumBatteryRewardGranted = true;
+						Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
+					}
+				}
 			}
 
 
@@ -780,26 +809,53 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
     	// Updates and saves Puzzle Progress
 	    if (static_cast<int32>(CurrentFile) == CurrentProgress)
     	{
-	    	// One-time reward: Battery for completing sum.cpp
-	    	if (CurrentFile == EComputerFile::SumCpp && !bSumBatteryRewardGranted)
-	    	{
-	    		ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
-	    		if (!Bryce)
-	    		{
-	    			FeedbackText->SetText(FText::FromString(TEXT("Reward failed: no player pawn")));
-	    			FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
-	    			return; // don't advance progress
-	    		}
-	    		const bool bAdded = Bryce->GiveItemById(Bryce->GetBatteryItemId(), 1, Bryce->GetBatteryDisplayName());
-	    		if (!bAdded)
-	    		{
-	    			FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Battery.")));
-	    			FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
-	    			return; // don't advance progress
-	    		}
-	    		bSumBatteryRewardGranted = true;
-	    		Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
-	    	}
+			// One-time reward for completing sum.cpp depends on whether we're in the tutorial.
+			if (CurrentFile == EComputerFile::SumCpp)
+			{
+				ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
+				if (!Bryce)
+				{
+					FeedbackText->SetText(FText::FromString(TEXT("Reward failed: no player pawn")));
+					FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+					return; // don't advance progress
+				}
+
+				const bool bTutorial = Bryce->IsTutorialActive();
+				if (bTutorial)
+				{
+					if (!bTutorialCircuitRewardGranted)
+					{
+						// Tutorial reward for sum.cpp: Cable (player already starts with Circuit + Plastic).
+						const FName CableId = TEXT("cable");
+						const FText CableName = FText::FromString(TEXT("Cable"));
+						const bool bAdded = Bryce->GiveItemById(CableId, 1, CableName);
+						if (!bAdded)
+						{
+							FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Cable.")));
+							FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+							return; // don't advance progress
+						}
+						bTutorialCircuitRewardGranted = true;
+						Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
+					}
+				}
+				else
+				{
+					// Night 1+ reward: Battery
+					if (!bSumBatteryRewardGranted)
+					{
+						const bool bAdded = Bryce->GiveItemById(Bryce->GetBatteryItemId(), 1, Bryce->GetBatteryDisplayName());
+						if (!bAdded)
+						{
+							FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Battery.")));
+							FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+							return; // don't advance progress
+						}
+						bSumBatteryRewardGranted = true;
+						Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
+					}
+				}
+			}
 
 
     		OnPuzzleCompleted.Broadcast(CurrentFile);
@@ -841,6 +897,7 @@ void UComputerWidget::SaveProgress()
 		{
 			Sub->PuzzleProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);
 			Sub->bSumBatteryRewardGranted = bSumBatteryRewardGranted;
+			Sub->bTutorialCircuitRewardGranted = bTutorialCircuitRewardGranted;
 		}
 	}
 }

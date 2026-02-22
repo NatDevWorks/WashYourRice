@@ -13,6 +13,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Components/LightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "CrosshairWidget.h"
 #include "Blueprint/UserWidget.h"
@@ -29,8 +30,9 @@
 #include "SanityComponent.h"
 #include "SanityWidget.h"
 #include "HallucinationWidget.h"
-#include "GameNotificationWidget.h"
-#include "DialogueWidget.h"
+#include "Notification/GameNotificationWidget.h"
+#include "Notification/DialogueWidget.h"
+#include "Tutorial/TutorialSequence.h"
 #include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -111,7 +113,13 @@ ABryceCharacter::ABryceCharacter()
 void ABryceCharacter::BeginPlay()
 {
     Super::BeginPlay();
+
 // basic item recipes that are default
+
+
+	TutorialSequence = NewObject<UTutorialSequence>(this);
+	TutorialSequence->Init(this);
+
     if (Inventory)
     {
         Inventory->RegisterDisplayName(BatteryItemId, BatteryDisplayName);
@@ -123,7 +131,8 @@ void ABryceCharacter::BeginPlay()
             Inventory->RegisterRecipe(BatteryItemId, BrokenFlashlightItemId, FlashlightItemId);
         }
 
-        if (bStartWithBrokenFlashlight && !Inventory->Has(BrokenFlashlightItemId, 1) && !Inventory->Has(FlashlightItemId, 1))
+        if (!bTutorialRequested && bStartWithBrokenFlashlight
+            && !Inventory->Has(BrokenFlashlightItemId, 1) && !Inventory->Has(FlashlightItemId, 1))
         {
             Inventory->Add(BrokenFlashlightItemId, 1);
         }
@@ -216,31 +225,32 @@ void ABryceCharacter::BeginPlay()
 			DialogueInstance->TextBuffer();
 		}
 	}
-
-	// One-time game hints (can be overridden by setting GameNotificationWidgetClass to null or skipping in Blueprint)
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().SetTimer(PopupWASDHintTimerHandle, this, &ABryceCharacter::ShowWASDHintDelayed, 2.0f, false);
-		World->GetTimerManager().SetTimer(PopupInventoryHintTimerHandle, this, &ABryceCharacter::ShowInventoryHintDelayed, 5.0f, false);
-	}
     
     // Once timer hits 6 events called
+	// Tutorial is triggered by OnNightStarted when bTutorialRequested is set by NightFlowSubsystem
 }
 
-void ABryceCharacter::ShowWASDHintDelayed()
+bool ABryceCharacter::IsTutorialActive() const
 {
-	ShowGameNotificationOnce(FName("WASD"), FText::FromString(TEXT("To look around use WASD")));
+	// Treat "requested" as active so systems can safely suppress enemies/inputs during the startup frame.
+	return bTutorialRequested || (TutorialSequence && TutorialSequence->IsActive());
 }
 
-void ABryceCharacter::ShowInventoryHintDelayed()
+bool ABryceCharacter::IsComputerLockedByTutorial() const
 {
-	ShowGameNotificationOnce(FName("InventoryKey"), FText::FromString(TEXT("To use your inventory Press I")));
+	return TutorialSequence && TutorialSequence->IsComputerLocked();
 }
 
 void ABryceCharacter::ShowGameNotification(const FText& Text)
 {
     if (!GameNotificationInstance) return;
     GameNotificationInstance->Show(Text);
+}
+
+void ABryceCharacter::ShowGameNotificationCentered(const FText& Text)
+{
+    if (!GameNotificationInstance) return;
+    GameNotificationInstance->ShowCentered(Text);
 }
 
 void ABryceCharacter::ShowGameNotificationOnce(FName Id, const FText& Text)
@@ -278,7 +288,7 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     else
     {
         ComputerUI.Close();
-		// If we were temporarily showing the sanity bar for puzzle feedback, stop that timer.
+		// if we were temporarily showing the sanity bar for puzzle feedback then stop timer
 		if (GetWorld())
 		{
 			GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
@@ -362,7 +372,11 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     IC->BindKey(EKeys::F12, IE_Pressed, this, &ABryceCharacter::ToggleDebugOverlay);
     
     // Game over if in Dev mode
-    IC->BindKey(EKeys::G, IE_Pressed, this, &ABryceCharacter::DevTriggerGameOver);
+    // Game over debug key (works even while paused)
+    {
+        FInputKeyBinding& GameOverBind = IC->BindKey(EKeys::G, IE_Pressed, this, &ABryceCharacter::DevTriggerGameOver);
+        GameOverBind.bExecuteWhenPaused = true;
+    }
     // Testing Keys
     /*
     IC->BindKey(EKeys::One,   IE_Pressed, this, &ABryceCharacter::DemoTimeStart);
@@ -376,10 +390,10 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     */
 }
 
-void ABryceCharacter::KeyW(bool P){ if (bMoving || bRequireKeyRepress) return; bW=P; }
-void ABryceCharacter::KeyA(bool P){ if (bMoving || bRequireKeyRepress) return; bA=P; }
-void ABryceCharacter::KeyS(bool P){ if (bMoving || bRequireKeyRepress) return; bS=P; }
-void ABryceCharacter::KeyD(bool P){ if (bMoving || bRequireKeyRepress) return; bD=P; }
+void ABryceCharacter::KeyW(bool P){ if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bW=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
+void ABryceCharacter::KeyA(bool P){ if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bA=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
+void ABryceCharacter::KeyS(bool P){ if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bS=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
+void ABryceCharacter::KeyD(bool P){ if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bD=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
 
 void ABryceCharacter::FaceForwardPressed(){ KeyW(true); }
 void ABryceCharacter::FaceForwardReleased(){ if (bRequireKeyRepress) bRequireKeyRepress=false; bW=false; }
@@ -533,6 +547,11 @@ bool ABryceCharacter::GetDockFromBox(const UBoxComponent* Box, FVector& OutPos, 
 
 void ABryceCharacter::ClickInteract()
 {
+	if (TutorialSequence && TutorialSequence->IsClickToMoveLocked())
+	{
+		return;
+	}
+
     if (APlayerController* PC = Cast<APlayerController>(GetController()))
     {
         PC->bShowMouseCursor = false;
@@ -641,6 +660,7 @@ void ABryceCharacter::ClickInteract()
             bMoving            = true;
             bRequireKeyRepress = true;
             bW=bA=bS=bD=false;
+            if (TutorialSequence) TutorialSequence->HandleClickToMove();
             return;
         }
     }
@@ -843,6 +863,11 @@ void ABryceCharacter::OpenInventoryApp(APlayerController* PC)
     Mode.SetWidgetToFocus(InventoryWidgetInstance->TakeWidget());
     PC->SetInputMode(Mode);
     PC->SetPause(true);
+
+	if (TutorialSequence)
+	{
+		TutorialSequence->HandleInventoryOpened();
+	}
 }
 
 
@@ -875,6 +900,11 @@ void ABryceCharacter::CloseInventoryApp(APlayerController* PC)
             PC->SetInputMode(FInputModeGameOnly());
         }
     }
+
+	if (TutorialSequence)
+	{
+		TutorialSequence->HandleInventoryClosed();
+	}
 }
 
 // Setting up the point to TimeCounter
@@ -910,6 +940,17 @@ void ABryceCharacter::OnNightStarted(int32 NightNumber)
     {
         PC->bShowMouseCursor = false;
         PC->SetInputMode(FInputModeGameOnly());
+    }
+
+    if (bTutorialRequested && TutorialSequence)
+    {
+        bTutorialRequested = false;
+        TutorialSequence->ForceStart();
+    }
+
+    if (TutorialSequence && TutorialSequence->IsActive())
+    {
+        TutorialSequence->PauseGameSystems();
     }
 
     UE_LOG(LogTemp, Log, TEXT("[Night] Started Night %d"), NightNumber);
@@ -984,6 +1025,18 @@ void ABryceCharacter::Tick(float DT)
     }
     
     Super::Tick(DT);
+
+#if !UE_BUILD_SHIPPING
+	// ensure debug game-over key works even when a UI has focus
+	if (APlayerController* PC_Debug = Cast<APlayerController>(GetController()))
+	{
+		const bool bUIActive = bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen;
+		if (bUIActive && PC_Debug->WasInputKeyJustPressed(EKeys::G))
+		{
+			DevTriggerGameOver();
+		}
+	}
+#endif
     UpdateFlashlightEnemyCheck(DT);
 
 
@@ -1126,6 +1179,7 @@ void ABryceCharacter::Tick(float DT)
 void ABryceCharacter::OnTurn(float AxisValue)
 {
     if (FMath::IsNearlyZero(AxisValue)) return;
+    if (TutorialSequence && TutorialSequence->IsFullyLocked()) return;
     TargetLookYaw = FMath::Clamp(TargetLookYaw + AxisValue * LookSensitivityYaw,
                                  -MaxLookYawOffsetDeg, +MaxLookYawOffsetDeg);
 }
@@ -1133,6 +1187,7 @@ void ABryceCharacter::OnTurn(float AxisValue)
 void ABryceCharacter::OnLookUp(float AxisValue)
 {
     if (FMath::IsNearlyZero(AxisValue)) return;
+    if (TutorialSequence && TutorialSequence->IsFullyLocked()) return;
     TargetLookPitch = FMath::Clamp(
         TargetLookPitch + (-AxisValue) * LookSensitivityPitch,
         -MaxLookPitchDownDeg, +MaxLookPitchUpDeg
@@ -1256,8 +1311,8 @@ void ABryceCharacter::TestSanityDamage()
     if (SanityComponent)
     {
         SanityComponent->ApplySanityDelta(-10.f);
-        UE_LOG(LogTemp, Log, TEXT("Sanity Damage: %.1f (New: %.1f/%.1f)"), 
-               10.f, SanityComponent->CurrentSanity, SanityComponent->MaxSanity);
+        UE_LOG(LogTemp, Log, TEXT("Sanity Delta: %.1f (New: %.1f/%.1f)"),
+               -10.f, SanityComponent->CurrentSanity, SanityComponent->MaxSanity);
     }
 }
 
@@ -1291,6 +1346,11 @@ void ABryceCharacter::TestStopDrain()
 
 void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
 {
+	if (TutorialSequence)
+	{
+		TutorialSequence->HandlePuzzleAnswerValidated(bCorrect);
+	}
+
 	// apply sanity changes
 	if (SanityComponent)
 	{
@@ -1362,12 +1422,24 @@ void ABryceCharacter::ToggleFlashlight()
     }
 }
 
+void ABryceCharacter::ApplySanityDelta(float Delta)
+{
+    if (SanityComponent)
+    {
+        SanityComponent->ApplySanityDelta(Delta);
+    }
+}
+
 void ABryceCharacter::HandleInventoryChanged()
 {
+	if (TutorialSequence)
+	{
+		TutorialSequence->HandleInventoryChanged();
+	}
+
     const bool bHasFlashlightNow = Inventory && Inventory->Has(FlashlightItemId, 1);
     if (bHasFlashlightNow && !bHadFlashlightItem)
     {
-        // flashlight crafted
         if (bAutoTurnOnFlashlightWhenCrafted && !bFlashlightOn)
         {
             bFlashlightOn = true;
@@ -1379,6 +1451,11 @@ void ABryceCharacter::HandleInventoryChanged()
         }
     }
     bHadFlashlightItem = bHasFlashlightNow;
+
+    if (TutorialSequence && TutorialSequence->IsActive())
+    {
+        TutorialSequence->HandleInventoryChanged();
+    }
 }
 
 void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
@@ -1565,15 +1642,13 @@ void ABryceCharacter::ClosePauseMenu()
 
 void ABryceCharacter::DevTriggerGameOver()
 {
-    if (!bDevModeEnabled)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("DevTriggerGameOver ignored (not in DevMode)"));
-        return;
-    }
-
-    UE_LOG(LogTemp, Warning, TEXT("DevTriggerGameOver: Calling Game Over"));
-
-    EndGameAndShowGameOver();
+#if UE_BUILD_SHIPPING
+	// do nothing in shipping builds
+	return;
+#else
+	UE_LOG(LogTemp, Warning, TEXT("DevTriggerGameOver: Calling Game Over"));
+	EndGameAndShowGameOver();
+#endif
 }
 
 void ABryceCharacter::EndGameAndShowGameOver()
@@ -1623,6 +1698,71 @@ void ABryceCharacter::EndGameAndShowGameOver()
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
     Mode.SetWidgetToFocus(GameOverWidgetInstance->TakeWidget());
     PC->SetInputMode(Mode);
+}
+
+
+void ABryceCharacter::SetPositionAndYaw(const FVector& Position, float YawDeg)
+{
+    SetActorLocation(Position);
+    BaseYawDeg = YawDeg;
+    bMoving = false;
+    bW = bA = bS = bD = false;
+    TargetLookYaw = 0.f;
+    TargetLookPitch = 0.f;
+    LookYawOffset = 0.f;
+    LookPitchOffset = 0.f;
+
+    if (AController* C = GetController())
+    {
+        C->SetControlRotation(FRotator(IdlePitch, YawDeg, 0.f));
+    }
+}
+
+void ABryceCharacter::SetFacingYaw(float YawDeg)
+{
+    BaseYawDeg = YawDeg;
+    bMoving = false;
+    bW = bA = bS = bD = false;
+    TargetLookYaw = 0.f;
+    TargetLookPitch = 0.f;
+    LookYawOffset = 0.f;
+    LookPitchOffset = 0.f;
+
+    if (AController* C = GetController())
+    {
+        C->SetControlRotation(FRotator(IdlePitch, YawDeg, 0.f));
+    }
+}
+
+void ABryceCharacter::HideSanityBar()
+{
+    if (SanityWidgetInstance)
+    {
+        SanityWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
+    }
+}
+
+void ABryceCharacter::ShowSanityBar()
+{
+    if (SanityWidgetInstance)
+    {
+        SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
+    }
+}
+
+void ABryceCharacter::DimWorldLights(float Factor)
+{
+    UWorld* World = GetWorld();
+    if (!World) return;
+
+    for (TObjectIterator<ULightComponent> It; It; ++It)
+    {
+        ULightComponent* Light = *It;
+        if (Light && Light->GetWorld() == World && Light != FlashlightLight)
+        {
+            Light->SetIntensity(Light->Intensity * Factor);
+        }
+    }
 }
 
 // NIGHT 1 STUFF

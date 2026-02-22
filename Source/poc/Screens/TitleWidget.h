@@ -46,12 +46,9 @@ public:
     UFUNCTION()
     void OnDifficultyBack();
 
-    /*
     UFUNCTION()
-    void OnDifficultyMenuOpened();
-    */
+    void OnTutorialClicked();
     
-  
     UFUNCTION()
     void OnDifficultyEasy();
 
@@ -78,6 +75,10 @@ public:
 
     UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UButton* Btn_DifficultyBack;
+
+
+    UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+    UButton* Btn_Tutorial;
 
     UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
     UButton* NewGameButton;

@@ -42,6 +42,9 @@ public:
 	// Rewards
 	UPROPERTY(VisibleAnywhere, Category = Basic)
 	bool bSumBatteryRewardGranted = false;
+	// Tutorial-only reward gating for the first puzzle (sum.cpp). Tutorial reward is Cable.
+	UPROPERTY(VisibleAnywhere, Category = Basic)
+	bool bTutorialCircuitRewardGranted = false;
 };
 
 UCLASS()
@@ -106,6 +109,8 @@ private:
 	static constexpr int32 MaxPuzzleCount = static_cast<int32>(EComputerFile::PrimeCpp);
 	// Reward gating (persisted in UComputerSaveGame)
 	bool bSumBatteryRewardGranted = false;
+	// Tutorial reward gating for sum.cpp (tutorial reward is Cable)
+	bool bTutorialCircuitRewardGranted = false;
     void BuildHomeScreen();
     void BuildEditorScreen();
     void ShowHome();

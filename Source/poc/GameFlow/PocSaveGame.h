@@ -26,5 +26,8 @@ public:
 	bool bSumBatteryRewardGranted = false;
 	
 	UPROPERTY(BlueprintReadWrite, Category="Save")
+	bool bTutorialCircuitRewardGranted = false;
+	
+	UPROPERTY(BlueprintReadWrite, Category="Save")
 	TArray<FItemStack> InventoryItems;
 };

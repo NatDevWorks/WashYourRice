@@ -9,7 +9,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "BryceCharacter.h"
-#include "ComputerWidget.h"
+#include "Computer/ComputerWidget.h"
 
 
 
@@ -95,6 +95,13 @@ void AInteractableZone::OnInteract()
 
     if (!ActiveWidget)
     {
+        if (ABryceCharacter* BC = Cast<ABryceCharacter>(PC->GetPawn()))
+        {
+            if (BC->IsComputerLockedByTutorial())
+            {
+                return;
+            }
+        }
         if (!ComputerWidgetClass) { SCREEN("Zone: ComputerWidgetClass NOT set", FColor::Red); return; }
         OpenUI(PC);
         SCREEN("Zone: UI OPENED", FColor::Green);
