@@ -12,6 +12,7 @@ class USpringArmComponent;
 class AInteractableZone;
 class UCrosshairWidget;
 class ARadarEnemy;
+class AJumpscareEnemy;
 class URadarWidget;
 class UBoxComponent;
 class UInventoryComponent;
@@ -25,6 +26,7 @@ class UGameNotificationWidget;
 class UDialogueWidget;
 class UElapsedTimeCounter;
 class UTutorialSequence;
+class UJumpscareWidget;
 
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
@@ -196,6 +198,8 @@ public:
 	// Radar puzzle control (scenario-driven)
 	UFUNCTION(BlueprintCallable, Category="Enemies|Radar")
 	void ForceOpenRadarPuzzle(ARadarEnemy* Enemy);
+	
+	void ForceCloseNonPausedUIForEnemyAttack(bool bCloseRadarUIIfOpen = true);
 
 	UFUNCTION(BlueprintCallable, Category="Enemies|Radar")
 	bool IsRadarUIOpen() const { return bIsRadarOpen; }
@@ -221,6 +225,25 @@ public:
 	float GetRadarSpawnCollisionRadius() const { return RadarSpawnCollisionRadius; }
 	int32 GetRadarSpawnMaxAttempts() const { return RadarSpawnMaxAttempts; }
 
+	// Jumpscare enemy tuning accessors
+	bool IsJumpscareNight1Enabled() const { return bEnableJumpscareNight1; }
+	TSubclassOf<AJumpscareEnemy> GetJumpscareEnemyNight1Class() const { return JumpscareEnemyClass; }
+	int32 GetJumpscareNight1StartHour() const { return JumpscareNight1StartHour24; }
+	int32 GetJumpscareNight1StartMinute() const { return JumpscareNight1StartMinute; }
+	float GetJumpscareNight1BeginApproachAfterSeconds() const { return JumpscareNight1BeginApproachAfterSeconds; }
+	float GetJumpscareNight1FirstSpawnDelayMinMinutes() const { return JumpscareNight1FirstSpawnDelayMinMinutes; }
+	float GetJumpscareNight1FirstSpawnDelayMaxMinutes() const { return JumpscareNight1FirstSpawnDelayMaxMinutes; }
+	float GetJumpscareNight1SpawnIntervalMinMinutes() const { return JumpscareNight1SpawnIntervalMinMinutes; }
+	float GetJumpscareNight1SpawnIntervalMaxMinutes() const { return JumpscareNight1SpawnIntervalMaxMinutes; }
+	float GetJumpscareSpawnMinDistance() const { return JumpscareSpawnMinDistance; }
+	float GetJumpscareSpawnMaxDistance() const { return JumpscareSpawnMaxDistance; }
+	float GetJumpscareSpawnCollisionRadius() const { return JumpscareSpawnCollisionRadius; }
+	int32 GetJumpscareSpawnMaxAttempts() const { return JumpscareSpawnMaxAttempts; }
+
+	// Jumpscare UI
+	UFUNCTION(BlueprintCallable, Category="UI|Jumpscare")
+	void ShowJumpscare(const FText& Text, float DisplayDurationSeconds = -1.f);
+
 protected:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
@@ -239,9 +262,9 @@ protected:
 
 	bool bHadFlashlightItem = false;
 
-	// tracks continuous exposure time on a radar enemy
+	// tracks continuous exposure time on an enemy
 	UPROPERTY()
-	TWeakObjectPtr<ARadarEnemy> FlashlightTrackedEnemy;
+	TWeakObjectPtr<AActor> FlashlightTrackedEnemy;
 
 	float FlashlightEnemyExposureSeconds = 0.f;
 
@@ -509,6 +532,65 @@ protected:
 	
 	UPROPERTY()
 	TWeakObjectPtr<ARadarEnemy> RadarEnemyForWidget;
+
+	// NIGHT 1 - JUMPSCARE ENEMY (TUNING ONLY; SPAWN LOGIC IS IN UNight1Scenario)
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1")
+	bool bEnableJumpscareNight1 = true;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1")
+	TSubclassOf<AJumpscareEnemy> JumpscareEnemyClass;
+
+	// jumpscare enemy may begin spawning at 2:00 AM by default
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1")
+	int32 JumpscareNight1StartHour24 = 2;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1")
+	int32 JumpscareNight1StartMinute = 0;
+
+	// after being ignored for this many seconds, the enemy begins moving toward the player
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1", meta=(ClampMin="0.1"))
+	float JumpscareNight1BeginApproachAfterSeconds = 10.0f;
+
+	// spawn delay
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1", meta=(ClampMin="0"))
+	float JumpscareNight1FirstSpawnDelayMinMinutes = 20.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1", meta=(ClampMin="0"))
+	float JumpscareNight1FirstSpawnDelayMaxMinutes = 60.0f;
+
+	// spawn interval
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1", meta=(ClampMin="0"))
+	float JumpscareNight1SpawnIntervalMinMinutes = 160.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1", meta=(ClampMin="0"))
+	float JumpscareNight1SpawnIntervalMaxMinutes = 220.0f;
+
+	// spawn distance
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1", meta=(ClampMin="0"))
+	float JumpscareSpawnMinDistance = 200.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1", meta=(ClampMin="0"))
+	float JumpscareSpawnMaxDistance = 460.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1", meta=(ClampMin="0"))
+	float JumpscareSpawnCollisionRadius = 90.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1", meta=(ClampMin="1"))
+	int32 JumpscareSpawnMaxAttempts = 16;
+
+	// Jumpscare UI classes
+	UPROPERTY(EditDefaultsOnly, Category="UI|Jumpscare")
+	TSubclassOf<UJumpscareWidget> JumpscareWidgetClass;
+
+	UPROPERTY(EditAnywhere, Category="UI|Jumpscare", meta=(ClampMin="0.0"))
+	float JumpscareWidgetDefaultDisplaySeconds = 1.0f;
+
+	UPROPERTY()
+	UJumpscareWidget* JumpscareWidgetInstance = nullptr;
+
+	FTimerHandle JumpscareWidgetTimerHandle;
+	void HideJumpscare();
 
 	// Game Over
 	UPROPERTY(EditAnywhere, Category="GameOver")

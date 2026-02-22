@@ -6,6 +6,7 @@
 
 class AActor;
 class ARadarEnemy;
+class AJumpscareEnemy;
 
 UCLASS()
 class POC_API UNight1Scenario : public UNightScenarioBase
@@ -21,7 +22,7 @@ private:
 	void UnbindClock();
 	void HandleNightTimeUpdated(float ElapsedSeconds, float Progress, int32 HourIndex, int32 Hour24);
 
-	bool HasReachedStartTime(int32 Hour24, int32 Minute) const;
+	bool HasReachedStartTime(int32 Hour24, int32 Minute, int32 StartHour24, int32 StartMinute) const;
 
 	void ScheduleNextRadarSpawn(bool bFirst);
 	void SpawnRadarEnemy();
@@ -35,4 +36,17 @@ private:
 	FTimerHandle RadarForcePuzzleTimerHandle;
 
 	TWeakObjectPtr<ARadarEnemy> ActiveRadarEnemy;
+
+	// jumpscare enemy
+	void ScheduleNextJumpscareSpawn(bool bFirst);
+	void SpawnJumpscareEnemy();
+	void BeginJumpscareApproach();
+
+	UFUNCTION()
+	void HandleActiveJumpscareEnemyDestroyed(AActor* DestroyedActor);
+
+	bool bJumpscareFirstSpawnScheduled = false;
+	FTimerHandle JumpscareSpawnTimerHandle;
+	FTimerHandle JumpscareApproachTimerHandle;
+	TWeakObjectPtr<AJumpscareEnemy> ActiveJumpscareEnemy;
 };
