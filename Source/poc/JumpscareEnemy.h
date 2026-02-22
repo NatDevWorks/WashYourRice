@@ -1,0 +1,97 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "JumpscareEnemy.generated.h"
+
+class USceneComponent;
+class USkeletalMeshComponent;
+class UBoxComponent;
+class UPrimitiveComponent;
+
+UCLASS()
+class POC_API AJumpscareEnemy : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AJumpscareEnemy();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	USceneComponent* Root;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	USkeletalMeshComponent* Mesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	UBoxComponent* InteractBox;
+
+	// same flashlight func as radarenemy
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flashlight")
+	bool bCanBeClearedByFlashlight = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flashlight", meta=(ClampMin="0.0"))
+	float FlashlightClearTimeSeconds = 1.0f;
+
+	UFUNCTION(BlueprintCallable, Category="Flashlight")
+	void ClearByFlashlight();
+
+	// face stuff
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Facing")
+	bool bFacePlayerOnSpawn = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Facing")
+	bool bOnlyYaw = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Facing")
+	float FacingYawOffsetDegrees = 0.0f;
+
+	UFUNCTION(BlueprintCallable, Category="Facing")
+	void FacePlayerNow();
+
+	// approach stuff
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Approach", meta=(ClampMin="0.0"))
+	float ApproachSpeed = 90.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Approach", meta=(ClampMin="0.0"))
+	float TriggerDistance = 110.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Approach")
+	bool bKeepFacingPlayerWhileApproaching = true;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Approach", meta=(ClampMin="0.0"))
+	float MaxApproachDurationSeconds = 30.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Jumpscare")
+	FText JumpscareText = FText::FromString(TEXT("JUMPSCARE!"));
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Jumpscare", meta=(ClampMin="0.0"))
+	float JumpscareDisplaySeconds = 1.0f;
+
+	UFUNCTION(BlueprintCallable, Category="Approach")
+	void BeginApproach();
+
+	UFUNCTION(BlueprintCallable, Category="Approach")
+	bool IsApproaching() const { return bApproaching; }
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	UFUNCTION()
+	void OnInteractBoxOverlapBegin(
+		UPrimitiveComponent* OverlappedComponent,
+		AActor* OtherActor,
+		UPrimitiveComponent* OtherComp,
+		int32 OtherBodyIndex,
+		bool bFromSweep,
+		const FHitResult& SweepResult
+	);
+
+private:
+	void TriggerJumpscare();
+
+	bool bApproaching = false;
+	bool bTriggered = false;
+	float ApproachElapsedSeconds = 0.0f;
+};

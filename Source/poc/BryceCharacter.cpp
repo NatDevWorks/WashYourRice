@@ -19,7 +19,9 @@
 #include "Blueprint/UserWidget.h"
 #include "InteractableZone.h"
 #include "RadarEnemy.h"
+#include "JumpscareEnemy.h"
 #include "RadarWidget.h"
+#include "Components/EditableTextBox.h"
 #include "InventoryComponent.h"
 #include "ItemPickup.h"
 #include "InventoryAppWidget.h"
@@ -42,6 +44,7 @@
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Screens/GameOverWidget.h"
+#include "JumpscareWidget.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -50,6 +53,10 @@
 ABryceCharacter::ABryceCharacter()
 {
     PrimaryActorTick.bCanEverTick = true;
+
+	// Default to the built-in pure C++ jumpscare widget (can be overridden in BP)
+	JumpscareWidgetClass = UJumpscareWidget::StaticClass();
+	JumpscareEnemyClass = AJumpscareEnemy::StaticClass();
     
     static ConstructorHelpers::FClassFinder<UUserWidget> PauseFind(
         TEXT("/Game/Ui/UserInterface/WBP_PauseMenu")
@@ -108,6 +115,80 @@ ABryceCharacter::ABryceCharacter()
 
     
 
+}
+
+void ABryceCharacter::ShowJumpscare(const FText& Text, float DisplayDurationSeconds)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;
+	}
+    
+	ForceCloseNonPausedUIForEnemyAttack(true);
+
+	if (!JumpscareWidgetClass)
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 1.0f, FColor::Red, Text.ToString());
+		}
+		return;
+	}
+
+	if (!JumpscareWidgetInstance)
+	{
+		JumpscareWidgetInstance = CreateWidget<UJumpscareWidget>(PC, JumpscareWidgetClass);
+	}
+
+	if (!JumpscareWidgetInstance)
+	{
+		return;
+	}
+    
+	JumpscareWidgetInstance->SetMessage(Text);
+
+	if (!JumpscareWidgetInstance->IsInViewport())
+	{
+		// high Z-order so nothing else covers it
+		JumpscareWidgetInstance->AddToViewport(9999);
+		JumpscareWidgetInstance->TakeWidget();
+	}
+
+	JumpscareWidgetInstance->SetVisibility(ESlateVisibility::Visible);
+	JumpscareWidgetInstance->ForceLayoutPrepass();
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const float Duration = (DisplayDurationSeconds >= 0.f)
+		? DisplayDurationSeconds
+		: FMath::Max(0.f, JumpscareWidgetDefaultDisplaySeconds);
+
+	World->GetTimerManager().ClearTimer(JumpscareWidgetTimerHandle);
+	if (Duration <= 0.f)
+	{
+		HideJumpscare();
+		return;
+	}
+
+	World->GetTimerManager().SetTimer(JumpscareWidgetTimerHandle, this, &ABryceCharacter::HideJumpscare, Duration, false);
+}
+
+void ABryceCharacter::HideJumpscare()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(JumpscareWidgetTimerHandle);
+	}
+
+	if (JumpscareWidgetInstance && JumpscareWidgetInstance->IsInViewport())
+	{
+		JumpscareWidgetInstance->RemoveFromParent();
+	}
 }
 
 void ABryceCharacter::BeginPlay()
@@ -776,6 +857,10 @@ void ABryceCharacter::OpenRadarUI(APlayerController* PC)
 {
     if (!PC || bIsRadarOpen || !RadarWidgetClass) return;
 
+    // Enemy UIs that do not pause time must not compete with phone/computer focus.
+    // Close any non-pausing UI first to prevent focus/input bugs (e.g., missing/"invisible" AnswerBox).
+    ForceCloseNonPausedUIForEnemyAttack(false);
+
     RadarWidgetInstance = CreateWidget<URadarWidget>(PC, RadarWidgetClass);
     if (!RadarWidgetInstance) return;
 
@@ -796,9 +881,24 @@ void ABryceCharacter::OpenRadarUI(APlayerController* PC)
 
     PC->bShowMouseCursor = true;
     FInputModeUIOnly Mode;
-    Mode.SetWidgetToFocus(RadarWidgetInstance->TakeWidget());
+	// focus the actual input box so keyboard entry is immediate and the box renders its focused style
+	if (RadarWidgetInstance->AnswerBox)
+	{
+		Mode.SetWidgetToFocus(RadarWidgetInstance->AnswerBox->TakeWidget());
+	}
+	else
+	{
+		Mode.SetWidgetToFocus(RadarWidgetInstance->TakeWidget());
+	}
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
     PC->SetInputMode(Mode);
+
+	if (RadarWidgetInstance->AnswerBox)
+	{
+		RadarWidgetInstance->AnswerBox->SetVisibility(ESlateVisibility::Visible);
+		RadarWidgetInstance->AnswerBox->SetUserFocus(PC);
+		RadarWidgetInstance->AnswerBox->SetKeyboardFocus();
+	}
 }
 
 void ABryceCharacter::CloseRadarUI(APlayerController* PC)
@@ -969,8 +1069,81 @@ void ABryceCharacter::ForceOpenRadarPuzzle(ARadarEnemy* Enemy)
         return;
     }
 
+    // Radar puzzle does NOT pause time
+    ForceCloseNonPausedUIForEnemyAttack(false);
+
     RadarEnemyForWidget = Enemy;
     OpenRadarUI(Cast<APlayerController>(GetController()));
+}
+
+void ABryceCharacter::ForceCloseNonPausedUIForEnemyAttack(bool bCloseRadarUIIfOpen)
+{
+    APlayerController* PC = Cast<APlayerController>(GetController());
+
+	// Popups (do not pause)
+	if (GameNotificationInstance)
+	{
+		GameNotificationInstance->Hide();
+	}
+	if (DialogueInstance)
+	{
+		DialogueInstance->Hide();
+	}
+
+    // PHONE (does not pause)
+    if (bIsPhoneOpen)
+    {
+        bIsPhoneOpen = false;
+        if (PhoneWidgetInstance)
+        {
+            PhoneWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
+        }
+
+        if (bIsNotesAppOpen)
+        {
+            CloseNotesApp();
+        }
+        if (bIsHealthAppOpen)
+        {
+            CloseHealthApp();
+        }
+
+        if (PC)
+        {
+            PC->bEnableClickEvents = false;
+            PC->bEnableMouseOverEvents = false;
+        }
+    }
+
+    // COMPUTER (does not pause)
+    if (ComputerUI.IsOpen())
+    {
+        // InteractableZone binds to this and will close the active widget
+        OnRequestForceCloseComputer.Broadcast();
+        SetComputerUIOpen(false);
+    }
+
+    // RADAR PUZZLE (does not pause)
+    if (bCloseRadarUIIfOpen && bIsRadarOpen)
+    {
+        CloseRadarUI(PC);
+    }
+    
+
+    RefreshCrosshairVisibility();
+
+    if (PC)
+    {
+        const bool WantCursor =
+            bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen || bIsPauseMenuOpen;
+
+        PC->bShowMouseCursor = WantCursor;
+
+        if (!WantCursor)
+        {
+            PC->SetInputMode(FInputModeGameOnly());
+        }
+    }
 }
 
 // The actual night complete message
@@ -1475,7 +1648,7 @@ void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
     const float Range = FlashlightLight->AttenuationRadius;
     const float ConeHalfAngleRad = FMath::DegreesToRadians(FlashlightLight->OuterConeAngle);
 
-    // find radar enemies near the flashlight
+    // find enemies near the flashlight (Radar + Jumpscare)
     TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes;
     ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_WorldDynamic));
     ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_WorldStatic));
@@ -1484,27 +1657,67 @@ void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
     Ignore.Add(this);
 
     TArray<AActor*> Hits;
-    const bool bAny = UKismetSystemLibrary::SphereOverlapActors(
+    TArray<AActor*> HitsRadar;
+    TArray<AActor*> HitsJump;
+
+    const bool bAnyRadar = UKismetSystemLibrary::SphereOverlapActors(
         World,
         Start,
         Range,
         ObjectTypes,
         ARadarEnemy::StaticClass(),
         Ignore,
-        Hits
+        HitsRadar
     );
 
-    ARadarEnemy* BestEnemy = nullptr;
+    const bool bAnyJump = UKismetSystemLibrary::SphereOverlapActors(
+        World,
+        Start,
+        Range,
+        ObjectTypes,
+        AJumpscareEnemy::StaticClass(),
+        Ignore,
+        HitsJump
+    );
+
+    if (bAnyRadar)
+    {
+        Hits.Append(HitsRadar);
+    }
+    if (bAnyJump)
+    {
+        Hits.Append(HitsJump);
+    }
+
+    AActor* BestActor = nullptr;
+    float BestRequiredSeconds = 0.f;
     float BestDist = FLT_MAX;
 
-    if (bAny)
+    if (Hits.Num() > 0)
     {
         for (AActor* A : Hits)
         {
-            ARadarEnemy* Enemy = Cast<ARadarEnemy>(A);
-            if (!Enemy || !Enemy->bCanBeClearedByFlashlight) continue;
+            if (!A) continue;
 
-            const FVector To = Enemy->GetActorLocation() - Start;
+            float RequiredSeconds = 0.f;
+
+			// support multiple enemy types that share the same flashlight fields
+			if (ARadarEnemy* Radar = Cast<ARadarEnemy>(A))
+			{
+				if (!Radar->bCanBeClearedByFlashlight) continue;
+				RequiredSeconds = Radar->FlashlightClearTimeSeconds;
+			}
+			else if (AJumpscareEnemy* Jump = Cast<AJumpscareEnemy>(A))
+			{
+				if (!Jump->bCanBeClearedByFlashlight) continue;
+				RequiredSeconds = Jump->FlashlightClearTimeSeconds;
+			}
+            else
+            {
+                continue;
+            }
+
+            const FVector To = A->GetActorLocation() - Start;
             const float Dist = To.Size();
             if (Dist <= KINDA_SMALL_NUMBER || Dist > Range) continue;
 
@@ -1520,9 +1733,9 @@ void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
             FCollisionQueryParams Params(SCENE_QUERY_STAT(FlashlightLOS), true, this);
             Params.AddIgnoredActor(this);
 
-            const FVector End = Enemy->GetActorLocation();
+            const FVector End = A->GetActorLocation();
             const bool bHit = World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);
-            if (bHit && Hit.GetActor() && Hit.GetActor() != Enemy)
+            if (bHit && Hit.GetActor() && Hit.GetActor() != A)
             {
                 continue;
             }
@@ -1530,30 +1743,38 @@ void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
             if (Dist < BestDist)
             {
                 BestDist = Dist;
-                BestEnemy = Enemy;
+                BestActor = A;
+                BestRequiredSeconds = RequiredSeconds;
             }
         }
     }
 
-    if (!BestEnemy)
+    if (!BestActor)
     {
         FlashlightTrackedEnemy = nullptr;
         FlashlightEnemyExposureSeconds = 0.f;
         return;
     }
 
-    if (FlashlightTrackedEnemy.Get() != BestEnemy)
+    if (FlashlightTrackedEnemy.Get() != BestActor)
     {
-        FlashlightTrackedEnemy = BestEnemy;
+        FlashlightTrackedEnemy = BestActor;
         FlashlightEnemyExposureSeconds = 0.f;
     }
 
     FlashlightEnemyExposureSeconds += DeltaSeconds;
-    const float Required = FMath::Max(0.f, BestEnemy->FlashlightClearTimeSeconds);
+    const float Required = FMath::Max(0.f, BestRequiredSeconds);
 
     if (FlashlightEnemyExposureSeconds >= Required)
     {
-        BestEnemy->ClearByFlashlight();
+        if (ARadarEnemy* R = Cast<ARadarEnemy>(BestActor))
+        {
+            R->ClearByFlashlight();
+        }
+        else if (AJumpscareEnemy* J = Cast<AJumpscareEnemy>(BestActor))
+        {
+            J->ClearByFlashlight();
+        }
         FlashlightTrackedEnemy = nullptr;
         FlashlightEnemyExposureSeconds = 0.f;
     }
