@@ -129,7 +129,7 @@ void FComputerWidgetUnitSpec::Define()
 
 	It("Opens and closes files by switching screens", [this]()
 	{
-		Widget->ShowEditor(EComputerFile::TenC);
+		Widget->ShowEditor(EComputerFile::SumCpp);
 		TestTrue("Editor visible after open", Widget->IsEditorVisibleTest());
 
 		Widget->ShowHomeTest();
@@ -138,8 +138,8 @@ void FComputerWidgetUnitSpec::Define()
 
 	It("Displays the correct file title when opened", [this]()
 	{
-		Widget->ShowEditor(EComputerFile::TenC);
-		TestEqual("ten.c title", Widget->GetDisplayedFileNameTest(), FString(TEXT("ten.c")));
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		TestEqual("sum.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("sum.cpp")));
 
 		Widget->ShowEditor(EComputerFile::FibCpp);
 		TestEqual("fib.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("fib.cpp")));
@@ -153,8 +153,8 @@ void FComputerWidgetUnitSpec::Define()
 
 	It("Creates the expected number of answer boxes per file", [this]()
 	{
-		Widget->ShowEditor(EComputerFile::TenC);
-		TestEqual("ten.c answers", Widget->GetAnswerBoxCountTest(), 1);
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		TestEqual("sum.cpp answers", Widget->GetAnswerBoxCountTest(), 1);
 
 		Widget->ShowEditor(EComputerFile::FibCpp);
 		TestEqual("fib.cpp answers", Widget->GetAnswerBoxCountTest(), 2);
@@ -168,11 +168,11 @@ void FComputerWidgetUnitSpec::Define()
 
 	It("Validates correct and incorrect answers per file", [this]()
 	{
-		Widget->ShowEditor(EComputerFile::TenC);
+		Widget->ShowEditor(EComputerFile::SumCpp);
 		Widget->SetAnswerTextTest(0, TEXT("x+y"));
-		TestTrue("ten.c correct", Widget->ValidateAnswersTest());
+		TestTrue("sum.cpp correct", Widget->ValidateAnswersTest());
 		Widget->SetAnswerTextTest(0, TEXT("x-y"));
-		TestFalse("ten.c incorrect", Widget->ValidateAnswersTest());
+		TestFalse("sum.cpp incorrect", Widget->ValidateAnswersTest());
 
 		Widget->ShowEditor(EComputerFile::FibCpp);
 		Widget->SetAnswerTextTest(0, TEXT("fib(n-1)+fib(n-2)"));
@@ -212,7 +212,7 @@ void FComputerWidgetUnitSpec::Define()
 		auto Handler = [&Results](bool bCorrect) { Results.Add(bCorrect); };
 		Widget->OnAnswerValidated.AddLambda(Handler);
 
-		Widget->ShowEditor(EComputerFile::TenC);
+		Widget->ShowEditor(EComputerFile::SumCpp);
 		Widget->SetAnswerTextTest(0, TEXT("x+y"));
 		Widget->ValidateAnswersTest();
 		TestEqual("One result after correct", Results.Num(), 1);
@@ -226,7 +226,7 @@ void FComputerWidgetUnitSpec::Define()
 
 	It("Submit button visibility", [this]()
 	{
-		Widget->ShowEditor(EComputerFile::TenC);
+		Widget->ShowEditor(EComputerFile::SumCpp);
 		TestTrue("Submit visible for current puzzle", Widget->IsSubmitButtonVisibleTest());
 
 		Widget->SetAnswerTextTest(0, TEXT("x+y"));
@@ -236,13 +236,13 @@ void FComputerWidgetUnitSpec::Define()
 
 	It("Completed files do not display answer box", [this]()
 	{
-		Widget->ShowEditor(EComputerFile::TenC);
-		TestEqual("ten.c has 1 answer box", Widget->GetAnswerBoxCountTest(), 1);
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		TestEqual("sum.cpp has 1 answer box", Widget->GetAnswerBoxCountTest(), 1);
 		Widget->SetAnswerTextTest(0, TEXT("x+y"));
 		Widget->ValidateAnswersTest();
 
-		Widget->ShowEditor(EComputerFile::TenC);
-		TestEqual("Completed ten.c shows 0 answer boxes", Widget->GetAnswerBoxCountTest(), 0);
+		Widget->ShowEditor(EComputerFile::SumCpp);
+		TestEqual("Completed sum.cpp shows 0 answer boxes", Widget->GetAnswerBoxCountTest(), 0);
 	});
 
 	It("Bypass advances progress", [this]()
@@ -260,11 +260,11 @@ void FComputerWidgetUnitSpec::Define()
 
 	It("Viewing completed files sumbit/answerbox visibility.", [this]()
 	{
-		Widget->ShowEditor(EComputerFile::TenC);
+		Widget->ShowEditor(EComputerFile::SumCpp);
 		Widget->SetAnswerTextTest(0, TEXT("x+y"));
 		Widget->ValidateAnswersTest();
 		Widget->ShowEditor(EComputerFile::FibCpp);
-		Widget->ShowEditor(EComputerFile::TenC);
+		Widget->ShowEditor(EComputerFile::SumCpp);
 		TestFalse("Submit hidden when viewing completed file", Widget->IsSubmitButtonVisibleTest());
 		TestEqual("No answer boxes when completed", Widget->GetAnswerBoxCountTest(), 0);
 	});

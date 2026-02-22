@@ -291,9 +291,7 @@ void UNightFlowSubsystem::StartScenarioForNight(UWorld* World, ABryceCharacter* 
 	UnbindNightCompletion(Counter);
 	BindNightCompletion(World, Counter);
 	ApplySaveToRuntime(World, Player);
-	Player->OnNightStarted(ActiveNightNumber);
-	Player->ShowDialogue(FText::FromString(FString::Printf(TEXT("Night %d - 12:00 AM"), ActiveNightNumber)), 2.0f, FLinearColor::White);
-
+	// request the tutorial BEFORE notifying the player so OnNightStarted can start it
 	if (bStartWithTutorial)
 	{
 		Player->bTutorialRequested = true;
@@ -302,10 +300,12 @@ void UNightFlowSubsystem::StartScenarioForNight(UWorld* World, ABryceCharacter* 
 
 	Player->OnNightStarted(ActiveNightNumber);
 
+	// only show the night start banner if we are not in the tutorial sequence.
 	if (!Player->IsTutorialActive())
 	{
 		Player->ShowDialogue(FText::FromString(FString::Printf(TEXT("Night %d - 12:00 AM"), ActiveNightNumber)), 2.0f, FLinearColor::White);
 	}
+
 	
 	if (ActiveScenario)
 	{
@@ -470,6 +470,7 @@ void UNightFlowSubsystem::ApplySaveToRuntime(UWorld* World, ABryceCharacter* Pla
 		{
 			Prog->PuzzleProgress = CurrentSave->PuzzleProgress;
 			Prog->bSumBatteryRewardGranted = CurrentSave->bSumBatteryRewardGranted;
+				Prog->bTutorialCircuitRewardGranted = CurrentSave->bTutorialCircuitRewardGranted;
 		}
 	}
 }
@@ -494,6 +495,7 @@ void UNightFlowSubsystem::CaptureRuntimeToSave(ABryceCharacter* Player)
 		{
 			CurrentSave->PuzzleProgress = Prog->PuzzleProgress;
 			CurrentSave->bSumBatteryRewardGranted = Prog->bSumBatteryRewardGranted;
+				CurrentSave->bTutorialCircuitRewardGranted = Prog->bTutorialCircuitRewardGranted;
 		}
 	}
 }

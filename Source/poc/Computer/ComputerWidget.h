@@ -24,7 +24,7 @@ UENUM()
 enum class EComputerFile : uint8
 {
     None,	// Could be used for "Tutorial Puzzle" on new games -Allan
-    TenC,
+    SumCpp,
     FibCpp,
 	FactCpp,
 	PrimeCpp
@@ -42,6 +42,9 @@ public:
 	// Rewards
 	UPROPERTY(VisibleAnywhere, Category = Basic)
 	bool bSumBatteryRewardGranted = false;
+	// Tutorial-only reward gating for the first puzzle (sum.cpp). Tutorial reward is Cable.
+	UPROPERTY(VisibleAnywhere, Category = Basic)
+	bool bTutorialCircuitRewardGranted = false;
 };
 
 UCLASS()
@@ -106,6 +109,8 @@ private:
 	static constexpr int32 MaxPuzzleCount = static_cast<int32>(EComputerFile::PrimeCpp);
 	// Reward gating (persisted in UComputerSaveGame)
 	bool bSumBatteryRewardGranted = false;
+	// Tutorial reward gating for sum.cpp (tutorial reward is Cable)
+	bool bTutorialCircuitRewardGranted = false;
     void BuildHomeScreen();
     void BuildEditorScreen();
     void ShowHome();
@@ -114,7 +119,7 @@ private:
     void AddCorrectAnswerSegment(UHorizontalBox* Parent, const FString& AnswerText);
 
     // Per-File Build Functions
-    void BuildTenC(UVerticalBox* CodeVBox, bool bCompleted);
+    void BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildFactCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildPrimeCpp(UVerticalBox* CodeVBox, bool bCompleted);

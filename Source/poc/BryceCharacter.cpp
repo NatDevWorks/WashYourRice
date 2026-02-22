@@ -232,7 +232,8 @@ void ABryceCharacter::BeginPlay()
 
 bool ABryceCharacter::IsTutorialActive() const
 {
-	return TutorialSequence && TutorialSequence->IsActive();
+	// Treat "requested" as active so systems can safely suppress enemies/inputs during the startup frame.
+	return bTutorialRequested || (TutorialSequence && TutorialSequence->IsActive());
 }
 
 bool ABryceCharacter::IsComputerLockedByTutorial() const
@@ -287,7 +288,7 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     else
     {
         ComputerUI.Close();
-		// If we were temporarily showing the sanity bar for puzzle feedback, stop that timer.
+		// if we were temporarily showing the sanity bar for puzzle feedback then stop timer
 		if (GetWorld())
 		{
 			GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
@@ -371,7 +372,11 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     IC->BindKey(EKeys::F12, IE_Pressed, this, &ABryceCharacter::ToggleDebugOverlay);
     
     // Game over if in Dev mode
-    IC->BindKey(EKeys::G, IE_Pressed, this, &ABryceCharacter::DevTriggerGameOver);
+    // Game over debug key (works even while paused)
+    {
+        FInputKeyBinding& GameOverBind = IC->BindKey(EKeys::G, IE_Pressed, this, &ABryceCharacter::DevTriggerGameOver);
+        GameOverBind.bExecuteWhenPaused = true;
+    }
     // Testing Keys
     /*
     IC->BindKey(EKeys::One,   IE_Pressed, this, &ABryceCharacter::DemoTimeStart);
@@ -1020,6 +1025,18 @@ void ABryceCharacter::Tick(float DT)
     }
     
     Super::Tick(DT);
+
+#if !UE_BUILD_SHIPPING
+	// ensure debug game-over key works even when a UI has focus
+	if (APlayerController* PC_Debug = Cast<APlayerController>(GetController()))
+	{
+		const bool bUIActive = bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen;
+		if (bUIActive && PC_Debug->WasInputKeyJustPressed(EKeys::G))
+		{
+			DevTriggerGameOver();
+		}
+	}
+#endif
     UpdateFlashlightEnemyCheck(DT);
 
 
@@ -1625,15 +1642,13 @@ void ABryceCharacter::ClosePauseMenu()
 
 void ABryceCharacter::DevTriggerGameOver()
 {
-    if (!bDevModeEnabled)
-    {
-        UE_LOG(LogTemp, Warning, TEXT("DevTriggerGameOver ignored (not in DevMode)"));
-        return;
-    }
-
-    UE_LOG(LogTemp, Warning, TEXT("DevTriggerGameOver: Calling Game Over"));
-
-    EndGameAndShowGameOver();
+#if UE_BUILD_SHIPPING
+	// do nothing in shipping builds
+	return;
+#else
+	UE_LOG(LogTemp, Warning, TEXT("DevTriggerGameOver: Calling Game Over"));
+	EndGameAndShowGameOver();
+#endif
 }
 
 void ABryceCharacter::EndGameAndShowGameOver()
