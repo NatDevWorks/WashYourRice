@@ -1,5 +1,7 @@
 #include "InventoryComponent.h"
 
+#include "Engine/Texture2D.h"
+
 void UInventoryComponent::BeginPlay()
 {
 	Super::BeginPlay();
@@ -139,6 +141,33 @@ FText UInventoryComponent::GetDisplayName(FName Id) const
 	FString Raw = Id.ToString();
 	Raw.ReplaceInline(TEXT("_"), TEXT(" "));
 	return FText::FromString(Raw);
+}
+
+void UInventoryComponent::RegisterIcon(FName Id, UTexture2D* IconTexture)
+{
+	if (Id.IsNone())
+		return;
+
+	if (IconTexture)
+	{
+		ItemIconMap.FindOrAdd(Id) = IconTexture;
+	}
+	else
+	{
+		ItemIconMap.Remove(Id);
+	}
+}
+
+UTexture2D* UInventoryComponent::GetIcon(FName Id) const
+{
+	if (Id.IsNone())
+		return nullptr;
+
+	if (const TObjectPtr<UTexture2D>* Found = ItemIconMap.Find(Id))
+	{
+		return Found->Get();
+	}
+	return nullptr;
 }
 
 
