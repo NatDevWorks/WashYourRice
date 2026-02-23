@@ -19,9 +19,30 @@ class POC_API AInteractableZone : public AActor
 public:
 	AInteractableZone();
 
+	/**
+	 * highlight zone stuff
+	 * @param bHighlighted show highlight? true or false
+	 * @param OverrideColor if bUseOverrideColor=true, use this color; otherwise use DefaultHighlightColor
+	 * @param bUseOverrideColor override
+	 */
+	UFUNCTION(BlueprintCallable, Category="Highlight")
+	void SetHighlighted(bool bHighlighted, const FLinearColor& OverrideColor, bool bUseOverrideColor);
+	
+	UFUNCTION(BlueprintCallable, Category="Highlight")
+	void SetHighlightedSimple(bool bHighlighted);
+
 protected:
 	UPROPERTY(VisibleAnywhere) UBoxComponent*        TriggerBox;
+	UPROPERTY(VisibleAnywhere, Category="Highlight")
+	UBoxComponent* HighlightBox;
+
 	UPROPERTY(VisibleAnywhere) UTextRenderComponent* PromptText;
+	// default
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Highlight")
+	FLinearColor DefaultHighlightColor = FLinearColor(0.f, 1.f, 0.f, 1.f);
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Highlight")
+	bool bAllowHighlight = true;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="UI", meta=(AllowPrivateAccess="true"))
 	TSubclassOf<UComputerWidget> ComputerWidgetClass;
@@ -42,10 +63,15 @@ protected:
 	void OpenUI(APlayerController* PC);
 	void CloseUI(APlayerController* PC);
 	virtual void BeginPlay() override;
+	virtual void OnConstruction(const FTransform& Transform) override;
 private:
+	void ApplyHighlightVisuals(bool bHighlighted, const FLinearColor& Color);
+
 	void HandleComputerClosed();
 	void HandleAnswerValidated(bool bCorrect);
 	void HandleForceCloseComputer();
+
+	bool bIsHighlighted = false;
 	
 #if WITH_DEV_AUTOMATION_TESTS
 public:

@@ -2,12 +2,15 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "TimerManager.h"
 #include "JumpscareEnemy.generated.h"
 
 class USceneComponent;
 class USkeletalMeshComponent;
 class UBoxComponent;
 class UPrimitiveComponent;
+class USoundBase;
+class UAudioComponent;
 
 UCLASS()
 class POC_API AJumpscareEnemy : public AActor
@@ -74,6 +77,23 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Approach")
 	bool IsApproaching() const { return bApproaching; }
 
+	// audio
+	/** spawn sound */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn")
+	USoundBase* SpawnSound = nullptr;
+
+	/** volume */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn", meta=(ClampMin="0.0"))
+	float SpawnSoundVolumeMultiplier = 1.0f;
+
+	/** pitch */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn", meta=(ClampMin="0.0"))
+	float SpawnSoundPitchMultiplier = 1.0f;
+
+	/** if > 0, forcibly stop the spawn sound after this many seconds. if <= 0, let it play out naturally */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn")
+	float SpawnSoundStopAfterSeconds = -1.0f;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -89,6 +109,13 @@ protected:
 	);
 
 private:
+	void PlaySpawnAudio();
+	void StopSpawnAudio();
+
+	UPROPERTY(Transient)
+	UAudioComponent* SpawnAudioComponent = nullptr;
+	FTimerHandle SpawnAudioStopTimerHandle;
+
 	void TriggerJumpscare();
 
 	bool bApproaching = false;

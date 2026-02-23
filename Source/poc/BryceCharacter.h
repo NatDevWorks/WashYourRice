@@ -249,6 +249,28 @@ protected:
     virtual void Tick(float DeltaSeconds) override;
     virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
+  // zone highlight stuff
+    UPROPERTY(EditAnywhere, Category="Interaction|Highlight")
+    bool bEnableInteractableZoneHighlight = true;
+	
+	// max distance for highlighting zones under the crosshair. 0 or negative = unlimited
+    UPROPERTY(EditAnywhere, Category="Interaction|Highlight")
+    float InteractableZoneHighlightMaxDistance = 3500.f;
+
+    /** highlight color */
+    UPROPERTY(EditAnywhere, Category="Interaction|Highlight")
+    FLinearColor InteractableZoneHighlightColor = FLinearColor(0.f, 1.f, 0.f, 1.f);
+
+    /** if true, use each zone's DefaultHighlightColor instead of the player override color */
+    UPROPERTY(EditAnywhere, Category="Interaction|Highlight")
+    bool bUseZoneDefaultHighlightColor = false;
+
+    UPROPERTY()
+    TWeakObjectPtr<AInteractableZone> FocusedHighlightZone;
+
+    void UpdateInteractableZoneHighlight();
+    void ClearInteractableZoneHighlight();
+
     bool GetZoneDockFromPlayerSide(const class AInteractableZone* Zone, FVector& OutPos, float& OutYaw) const;
 
     UPROPERTY(VisibleAnywhere, Category="Camera")
