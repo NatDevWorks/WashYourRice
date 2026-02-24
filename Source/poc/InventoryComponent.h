@@ -4,6 +4,8 @@
 #include "Components/ActorComponent.h"
 #include "InventoryComponent.generated.h"
 
+class UTexture2D;
+
 USTRUCT(BlueprintType)
 struct FItemStack
 {
@@ -82,6 +84,16 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Inventory")
 	FText GetDisplayName(FName Id) const;
+
+	// ui icons
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Inventory|UI")
+	TMap<FName, TObjectPtr<UTexture2D>> ItemIconMap;
+
+	UFUNCTION(BlueprintCallable, Category="Inventory|UI")
+	void RegisterIcon(FName Id, UTexture2D* IconTexture);
+
+	UFUNCTION(BlueprintCallable, Category="Inventory|UI")
+	UTexture2D* GetIcon(FName Id) const;
 
 
 protected:

@@ -5,6 +5,9 @@
 #include "BryceCharacter.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/Character.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundBase.h"
+#include "TimerManager.h"
 
 ARadarEnemy::ARadarEnemy()
 {
@@ -28,6 +31,8 @@ void ARadarEnemy::BeginPlay()
 {
 	Super::BeginPlay();
 
+	PlaySpawnAudio();
+
 	if (bFacePlayerOnSpawn)
 	{
 		FacePlayerNow();
@@ -36,6 +41,43 @@ void ARadarEnemy::BeginPlay()
 	if (InteractBox)
 	{
 		InteractBox->OnComponentBeginOverlap.AddDynamic(this, &ARadarEnemy::OnInteractBoxOverlapBegin);
+	}
+}
+
+void ARadarEnemy::PlaySpawnAudio()
+{
+	if (!SpawnSound)
+	{
+		return;
+	}
+	
+	SpawnAudioComponent = UGameplayStatics::SpawnSoundAttached(SpawnSound, GetRootComponent());
+	if (SpawnAudioComponent)
+	{
+		SpawnAudioComponent->SetVolumeMultiplier(SpawnSoundVolumeMultiplier);
+		SpawnAudioComponent->SetPitchMultiplier(SpawnSoundPitchMultiplier);
+
+		if (SpawnSoundStopAfterSeconds > 0.f)
+		{
+			SpawnAudioComponent->bAutoDestroy = false;
+			GetWorldTimerManager().SetTimer(
+				SpawnAudioStopTimerHandle,
+				this,
+				&ARadarEnemy::StopSpawnAudio,
+				SpawnSoundStopAfterSeconds,
+				false
+			);
+		}
+	}
+}
+
+void ARadarEnemy::StopSpawnAudio()
+{
+	if (SpawnAudioComponent)
+	{
+		SpawnAudioComponent->Stop();
+		SpawnAudioComponent->DestroyComponent();
+		SpawnAudioComponent = nullptr;
 	}
 }
 

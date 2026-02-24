@@ -525,6 +525,106 @@ bool ABryceCharacter::TraceCenter(FHitResult& OutHit, const TArray<AActor*>& Act
     return false;
 }
 
+void ABryceCharacter::ClearInteractableZoneHighlight()
+{
+    if (FocusedHighlightZone.IsValid())
+    {
+        FocusedHighlightZone->SetHighlightedSimple(false);
+    }
+    FocusedHighlightZone = nullptr;
+}
+
+void ABryceCharacter::UpdateInteractableZoneHighlight()
+{
+    if (!bEnableInteractableZoneHighlight)
+    {
+        ClearInteractableZoneHighlight();
+        return;
+    }
+
+    // don't highlight while any UI that uses the cursor is open
+    const bool bUIActive = bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen || bIsPauseMenuOpen;
+    if (bUIActive)
+    {
+        ClearInteractableZoneHighlight();
+        return;
+    }
+    // same gate for tutorial in case it needs to be disabled
+    if (TutorialSequence && TutorialSequence->IsClickToMoveLocked())
+    {
+        ClearInteractableZoneHighlight();
+        return;
+    }
+
+    // don't highlight where we are
+    TArray<AActor*> Ignore;
+    {
+        TArray<AActor*> Overlaps;
+        GetOverlappingActors(Overlaps, AInteractableZone::StaticClass());
+        for (AActor* A : Overlaps)
+        {
+            Ignore.Add(A);
+        }
+    }
+
+    FHitResult Hit;
+    if (!TraceCenter(Hit, Ignore))
+    {
+        ClearInteractableZoneHighlight();
+        return;
+    }
+
+    AInteractableZone* HitZone = nullptr;
+    if (AActor* HitActor = Hit.GetActor())
+    {
+        HitZone = Cast<AInteractableZone>(HitActor);
+        if (!HitZone && Hit.GetComponent())
+        {
+            HitZone = Cast<AInteractableZone>(Hit.GetComponent()->GetOwner());
+        }
+    }
+
+    if (HitZone && InteractableZoneHighlightMaxDistance > 0.f && Hit.Distance > InteractableZoneHighlightMaxDistance)
+    {
+        HitZone = nullptr;
+    }
+
+    AInteractableZone* Prev = FocusedHighlightZone.Get();
+    if (Prev == HitZone)
+    {
+        if (Prev)
+        {
+            if (bUseZoneDefaultHighlightColor)
+            {
+                Prev->SetHighlighted(true, FLinearColor::White, false);
+            }
+            else
+            {
+                Prev->SetHighlighted(true, InteractableZoneHighlightColor, true);
+            }
+        }
+        return;
+    }
+
+    if (Prev)
+    {
+        Prev->SetHighlightedSimple(false);
+    }
+
+    FocusedHighlightZone = HitZone;
+    if (HitZone)
+    {
+        if (bUseZoneDefaultHighlightColor)
+        {
+            HitZone->SetHighlighted(true, FLinearColor::White, false);
+        }
+        else
+        {
+            HitZone->SetHighlighted(true, InteractableZoneHighlightColor, true);
+        }
+    }
+}
+
 AInteractableZone* ABryceCharacter::GetOverlappedZone() const
 {
     TArray<AActor*> Overlaps;
@@ -1226,6 +1326,8 @@ void ABryceCharacter::Tick(float DT)
     }
 
     RefreshCrosshairVisibility();
+
+    UpdateInteractableZoneHighlight();
 
 	// While the player is at the computer, auto-close it if sanity gets too low.
 	if (ComputerUI.IsOpen() && SanityComponent)

@@ -2,12 +2,15 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "TimerManager.h"
 #include "RadarEnemy.generated.h"
 
 class USceneComponent;
 class USkeletalMeshComponent;
 class UBoxComponent;
 class UPrimitiveComponent;
+class USoundBase;
+class UAudioComponent;
 
 UCLASS()
 class POC_API ARadarEnemy : public AActor
@@ -47,6 +50,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Facing")
 	void FacePlayerNow();
 
+	// audio
+	/** spawn sound */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn")
+	USoundBase* SpawnSound = nullptr;
+
+	/** volume multiplier */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn", meta=(ClampMin="0.0"))
+	float SpawnSoundVolumeMultiplier = 1.0f;
+
+	/** pitch */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn", meta=(ClampMin="0.0"))
+	float SpawnSoundPitchMultiplier = 1.0f;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn")
+	float SpawnSoundStopAfterSeconds = -1.0f;
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -59,4 +78,13 @@ protected:
 		bool bFromSweep,
 		const FHitResult& SweepResult
 	);
+
+private:
+	void PlaySpawnAudio();
+	void StopSpawnAudio();
+
+	UPROPERTY(Transient)
+	UAudioComponent* SpawnAudioComponent = nullptr;
+
+	FTimerHandle SpawnAudioStopTimerHandle;
 };

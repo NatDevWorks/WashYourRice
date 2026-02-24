@@ -7,6 +7,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "BryceCharacter.h"
 #include "InventoryComponent.h"
+#include "Engine/Texture2D.h"
 
 void UInventoryAppWidget::NativeConstruct()
 {
@@ -59,7 +60,8 @@ void UInventoryAppWidget::AddRow(FName ItemId, int32 Count)
 	UInventoryRowWidget* Row = WidgetTree->ConstructWidget<UInventoryRowWidget>(RowClass);
 	if (!Row) return;
 
-	Row->Init(ItemId, Count);
+	UTexture2D* IconTex = Inv ? Inv->GetIcon(ItemId) : nullptr;
+	Row->Init(ItemId, Count, IconTex);
 	Row->OnRowClicked.AddDynamic(this, &UInventoryAppWidget::HandleRowClicked);
 
 	ItemsBox->AddChild(Row);

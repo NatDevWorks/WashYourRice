@@ -22,6 +22,14 @@ AInteractableZone::AInteractableZone()
     TriggerBox = CreateDefaultSubobject<UBoxComponent>(TEXT("TriggerBox"));
     SetRootComponent(TriggerBox);
     TriggerBox->SetBoxExtent(FVector(60.f));
+    // outline
+    HighlightBox = CreateDefaultSubobject<UBoxComponent>(TEXT("HighlightBox"));
+    HighlightBox->SetupAttachment(TriggerBox);
+    HighlightBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    HighlightBox->SetGenerateOverlapEvents(false);
+    HighlightBox->SetHiddenInGame(true);
+    HighlightBox->SetVisibility(false, true);
+    HighlightBox->SetBoxExtent(TriggerBox->GetUnscaledBoxExtent());
     
     TriggerBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     TriggerBox->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -43,6 +51,16 @@ AInteractableZone::AInteractableZone()
     PromptText->SetGenerateOverlapEvents(false);
 }
 
+void AInteractableZone::OnConstruction(const FTransform& Transform)
+{
+    Super::OnConstruction(Transform);
+    if (TriggerBox && HighlightBox)
+    {
+        HighlightBox->SetBoxExtent(TriggerBox->GetUnscaledBoxExtent());
+    }
+    ApplyHighlightVisuals(false, DefaultHighlightColor);
+}
+
 void AInteractableZone::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
                                        int32 OtherBodyIndex, bool bFromSweep, const FHitResult& Sweep)
 {
@@ -57,6 +75,7 @@ void AInteractableZone::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* 
             EnableInput(PC);
             if (InputComponent)
             {
+                InputComponent->ClearActionBindings();
                 InputComponent->BindAction("Interact", IE_Pressed, this, &AInteractableZone::OnInteract);
                 SCREEN("Zone: bound Interact=E", FColor::Green);
             }
@@ -84,6 +103,43 @@ void AInteractableZone::OnOverlapEnd(UPrimitiveComponent* Overlapped, AActor* Ot
             SCREEN("Zone: overlap end", FColor::Yellow);
         }
     }
+}
+
+void AInteractableZone::ApplyHighlightVisuals(bool bHighlighted, const FLinearColor& Color)
+{
+    if (!HighlightBox)
+    {
+        return;
+    }
+
+    const bool bShow = bHighlighted && bAllowHighlight;
+    HighlightBox->SetHiddenInGame(!bShow);
+    HighlightBox->SetVisibility(bShow, true);
+    
+    HighlightBox->ShapeColor = Color.ToFColor(true);
+    HighlightBox->MarkRenderStateDirty();
+}
+
+void AInteractableZone::SetHighlighted(bool bHighlighted, const FLinearColor& OverrideColor, bool bUseOverrideColor)
+{
+    if (bIsHighlighted == bHighlighted)
+    {
+        if (bIsHighlighted)
+        {
+            const FLinearColor ColorToUse = bUseOverrideColor ? OverrideColor : DefaultHighlightColor;
+            ApplyHighlightVisuals(true, ColorToUse);
+        }
+        return;
+    }
+
+    bIsHighlighted = bHighlighted;
+    const FLinearColor ColorToUse = bUseOverrideColor ? OverrideColor : DefaultHighlightColor;
+    ApplyHighlightVisuals(bIsHighlighted, ColorToUse);
+}
+
+void AInteractableZone::SetHighlightedSimple(bool bHighlighted)
+{
+    SetHighlighted(bHighlighted, DefaultHighlightColor, false);
 }
 
 void AInteractableZone::OnInteract()
@@ -214,6 +270,8 @@ void AInteractableZone::HandleForceCloseComputer()
 void AInteractableZone::BeginPlay()
 {
     Super::BeginPlay();
+    
+    ApplyHighlightVisuals(false, DefaultHighlightColor);
 
     if (!TriggerBox) return;
     
@@ -233,6 +291,8 @@ void AInteractableZone::BeginPlay()
                 EnableInput(PC);
                 if (InputComponent)
                 {
+                    // Avoid stacking duplicate bindings when PIE starts while already overlapping.
+                    InputComponent->ClearActionBindings();
                     InputComponent->BindAction("Interact", IE_Pressed, this, &AInteractableZone::OnInteract);
                     SCREEN("Zone: bound Interact=E (BeginPlay overlap)", FColor::Green);
                 }
