@@ -116,8 +116,20 @@ ABryceCharacter::ABryceCharacter()
     
 
 }
-
 void ABryceCharacter::ShowJumpscare(const FText& Text, float DisplayDurationSeconds)
+{
+    if (!JumpscareWidgetInstance && JumpscareWidgetClass)
+    {
+        JumpscareWidgetInstance = CreateWidget<UJumpscareWidget>(GetWorld(), JumpscareWidgetClass);
+    }
+    if (JumpscareWidgetInstance)
+    {
+        JumpscareWidgetInstance->AddToViewport(1000);
+        JumpscareWidgetInstance->PlayJumpscare();
+    }
+}
+
+/* void ABryceCharacter::ShowJumpscare(const FText& Text, float DisplayDurationSeconds)
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC)
@@ -177,7 +189,7 @@ void ABryceCharacter::ShowJumpscare(const FText& Text, float DisplayDurationSeco
 
 	World->GetTimerManager().SetTimer(JumpscareWidgetTimerHandle, this, &ABryceCharacter::HideJumpscare, Duration, false);
 }
-
+*/
 void ABryceCharacter::HideJumpscare()
 {
 	if (UWorld* World = GetWorld())

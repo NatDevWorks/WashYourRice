@@ -1,4 +1,8 @@
-#include "poc/JumpscareWidget.h"
+#include "JumpscareWidget.h"
+
+
+
+/* #include "poc/JumpscareWidget.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
@@ -76,3 +80,4 @@ void UJumpscareWidget::SetFontSize(int32 InSize)
 		MessageTextBlock->SetFont(FontInfo);
 	}
 }
+*/
