@@ -8,10 +8,10 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Fonts/SlateFontInfo.h"
-#include "Brushes/SlateRoundedBoxBrush.h"
-#include "Slate/SlateBrushAsset.h"
+#include "Brushes/SlateColorBrush.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
+#include "Engine/FontFace.h"
 
 TSharedRef<SWidget> UGameNotificationWidget::RebuildWidget()
 {
@@ -33,17 +33,9 @@ TSharedRef<SWidget> UGameNotificationWidget::RebuildWidget()
 	LeftSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
 	BackgroundBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Background"));
-	if (NotificationBackgroundBrush && NotificationBackgroundBrush->Brush.GetResourceObject())
-	{
-		BackgroundBorder->SetBrush(NotificationBackgroundBrush->Brush);
-	}
-	else
-	{
-		const FVector2D BrushSize(1.f, 50.f);
-		FSlateRoundedBoxBrush RoundedBrush(FLinearColor(0.f, 0.f, 0.f, 0.2f), BrushSize);
-		BackgroundBorder->SetBrush(RoundedBrush);
-	}
-	BackgroundBorder->SetPadding(FMargin(60.f, 16.f));
+	// Default: no visible background; ApplyLayout sets brush when needed (e.g. black for LeftCenter)
+	BackgroundBorder->SetBrush(FSlateColorBrush(FLinearColor(0.f, 0.f, 0.f, 0.f)));
+	BackgroundBorder->SetPadding(FMargin(24.f, 16.f));
 	UHorizontalBoxSlot* BorderSlot = HBox->AddChildToHorizontalBox(BackgroundBorder);
 	BorderSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
 	BorderSlot->SetHorizontalAlignment(HAlign_Center);
@@ -54,18 +46,7 @@ TSharedRef<SWidget> UGameNotificationWidget::RebuildWidget()
 	MessageText->SetJustification(ETextJustify::Center);
 	MessageText->SetAutoWrapText(false);
 
-	FSlateFontInfo MsgFont = MessageText->GetFont();
-	MsgFont.Size = NormalFontSize;
-
-	if (NotificationFontObject)
-	{
-		MsgFont.FontObject = NotificationFontObject;
-		MsgFont.TypefaceFontName = NotificationTypeface; // often "Regular"; or leave NAME_None
-	}
-
-	MsgFont.OutlineSettings.OutlineSize = 1;
-	MsgFont.OutlineSettings.OutlineColor = FLinearColor(0,0,0,0.6f);
-	MessageText->SetFont(MsgFont);
+	ApplyNotificationFont(NormalFontSize, 1);
 
 	BackgroundBorder->SetContent(MessageText);
 
@@ -74,54 +55,91 @@ TSharedRef<SWidget> UGameNotificationWidget::RebuildWidget()
 	UHorizontalBoxSlot* RightSlot = HBox->AddChildToHorizontalBox(RightSpacer);
 	RightSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
-	ApplyBottomLayout();
+	ApplyLayout(EGameNotificationLayout::BottomCenter);
 
 	return Super::RebuildWidget();
 }
 
-void UGameNotificationWidget::ApplyBottomLayout()
-{
-	if (!NotificationSlot) return;
-	NotificationSlot->SetAnchors(FAnchors(0.f, 1.f, 1.f, 1.f));
-	NotificationSlot->SetAlignment(FVector2D(0.5f, 1.f));
-	NotificationSlot->SetPosition(FVector2D(0.f, -100.f));
-	NotificationSlot->SetSize(FVector2D(1200.f, 80.f));
 
-	if (MessageText)
+void UGameNotificationWidget::ApplyNotificationFont(int32 InFontSize, int32 InOutlineSize)
+{
+	if (!MessageText) return;
+
+	FSlateFontInfo Font = MessageText->GetFont();
+	Font.Size = InFontSize;
+
+	if (NotificationFontObject)
 	{
-		FSlateFontInfo Font = MessageText->GetFont();
-		Font.Size = NormalFontSize;
-		Font.TypefaceFontName = (NotificationTypeface != NAME_None) ? NotificationTypeface : FName("Bold");
-		if (NotificationFontObject)
+		Font.FontObject = NotificationFontObject;
+
+		// If this is a Font Face asset, do NOT force a Typeface name like "Bold".
+		if (NotificationFontObject->IsA(UFontFace::StaticClass()))
 		{
-			Font.FontObject = NotificationFontObject;
+			Font.TypefaceFontName = NAME_None;
 		}
-		Font.OutlineSettings.OutlineSize = 1;
-		Font.OutlineSettings.OutlineColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.6f);
-		MessageText->SetFont(Font);
+		else
+		{
+			// Composite Font asset (UFont) can use a typeface name if you set one.
+			if (NotificationTypeface != NAME_None)
+			{
+				Font.TypefaceFontName = NotificationTypeface;
+			}
+			// else: keep whatever the current default is (don’t force "Bold")
+		}
 	}
+	else
+	{
+		// No custom font object; only override typeface if user explicitly set it.
+		if (NotificationTypeface != NAME_None)
+		{
+			Font.TypefaceFontName = NotificationTypeface;
+		}
+	}
+
+	Font.OutlineSettings.OutlineSize = InOutlineSize;
+	Font.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.f, 0.6f);
+	MessageText->SetFont(Font);
 }
 
-void UGameNotificationWidget::ApplyCenteredLayout()
+void UGameNotificationWidget::SetLayout(EGameNotificationLayout Layout)
 {
-	if (!NotificationSlot) return;
-	NotificationSlot->SetAnchors(FAnchors(0.f, 0.5f, 1.f, 0.5f));
-	NotificationSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-	NotificationSlot->SetPosition(FVector2D(0.f, 0.f));
-	NotificationSlot->SetSize(FVector2D(1200.f, 100.f));
+	ApplyLayout(Layout);
+}
 
-	if (MessageText)
+void UGameNotificationWidget::ApplyLayout(EGameNotificationLayout Layout)
+{
+	if (!NotificationSlot || !BackgroundBorder) return;
+
+	switch (Layout)
 	{
-		FSlateFontInfo Font = MessageText->GetFont();
-		Font.Size = CenteredFontSize;
-		Font.TypefaceFontName = (NotificationTypeface != NAME_None) ? NotificationTypeface : FName("Bold");
-		if (NotificationFontObject)
+	case EGameNotificationLayout::BottomCenter:
+		// Full width at bottom; content centered, no background. Text wraps to stay on screen.
+		NotificationSlot->SetAnchors(FAnchors(0.f, 1.f, 1.f, 1.f));
+		NotificationSlot->SetAlignment(FVector2D(0.5f, 1.f));
+		NotificationSlot->SetPosition(FVector2D(0.f, -100.f));
+		NotificationSlot->SetSize(FVector2D(0.f, 80.f));
+		BackgroundBorder->SetBrush(FSlateColorBrush(FLinearColor(0.f, 0.f, 0.f, 0.f)));
+		if (MessageText)
 		{
-			Font.FontObject = NotificationFontObject;
+			MessageText->SetJustification(ETextJustify::Center);
+			MessageText->SetWrapTextAt(700.f);
 		}
-		Font.OutlineSettings.OutlineSize = 2;
-		Font.OutlineSettings.OutlineColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.6f);
-		MessageText->SetFont(Font);
+		ApplyNotificationFont(NormalFontSize, 1);
+		break;
+	case EGameNotificationLayout::LeftCenter:
+		// Left aligned, vertically centered, black background (Tutorial / Night 1 only). Square corners.
+		NotificationSlot->SetAnchors(FAnchors(0.f, 0.5f, 0.f, 0.5f));
+		NotificationSlot->SetAlignment(FVector2D(0.f, 0.5f));
+		NotificationSlot->SetPosition(FVector2D(24.f, 0.f));
+		NotificationSlot->SetSize(FVector2D(520.f, 100.f));
+		BackgroundBorder->SetBrush(FSlateColorBrush(FLinearColor(0.f, 0.f, 0.f, 1.f)));
+		if (MessageText)
+		{
+			MessageText->SetJustification(ETextJustify::Left);
+			// MessageText->SetWrapTextAt(460.f);
+		}
+		ApplyNotificationFont(CenteredFontSize, 2);
+		break;
 	}
 }
 
@@ -129,23 +147,43 @@ void UGameNotificationWidget::Show(const FText& InText, float DisplayDuration)
 {
 	if (bIsCurrentlyShowing)
 	{
-		NotificationQueue.Add({InText, DisplayDuration, false});
+		NotificationQueue.Add({InText, DisplayDuration, EGameNotificationLayout::BottomCenter});
 		return;
 	}
-	ShowImmediate(InText, DisplayDuration, false);
+	ShowImmediate(InText, DisplayDuration, EGameNotificationLayout::BottomCenter);
 }
 
 void UGameNotificationWidget::ShowCentered(const FText& InText, float DisplayDuration)
 {
 	if (bIsCurrentlyShowing)
 	{
-		NotificationQueue.Add({InText, DisplayDuration, true});
+		NotificationQueue.Add({InText, DisplayDuration, EGameNotificationLayout::BottomCenter});
 		return;
 	}
-	ShowImmediate(InText, DisplayDuration, true);
+	ShowImmediate(InText, DisplayDuration, EGameNotificationLayout::BottomCenter);
 }
 
-void UGameNotificationWidget::ShowImmediate(const FText& InText, float DisplayDuration, bool bCentered)
+void UGameNotificationWidget::ShowCenteredNormal(const FText& InText, float DisplayDuration)
+{
+	if (bIsCurrentlyShowing)
+	{
+		NotificationQueue.Add({InText, DisplayDuration, EGameNotificationLayout::BottomCenter});
+		return;
+	}
+	ShowImmediate(InText, DisplayDuration, EGameNotificationLayout::BottomCenter);
+}
+
+void UGameNotificationWidget::ShowTutorialTitle(const FText& InText, float DisplayDuration)
+{
+	if (bIsCurrentlyShowing)
+	{
+		NotificationQueue.Add({InText, DisplayDuration, EGameNotificationLayout::LeftCenter});
+		return;
+	}
+	ShowImmediate(InText, DisplayDuration, EGameNotificationLayout::LeftCenter);
+}
+
+void UGameNotificationWidget::ShowImmediate(const FText& InText, float DisplayDuration, EGameNotificationLayout Layout)
 {
 	UWorld* World = GetWorld();
 	if (World)
@@ -153,14 +191,7 @@ void UGameNotificationWidget::ShowImmediate(const FText& InText, float DisplayDu
 		World->GetTimerManager().ClearTimer(DisplayTimerHandle);
 	}
 
-	if (bCentered)
-	{
-		ApplyCenteredLayout();
-	}
-	else
-	{
-		ApplyBottomLayout();
-	}
+	ApplyLayout(Layout);
 
 	if (!IsInViewport())
 	{
@@ -190,7 +221,7 @@ void UGameNotificationWidget::AdvanceQueue()
 	{
 		FPendingNotification Next = NotificationQueue[0];
 		NotificationQueue.RemoveAt(0);
-		ShowImmediate(Next.Text, Next.Duration, Next.bCentered);
+		ShowImmediate(Next.Text, Next.Duration, Next.Layout);
 	}
 }
 

@@ -348,6 +348,12 @@ void ABryceCharacter::ShowGameNotificationCentered(const FText& Text)
     GameNotificationInstance->ShowCentered(Text);
 }
 
+void ABryceCharacter::ShowGameNotificationTutorialTitle(const FText& Text, float DisplayDuration)
+{
+	if (!GameNotificationInstance) return;
+	GameNotificationInstance->ShowTutorialTitle(Text, DisplayDuration);
+}
+
 void ABryceCharacter::ShowGameNotificationOnce(FName Id, const FText& Text)
 {
     if (Id.IsNone() || ShownNotificationIds.Contains(Id)) return;

@@ -8,7 +8,16 @@ class UBorder;
 class UTextBlock;
 class UCanvasPanel;
 class UCanvasPanelSlot;
-class USlateBrushAsset;
+
+/** How the notification is positioned and styled. */
+UENUM(BlueprintType)
+enum class EGameNotificationLayout : uint8
+{
+	/** Bottom center of screen, no background. Default for most notifications. */
+	BottomCenter,
+	/** Left aligned, vertically centered, black background. Only for "Tutorial" and "Night 1" titles. */
+	LeftCenter
+};
 
 /** Game Notifications Widget */
 UCLASS()
@@ -24,18 +33,25 @@ public:
 	void ShowCentered(const FText& InText, float DisplayDuration = 5.f);
 
 	UFUNCTION(BlueprintCallable, Category = "Notification")
+	void ShowCenteredNormal(const FText& InText, float DisplayDuration = 5.f);
+
+	/** Left-aligned, vertically centered, black background. Use only for "Tutorial" and "Night 1" titles. */
+	UFUNCTION(BlueprintCallable, Category = "Notification")
+	void ShowTutorialTitle(const FText& InText, float DisplayDuration = 5.f);
+
+	UFUNCTION(BlueprintCallable, Category = "Notification")
 	void Hide();
 	
-	UPROPERTY(EditDefaultsOnly, Category="Fonts")
+	UPROPERTY(EditDefaultsOnly, Category="Fonts", meta=(AllowedClasses="Font,FontFace"))
 	TObjectPtr<UObject> NotificationFontObject = nullptr;
 
 	UPROPERTY(EditDefaultsOnly, Category="Fonts")
 	FName NotificationTypeface = NAME_None;
 
-	/** Optional brush asset for the notification background (e.g. DHF_Story_Brush). If set, used instead of the default rounded box. */
-	UPROPERTY(EditDefaultsOnly, Category = "Appearance")
-	TObjectPtr<USlateBrushAsset> NotificationBackgroundBrush = nullptr;
-	
+	/** Set layout/position style. Default is BottomCenter (no background); center layouts use black background. */
+	UFUNCTION(BlueprintCallable, Category = "Notification")
+	void SetLayout(EGameNotificationLayout Layout);
+
 	void TextBuffer();
 
 protected:
@@ -44,29 +60,29 @@ protected:
 
 	UFUNCTION() void OnDisplayTimerElapsed();
 
-	void ApplyBottomLayout();
-	void ApplyCenteredLayout();
-
+	void ApplyLayout(EGameNotificationLayout Layout);
+	void ApplyNotificationFont(int32 InFontSize, int32 InOutlineSize);
+	
 	UPROPERTY() UCanvasPanel* RootCanvas = nullptr;
 	UPROPERTY() UBorder* BackgroundBorder = nullptr;
 	UPROPERTY() UTextBlock* MessageText = nullptr;
 	UCanvasPanelSlot* NotificationSlot = nullptr;
 	FTimerHandle DisplayTimerHandle;
 
-	int32 NormalFontSize = 20;
-	int32 CenteredFontSize = 38;
+	int32 NormalFontSize = 48;
+	int32 CenteredFontSize = 48;
 
 private:
 	struct FPendingNotification
 	{
 		FText Text;
 		float Duration;
-		bool bCentered;
+		EGameNotificationLayout Layout;
 	};
 
 	TArray<FPendingNotification> NotificationQueue;
 	bool bIsCurrentlyShowing = false;
 
-	void ShowImmediate(const FText& InText, float DisplayDuration, bool bCentered);
+	void ShowImmediate(const FText& InText, float DisplayDuration, EGameNotificationLayout Layout);
 	void AdvanceQueue();
 };
