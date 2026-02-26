@@ -24,6 +24,8 @@ void UNight1Scenario::StartScenario()
 	
 	bFirstSpawnScheduled = false;
 	bJumpscareFirstSpawnScheduled = false;
+	bRadarSpawnQueued = false;
+	bJumpscareSpawnQueued = false;
 	ActiveRadarEnemy = nullptr;
 	ActiveJumpscareEnemy = nullptr;
 	LocalWorld->GetTimerManager().ClearTimer(RadarSpawnTimerHandle);
@@ -32,6 +34,7 @@ void UNight1Scenario::StartScenario()
 	LocalWorld->GetTimerManager().ClearTimer(JumpscareApproachTimerHandle);
 
 	BindClock();
+	BindResting();
 
 	UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Started"));
 }
@@ -47,6 +50,7 @@ void UNight1Scenario::ShutdownScenario()
 		LocalWorld->GetTimerManager().ClearTimer(JumpscareApproachTimerHandle);
 	}
 
+	UnbindResting();
 	UnbindClock();
 
 	if (ActiveRadarEnemy.IsValid())
@@ -81,6 +85,43 @@ void UNight1Scenario::UnbindClock()
 	if (UElapsedTimeCounter* Counter = GetTimeCounter())
 	{
 		Counter->OnNightTimeUpdated.RemoveAll(this);
+	}
+}
+
+void UNight1Scenario::BindResting()
+{
+	if (ABryceCharacter* LocalPlayer = GetPlayer())
+	{
+		LocalPlayer->OnRestingStateChanged.AddUObject(this, &UNight1Scenario::HandlePlayerRestingChanged);
+	}
+}
+
+void UNight1Scenario::UnbindResting()
+{
+	if (ABryceCharacter* LocalPlayer = GetPlayer())
+	{
+		LocalPlayer->OnRestingStateChanged.RemoveAll(this);
+	}
+}
+
+void UNight1Scenario::HandlePlayerRestingChanged(bool bIsResting)
+{
+	// queue enemy when done resting
+	if (bIsResting)
+	{
+		return;
+	}
+
+	if (bRadarSpawnQueued)
+	{
+		bRadarSpawnQueued = false;
+		SpawnRadarEnemy();
+	}
+
+	if (bJumpscareSpawnQueued)
+	{
+		bJumpscareSpawnQueued = false;
+		SpawnJumpscareEnemy();
 	}
 }
 
@@ -199,6 +240,14 @@ void UNight1Scenario::SpawnRadarEnemy()
 		return;
 	}
 
+	// dont spawn when resting
+	if (LocalPlayer && LocalPlayer->IsResting())
+	{
+		bRadarSpawnQueued = true;
+		UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Radar spawn queued (player resting)."));
+		return;
+	}
+
 
 	if (!LocalWorld || !LocalPlayer)
 	{
@@ -294,6 +343,14 @@ void UNight1Scenario::SpawnJumpscareEnemy()
 	if (LocalPlayer && LocalPlayer->IsTutorialActive())
 	{
 		ScheduleNextJumpscareSpawn(false);
+		return;
+	}
+
+	// dont spawn enemy when resting
+	if (LocalPlayer && LocalPlayer->IsResting())
+	{
+		bJumpscareSpawnQueued = true;
+		UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Jumpscare spawn queued (player resting)."));
 		return;
 	}
 

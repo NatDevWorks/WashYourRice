@@ -122,6 +122,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void ApplySanityDelta(float Delta);
 
+	UFUNCTION(BlueprintCallable, Category="Sanity")
+	bool IsSanityDepleted() const;
+
+
+	// bed rest
+	UFUNCTION(BlueprintCallable, Category="Sanity|Rest")
+	bool IsResting() const { return bIsResting; }
+
+	UFUNCTION(BlueprintCallable, Category="Sanity|Rest")	void BeginResting(float MinRecoverPerSecond, float MaxRecoverPerSecond, float TickIntervalSeconds = 1.0f);
+
+	UFUNCTION(BlueprintCallable, Category="Sanity|Rest")	void EndResting();
+
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnRestingStateChanged, bool /*bIsResting*/);
+	FOnRestingStateChanged OnRestingStateChanged;
+
+
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<class UPauseMenuWidget> PauseMenuClass;
 
@@ -457,8 +473,29 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Sanity|Computer", meta=(ClampMin="0", ClampMax="1"))
 	float SanityForceCloseComputerThreshold = 0.15f;
 
+	// natural sanity drain
+	UPROPERTY(EditAnywhere, Category="Sanity|PassiveDrain")	bool bEnableNaturalSanityDrain = true;
+	UPROPERTY(EditAnywhere, Category="Sanity|PassiveDrain", meta=(ClampMin="0.0"))	float NaturalSanityDrainStartPerSecond = 0.02f;
+	UPROPERTY(EditAnywhere, Category="Sanity|PassiveDrain", meta=(ClampMin="0.0"))	float NaturalSanityDrainEndPerSecond = 0.12f;
+	UPROPERTY(EditAnywhere, Category="Sanity|PassiveDrain", meta=(ClampMin="0.0"))	float NaturalSanityDrainJitterPerSecond = 0.02f;
+	UPROPERTY(EditAnywhere, Category="Sanity|PassiveDrain", meta=(ClampMin="0.1"))	float NaturalSanityDrainUpdateIntervalSeconds = 4.0f;
+
+
 	FTimerHandle SanityBarTemporaryShowTimerHandle;
+
+	// runtime state for natural drain
+	bool bSanityNightActive = false;
+	float NaturalDrainUpdateAccumSeconds = 0.f;
+
+	// bed resting state
+	bool bIsResting = false;
+
 	void HideSanityBarAfterPuzzleFeedback();
+
+	void UpdateNaturalSanityDrain(float DeltaSeconds);
+	FString GetInteractKeyName() const;
+	bool HasAnyActiveEnemyActors() const;
+
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<class UHallucinationWidget> HallucinationWidgetClass;

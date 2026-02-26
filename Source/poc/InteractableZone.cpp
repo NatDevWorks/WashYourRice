@@ -46,7 +46,7 @@ AInteractableZone::AInteractableZone()
     PromptText->SetText(FText::FromString(TEXT("Press E.")));
     PromptText->SetTextRenderColor(FColor::Red);   
     PromptText->SetHiddenInGame(true);
-    
+
     PromptText->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     PromptText->SetGenerateOverlapEvents(false);
 }
@@ -69,6 +69,14 @@ void AInteractableZone::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* 
         if (APlayerController* PC = Cast<APlayerController>(Char->GetController()))
         {
             PromptText->SetHiddenInGame(false);
+
+				// update prompt based on zone type
+				if (PromptText)
+				{
+					const bool bBedZone = (ZoneType == EInteractableZoneType::BedRest) || (!ComputerWidgetClass);
+					PromptText->SetText(bBedZone ? FText::FromString(TEXT("Press E to Rest.")) : FText::FromString(TEXT("Press E.")));
+				}
+
             
             TriggerBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 
@@ -91,6 +99,16 @@ void AInteractableZone::OnOverlapEnd(UPrimitiveComponent* Overlapped, AActor* Ot
         if (APlayerController* PC = Cast<APlayerController>(Char->GetController()))
         {
             PromptText->SetHiddenInGame(true);
+
+			// cancel resting when moving out of zone
+			if (ABryceCharacter* BC = Cast<ABryceCharacter>(PC->GetPawn()))
+			{
+				const bool bBedZone = (ZoneType == EInteractableZoneType::BedRest) || (!ComputerWidgetClass);
+				if (bBedZone && BC->IsResting())
+				{
+					BC->EndResting();
+				}
+			}
 
             if (ActiveWidget)
             {
@@ -149,16 +167,50 @@ void AInteractableZone::OnInteract()
     APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
     if (!PC) return;
 
+    ABryceCharacter* BC = Cast<ABryceCharacter>(PC->GetPawn());
+
+    // treat as bed zone
+    const bool bBedZone = (ZoneType == EInteractableZoneType::BedRest) || (!ComputerWidgetClass);
+
+    if (bBedZone)
+    {
+        if (!BC) return;
+
+        if (BC->IsResting())
+        {
+            BC->EndResting();
+        }
+        else
+        {
+            BC->BeginResting(BedRecoverMinPerSecond, BedRecoverMaxPerSecond, BedRecoverTickIntervalSeconds);
+        }
+        return;
+    }
+
+    // Computer zone behavior
     if (!ActiveWidget)
     {
-        if (ABryceCharacter* BC = Cast<ABryceCharacter>(PC->GetPawn()))
+        if (BC)
         {
             if (BC->IsComputerLockedByTutorial())
             {
                 return;
             }
+
+            // Can't use the computer if sanity is fully depleted
+            if (BC->IsSanityDepleted())
+            {
+                BC->ShowGameNotification(FText::FromString(TEXT("You're too unstable to use the computer.")));
+                return;
+            }
         }
-        if (!ComputerWidgetClass) { SCREEN("Zone: ComputerWidgetClass NOT set", FColor::Red); return; }
+
+        if (!ComputerWidgetClass)
+        {
+            SCREEN("Zone: ComputerWidgetClass NOT set", FColor::Red);
+            return;
+        }
+
         OpenUI(PC);
         SCREEN("Zone: UI OPENED", FColor::Green);
     }
@@ -168,6 +220,7 @@ void AInteractableZone::OnInteract()
         SCREEN("Zone: UI CLOSED", FColor::Yellow);
     }
 }
+
 
 void AInteractableZone::OpenUI(APlayerController* PC)
 {
@@ -287,6 +340,13 @@ void AInteractableZone::BeginPlay()
             {
                 PromptText->SetHiddenInGame(false);
                 TriggerBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+
+					if (PromptText)
+					{
+						const bool bBedZone = (ZoneType == EInteractableZoneType::BedRest) || (!ComputerWidgetClass);
+						PromptText->SetText(bBedZone ? FText::FromString(TEXT("Press E to Rest.")) : FText::FromString(TEXT("Press E.")));
+					}
+
 
                 EnableInput(PC);
                 if (InputComponent)

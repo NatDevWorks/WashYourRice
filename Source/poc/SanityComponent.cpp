@@ -47,6 +47,22 @@ void USanityComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 			ApplySanityDelta(-TotalDrain * DeltaTime);
 		}
 	}
+
+	// resting regen (bed)
+	if (bRestingActive && RestRecoverTickIntervalSeconds > 0.f)
+	{
+		RestRecoverAccumSeconds += DeltaTime;
+		const float Interval = FMath::Max(0.01f, RestRecoverTickIntervalSeconds);
+		while (RestRecoverAccumSeconds >= Interval)
+		{
+			RestRecoverAccumSeconds -= Interval;
+			const float MinRate = FMath::Max(0.f, RestRecoverMinPerSecond);
+			const float MaxRate = FMath::Max(MinRate, RestRecoverMaxPerSecond);
+			const float Rate = FMath::FRandRange(MinRate, MaxRate);
+			ApplySanityDelta(Rate * Interval);
+		}
+	}
+
 }
 
 void USanityComponent::ApplySanityDelta(float Delta)
@@ -67,6 +83,22 @@ void USanityComponent::SetPersistentDrainActive(bool bActive, float DrainPerSeco
 	if (DrainPerSecond > 0.f)
 	{
 		ActiveDrainPerSecond = DrainPerSecond;
+	}
+}
+
+void USanityComponent::SetRestingActive(bool bActive, float MinRecoverPerSecond, float MaxRecoverPerSecond, float TickIntervalSeconds)
+{
+	bRestingActive = bActive;
+	if (bRestingActive)
+	{
+		RestRecoverMinPerSecond = FMath::Max(0.f, MinRecoverPerSecond);
+		RestRecoverMaxPerSecond = FMath::Max(RestRecoverMinPerSecond, MaxRecoverPerSecond);
+		RestRecoverTickIntervalSeconds = FMath::Max(0.01f, TickIntervalSeconds);
+		RestRecoverAccumSeconds = 0.f;
+	}
+	else
+	{
+		RestRecoverAccumSeconds = 0.f;
 	}
 }
 

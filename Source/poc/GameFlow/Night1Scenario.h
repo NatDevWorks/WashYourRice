@@ -20,6 +20,10 @@ public:
 private:
 	void BindClock();
 	void UnbindClock();
+	void BindResting();
+	void UnbindResting();
+	void HandlePlayerRestingChanged(bool bIsResting);
+
 	void HandleNightTimeUpdated(float ElapsedSeconds, float Progress, int32 HourIndex, int32 Hour24);
 
 	bool HasReachedStartTime(int32 Hour24, int32 Minute, int32 StartHour24, int32 StartMinute) const;
@@ -37,6 +41,10 @@ private:
 
 	TWeakObjectPtr<ARadarEnemy> ActiveRadarEnemy;
 
+	// if a spawn timer fires while the player is resting, we queue the spawn until they wake up
+	bool bRadarSpawnQueued = false;
+
+
 	// jumpscare enemy
 	void ScheduleNextJumpscareSpawn(bool bFirst);
 	void SpawnJumpscareEnemy();
@@ -49,4 +57,6 @@ private:
 	FTimerHandle JumpscareSpawnTimerHandle;
 	FTimerHandle JumpscareApproachTimerHandle;
 	TWeakObjectPtr<AJumpscareEnemy> ActiveJumpscareEnemy;
+	bool bJumpscareSpawnQueued = false;
+
 };
