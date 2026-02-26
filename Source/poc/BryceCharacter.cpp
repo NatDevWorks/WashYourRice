@@ -1181,6 +1181,10 @@ void ABryceCharacter::OnNightStarted(int32 NightNumber)
     if (bTutorialRequested && TutorialSequence)
     {
         bTutorialRequested = false;
+        if (Inventory->Has(BrokenFlashlightItemId, 1))
+        {
+            Inventory->Remove(BrokenFlashlightItemId, 1);
+        }
         TutorialSequence->ForceStart();
     }
 

@@ -205,7 +205,7 @@ void UTutorialSequence::StartStepWASDPrompt()
 {
 	bFullyLockedByTutorial = false;
 	bWaitingForWASD = true;
-	ShowTutorialPrompt(FText::FromString(TEXT("To look around use wasd")));
+	ShowTutorialPrompt(FText::FromString(TEXT("To look around use WASD.")));
 }
 
 void UTutorialSequence::HandleWASDPressed()
@@ -255,7 +255,7 @@ void UTutorialSequence::HandleInventoryOpened()
 	HideGameNotification();
 
 	ShowTutorialPrompt(FText::FromString(
-		TEXT("You can combine items to make new items, combine the plastic and the circuit.\n(1 circuit + 1 plastic = 1 hard-drive)")
+		TEXT("You can combine items, combine the plastic and the circuit.\n(1 circuit + 1 plastic = 1 hard-drive)")
 	));
 }
 

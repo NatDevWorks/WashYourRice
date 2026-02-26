@@ -69,7 +69,7 @@ protected:
 	UCanvasPanelSlot* NotificationSlot = nullptr;
 	FTimerHandle DisplayTimerHandle;
 
-	int32 NormalFontSize = 48;
+	int32 NormalFontSize = 24;
 	int32 CenteredFontSize = 48;
 
 private:
