@@ -7,10 +7,40 @@
 
 ALoadingGameMode::ALoadingGameMode()
 {
-	static ConstructorHelpers::FClassFinder<UUserWidget> LoadingWidgetBP(TEXT("/Game/Widgets/WBP_Loading"));
-	if (LoadingWidgetBP.Succeeded())
+
+	struct FCandidate
 	{
-		LoadingWidgetClass = LoadingWidgetBP.Class;
+		const TCHAR* Path;
+	};
+	static const FCandidate Candidates[] =
+	{
+		// Old location
+		{ TEXT("/Game/Widgets/WBP_Loading") },
+		// Common newer locations
+		{ TEXT("/Game/Ui/UserInterface/WBP_Loading") },
+		{ TEXT("/Game/Ui/UserInterface/WBP_LoadingScreen") },
+		{ TEXT("/Game/UI/UserInterface/WBP_Loading") },
+		{ TEXT("/Game/UI/UserInterface/WBP_LoadingScreen") },
+	};
+
+	for (const FCandidate& C : Candidates)
+	{
+		if (LoadingWidgetClass)
+		{
+			break;
+		}
+		ConstructorHelpers::FClassFinder<UUserWidget> Finder(C.Path);
+		if (Finder.Succeeded())
+		{
+			LoadingWidgetClass = Finder.Class;
+			UE_LOG(LogTemp, Log, TEXT("[LoadingGameMode] Resolved Loading widget: %s"), C.Path);
+			break;
+		}
+	}
+
+	if (!LoadingWidgetClass)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[LoadingGameMode] Could not resolve loading widget class. Set LoadingWidgetClass in a BP child of LoadingGameMode."));
 	}
 }
 
@@ -31,6 +61,15 @@ void ALoadingGameMode::BeginPlay()
 		if (LoadingWidgetInstance)
 		{
 			LoadingWidgetInstance->AddToViewport(9999);
+			UE_LOG(LogTemp, Log, TEXT("[LoadingGameMode] Loading widget added to viewport."));
 		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[LoadingGameMode] Failed to create loading widget instance."));
+		}
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[LoadingGameMode] LoadingWidgetClass is null; black screen likely. Fix by assigning widget class in the LoadingScreen map's GameMode (or BP child)."));
 	}
 }

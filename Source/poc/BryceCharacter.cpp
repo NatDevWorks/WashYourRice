@@ -12,6 +12,8 @@
 #include "Engine/Engine.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/InputSettings.h"
+#include "EngineUtils.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -483,10 +485,10 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     */
 }
 
-void ABryceCharacter::KeyW(bool P){ if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bW=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
-void ABryceCharacter::KeyA(bool P){ if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bA=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
-void ABryceCharacter::KeyS(bool P){ if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bS=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
-void ABryceCharacter::KeyD(bool P){ if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bD=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
+void ABryceCharacter::KeyW(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bW=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
+void ABryceCharacter::KeyA(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bA=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
+void ABryceCharacter::KeyS(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bS=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
+void ABryceCharacter::KeyD(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bD=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
 
 void ABryceCharacter::FaceForwardPressed(){ KeyW(true); }
 void ABryceCharacter::FaceForwardReleased(){ if (bRequireKeyRepress) bRequireKeyRepress=false; bW=false; }
@@ -745,6 +747,11 @@ void ABryceCharacter::ClickInteract()
 		return;
 	}
 
+	if (bIsResting)
+	{
+		return;
+	}
+
     if (APlayerController* PC = Cast<APlayerController>(GetController()))
     {
         PC->bShowMouseCursor = false;
@@ -866,6 +873,12 @@ void ABryceCharacter::InteractPressed()
 {
     SCREEN("Interact pressed", FColor::Yellow);
 
+	if (bIsResting)
+	{
+		EndResting();
+		return;
+	}
+
     if (bIsInventoryOpen)
         return;
     
@@ -930,6 +943,11 @@ void ABryceCharacter::InteractPressed()
 
 void ABryceCharacter::CancelMove()
 {
+	if (bIsResting)
+	{
+		return;
+	}
+
     bMoving = false;
 }
 
@@ -1165,7 +1183,15 @@ void ABryceCharacter::OnNightStarted(int32 NightNumber)
         TutorialSequence->PauseGameSystems();
     }
 
-    UE_LOG(LogTemp, Log, TEXT("[Night] Started Night %d"), NightNumber);
+    // Start natural sanity drain driver for the night (drain only runs while the night clock is running)
+	bSanityNightActive = true;
+	NaturalDrainUpdateAccumSeconds = NaturalSanityDrainUpdateIntervalSeconds; // force an immediate rate update
+	if (SanityComponent)
+	{
+		SanityComponent->SetPersistentDrainActive(true);
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Night] Started Night %d"), NightNumber);
 }
 
 
@@ -1323,6 +1349,15 @@ void ABryceCharacter::Tick(float DT)
 	}
 #endif
     UpdateFlashlightEnemyCheck(DT);
+
+	UpdateNaturalSanityDrain(DT);
+	if (bIsResting)
+	{
+		// prevent click-move drift while resting
+		bMoving = false;
+		PendingPickup = nullptr;
+	}
+
 
 
     const bool WantCursor =
@@ -1483,6 +1518,7 @@ void ABryceCharacter::OnLookUp(float AxisValue)
 
 void ABryceCharacter::ToggleInventory()
 {
+	if (bIsResting) return;
     if (ComputerUI.IsOpen())
     {
         return;
@@ -1504,6 +1540,7 @@ void ABryceCharacter::ToggleInventory()
 
 void ABryceCharacter::TogglePhone()
 {
+	if (bIsResting) return;
     if (!bIsPhoneOpen && bIsInventoryOpen)
     {
         return;
@@ -1715,6 +1752,152 @@ void ABryceCharacter::ApplySanityDelta(float Delta)
     {
         SanityComponent->ApplySanityDelta(Delta);
     }
+}
+
+bool ABryceCharacter::IsSanityDepleted() const
+{
+	return SanityComponent && SanityComponent->CurrentSanity <= 0.f;
+}
+
+void ABryceCharacter::BeginResting(float MinRecoverPerSecond, float MaxRecoverPerSecond, float TickIntervalSeconds)
+{
+	if (bIsResting)	return;
+	if (!SanityComponent)	return;
+	if (TutorialSequence && TutorialSequence->IsFullyLocked())	return;
+
+	// don't allow player to dodge enemies with bed
+	if (HasAnyActiveEnemyActors())
+	{
+		ShowGameNotification(FText::FromString(TEXT("Can't rest right now.")));
+		return;
+	}
+
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	// ui close check
+	if (bIsPauseMenuOpen)	ClosePauseMenu();
+	if (bIsInventoryOpen)	CloseInventoryApp(PC);
+	if (bIsRadarOpen)	CloseRadarUI(PC);
+	if (ComputerUI.IsOpen())	OnRequestForceCloseComputer.Broadcast();
+	ForceCloseNonPausedUIForEnemyAttack(true);
+
+	// stop movement
+	bMoving = false;
+	bW = bA = bS = bD = false;
+	PendingPickup = nullptr;
+
+	bIsResting = true;
+	bIsInvulnerable = true;
+
+	SanityComponent->SetRestingActive(true, MinRecoverPerSecond, MaxRecoverPerSecond, TickIntervalSeconds);
+	
+	if (GameNotificationInstance)
+	{
+		const FString KeyName = GetInteractKeyName();
+		const FString Msg = FString::Printf(TEXT("Resting... Press %s to wake up."), *KeyName);
+		GameNotificationInstance->ShowCentered(FText::FromString(Msg), 0.f);
+	}
+
+	OnRestingStateChanged.Broadcast(true);
+}
+
+void ABryceCharacter::EndResting()
+{
+	if (!bIsResting)	return;
+
+	bIsResting = false;
+	bIsInvulnerable = false;
+
+	if (SanityComponent)
+	{
+		SanityComponent->SetRestingActive(false);
+	}
+
+	if (GameNotificationInstance)
+	{
+		GameNotificationInstance->Hide();
+	}
+
+	OnRestingStateChanged.Broadcast(false);
+}
+
+void ABryceCharacter::UpdateNaturalSanityDrain(float DeltaSeconds)
+{
+	if (!bSanityNightActive || !SanityComponent)
+	{
+		return;
+	}
+	if (bIsResting)
+	{
+		SanityComponent->PassiveDrainPerSecond = 0.f;
+		return;
+	}
+	UElapsedTimeCounter* Counter = TimeCounter();
+	const bool bClockRunning = Counter && Counter->IsRunning();
+
+// pause drain in bed
+	SanityComponent->SetPersistentDrainActive(true);
+
+	if (!bEnableNaturalSanityDrain || !bClockRunning)
+	{
+		SanityComponent->PassiveDrainPerSecond = 0.f;
+		return;
+	}
+
+	NaturalDrainUpdateAccumSeconds += DeltaSeconds;
+	if (NaturalDrainUpdateAccumSeconds < FMath::Max(0.1f, NaturalSanityDrainUpdateIntervalSeconds))
+	{
+		return;
+	}
+	NaturalDrainUpdateAccumSeconds = 0.f;
+
+	const float Progress = Counter ? Counter->GetProgress() : 0.f;
+	float Rate = FMath::Lerp(NaturalSanityDrainStartPerSecond, NaturalSanityDrainEndPerSecond, Progress);
+	if (NaturalSanityDrainJitterPerSecond > 0.f)
+	{
+		Rate += FMath::FRandRange(-NaturalSanityDrainJitterPerSecond, NaturalSanityDrainJitterPerSecond);
+	}
+	Rate = FMath::Max(0.f, Rate);
+	SanityComponent->PassiveDrainPerSecond = Rate;
+}
+
+FString ABryceCharacter::GetInteractKeyName() const
+{
+	const UInputSettings* Settings = UInputSettings::GetInputSettings();
+	if (!Settings)
+	{
+		return TEXT("E");
+	}
+	TArray<FInputActionKeyMapping> Mappings;
+	Settings->GetActionMappingByName(TEXT("Interact"), Mappings);
+	if (Mappings.Num() > 0)
+	{
+		return Mappings[0].Key.GetDisplayName().ToString();
+	}
+	return TEXT("E");
+}
+
+bool ABryceCharacter::HasAnyActiveEnemyActors() const
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	for (TActorIterator<ARadarEnemy> It(World); It; ++It)
+	{
+		if (IsValid(*It))
+		{
+			return true;
+		}
+	}
+	for (TActorIterator<AJumpscareEnemy> It(World); It; ++It)
+	{
+		if (IsValid(*It))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void ABryceCharacter::HandleInventoryChanged()

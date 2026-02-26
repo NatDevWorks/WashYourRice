@@ -11,6 +11,13 @@ class UUserWidget;
 class APlayerController;
 class UComputerWidget;
 
+UENUM(BlueprintType)
+enum class EInteractableZoneType : uint8
+{
+	Computer UMETA(DisplayName="Computer"),
+	BedRest  UMETA(DisplayName="Bed Rest")
+};
+
 UCLASS()
 class POC_API AInteractableZone : public AActor
 {
@@ -46,6 +53,19 @@ protected:
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="UI", meta=(AllowPrivateAccess="true"))
 	TSubclassOf<UComputerWidget> ComputerWidgetClass;
+
+	// zone
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Zone")
+	EInteractableZoneType ZoneType = EInteractableZoneType::Computer;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Bed Rest", meta=(ClampMin="0.0"))
+	float BedRecoverMinPerSecond = 2.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Bed Rest", meta=(ClampMin="0.0"))
+	float BedRecoverMaxPerSecond = 4.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Bed Rest", meta=(ClampMin="0.05"))
+	float BedRecoverTickIntervalSeconds = 1.0f;
 
 	UPROPERTY()
 	TObjectPtr<UComputerWidget> ActiveWidget = nullptr;

@@ -78,6 +78,12 @@ public:
 	//enable/disable persistent drain
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void SetPersistentDrainActive(bool bActive, float DrainPerSecond = 0.f);
+	
+	UFUNCTION(BlueprintCallable, Category="Sanity")
+	void SetRestingActive(bool bActive, float MinRecoverPerSecond = 0.f, float MaxRecoverPerSecond = 0.f, float TickIntervalSeconds = 1.0f);
+
+	UFUNCTION(BlueprintCallable, Category="Sanity")	bool IsRestingActive() const { return bRestingActive; }
+
 
 	//get current state
 	UFUNCTION(BlueprintCallable, Category="Sanity")
@@ -94,6 +100,23 @@ protected:
 	//is persistent drain is active
 	UPROPERTY()
 	bool bPersistentDrainActive;
+
+	// bed resting regen
+	UPROPERTY()
+	bool bRestingActive = false;
+
+	UPROPERTY()
+	float RestRecoverMinPerSecond = 0.f;
+
+	UPROPERTY()
+	float RestRecoverMaxPerSecond = 0.f;
+
+	UPROPERTY()
+	float RestRecoverTickIntervalSeconds = 1.0f;
+
+	UPROPERTY()
+	float RestRecoverAccumSeconds = 0.f;
+
 
 	//additional drain per sec persistent drain is up
 	UPROPERTY()
