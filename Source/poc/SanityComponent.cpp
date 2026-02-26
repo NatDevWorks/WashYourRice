@@ -1,7 +1,14 @@
 //IC-SC.cpp
 #include "SanityComponent.h"
+
+#include "Blueprint/UserWidget.h"
+#include "HallucinationWidget.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 #include "TimerManager.h"
-#include "Engine/World.h" //Engine.h
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
 
 USanityComponent::USanityComponent()
 {
@@ -15,22 +22,38 @@ USanityComponent::USanityComponent()
 	UnstableThreshold = 0.45f;
 	BrokenThreshold = 0.15f;
 
-	BaseHallucinationInterval = 8.0f; //avg interval in stable state
+	BaseHallucinationInterval = 8.0f; // legacy
 
 	CurrentState = ESanityState::Stable;
 	bPersistentDrainActive = false;
 	ActiveDrainPerSecond = 0.f;
+
+	bHallucinationsEnabled = true;
+	ActiveHallucinationTierIndex = INDEX_NONE;
+
+	// Default tier at 50% sanity. Populate the lists in the editor/blueprint.
+	if (HallucinationTiers.Num() == 0)
+	{
+		FHallucinationTier Tier;
+		Tier.TriggerAtOrBelowSanityFraction = 0.5f;
+		Tier.TriggerChancePerAttempt = 0.5f;
+		Tier.MinSecondsBetweenAttempts = 8.0f;
+		Tier.MaxSecondsBetweenAttempts = 16.0f;
+		Tier.AuditoryRollProbability = 0.5f;
+		HallucinationTiers.Add(Tier);
+	}
 }
 
 void USanityComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	//ensure sane bounds
+	// ensure sane bounds
 	CurrentSanity = FMath::Clamp(CurrentSanity, 0.f, MaxSanity);
 	UpdateState();
 
-	//hallucination timer
+	// schedule hallucinations if tier is active
+	ActiveHallucinationTierIndex = FindBestHallucinationTierIndex(GetSanityFraction());
 	ScheduleNextHallucination();
 }
 
@@ -38,7 +61,7 @@ void USanityComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	//consitant drain if active
+	// consistent drain if active
 	if (bPersistentDrainActive)
 	{
 		const float TotalDrain = PassiveDrainPerSecond + ActiveDrainPerSecond;
@@ -62,7 +85,6 @@ void USanityComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 			ApplySanityDelta(Rate * Interval);
 		}
 	}
-
 }
 
 void USanityComponent::ApplySanityDelta(float Delta)
@@ -74,6 +96,20 @@ void USanityComponent::ApplySanityDelta(float Delta)
 	{
 		OnSanityChanged.Broadcast(CurrentSanity);
 		UpdateState();
+
+		// sanity changes can cross hallucination tier boundaries without changing state
+		const int32 NewTierIdx = FindBestHallucinationTierIndex(GetSanityFraction());
+		if (NewTierIdx != ActiveHallucinationTierIndex)
+		{
+			ActiveHallucinationTierIndex = NewTierIdx;
+			ScheduleNextHallucination();
+
+			// if we climbed above all tiers, clear any active overlay
+			if (ActiveHallucinationTierIndex == INDEX_NONE)
+			{
+				ClearActiveVisual();
+			}
+		}
 	}
 }
 
@@ -128,10 +164,33 @@ void USanityComponent::UpdateState()
 	{
 		CurrentState = NewState;
 		OnSanityStateChanged.Broadcast(CurrentState);
-
-		//broken/unstable-> more freq hallucinations
-		ScheduleNextHallucination();
 	}
+}
+
+int32 USanityComponent::FindBestHallucinationTierIndex(float SanityFrac) const
+{
+	if (!bHallucinationsEnabled)
+	{
+		return INDEX_NONE;
+	}
+
+	int32 BestIdx = INDEX_NONE;
+	float BestThreshold = 0.f;
+
+	for (int32 i = 0; i < HallucinationTiers.Num(); ++i)
+	{
+		const float Threshold = FMath::Clamp(HallucinationTiers[i].TriggerAtOrBelowSanityFraction, 0.f, 1.f);
+		if (SanityFrac <= Threshold)
+		{
+			if (BestIdx == INDEX_NONE || Threshold < BestThreshold)
+			{
+				BestIdx = i;
+				BestThreshold = Threshold;
+			}
+		}
+	}
+
+	return BestIdx;
 }
 
 void USanityComponent::ScheduleNextHallucination()
@@ -142,44 +201,224 @@ void USanityComponent::ScheduleNextHallucination()
 		return;
 	}
 
-	//cancel timer
 	World->GetTimerManager().ClearTimer(HallucinationTimerHandle);
 
-	//multiplier deps on players state
-	float Mult = 1.f;
-	switch (CurrentState)
+	if (!bHallucinationsEnabled || ActiveHallucinationTierIndex == INDEX_NONE)
 	{
-	case ESanityState::Stable:   Mult = 1.0f; break;
-	case ESanityState::Shaken:   Mult = 0.7f; break;
-	case ESanityState::Unstable: Mult = 0.45f; break;
-	case ESanityState::Broken:   Mult = 0.2f; break;
+		return;
 	}
 
-	float NextInterval = FMath::Max(0.25f, BaseHallucinationInterval * Mult);
-	World->GetTimerManager().SetTimer(HallucinationTimerHandle, this, &USanityComponent::MaybeTriggerHallucination, NextInterval, false);
+	if (!HallucinationTiers.IsValidIndex(ActiveHallucinationTierIndex))
+	{
+		ActiveHallucinationTierIndex = INDEX_NONE;
+		return;
+	}
+
+	const FHallucinationTier& Tier = HallucinationTiers[ActiveHallucinationTierIndex];
+
+	const float MinDelay = FMath::Max(0.1f, Tier.MinSecondsBetweenAttempts);
+	const float MaxDelay = FMath::Max(MinDelay, Tier.MaxSecondsBetweenAttempts);
+	const float NextDelay = FMath::FRandRange(MinDelay, MaxDelay);
+
+	World->GetTimerManager().SetTimer(HallucinationTimerHandle, this, &USanityComponent::MaybeTriggerHallucination, NextDelay, false);
 }
 
 void USanityComponent::MaybeTriggerHallucination()
 {
-	float Chance = 0.0f;
-	switch (CurrentState)
+	// tier eval
+	ActiveHallucinationTierIndex = FindBestHallucinationTierIndex(GetSanityFraction());
+
+	if (!bHallucinationsEnabled || ActiveHallucinationTierIndex == INDEX_NONE)
 	{
-	case ESanityState::Stable:   Chance = 0.0f; break;
-	case ESanityState::Shaken:   Chance = 0.3f; break;
-	case ESanityState::Unstable: Chance = 0.6f; break;
-	case ESanityState::Broken:   Chance = 0.95f; break;
+		ScheduleNextHallucination();
+		return;
 	}
 
-//randomly apply a small bit of sanity loss
-	if (FMath::FRand() <= Chance)
+	if (!HallucinationTiers.IsValidIndex(ActiveHallucinationTierIndex))
 	{
-		//small negatives to sanity
-		float Jitter = FMath::FRandRange(-1.5f, -5.0f);
-		ApplySanityDelta(Jitter);
-		
+		ActiveHallucinationTierIndex = INDEX_NONE;
+		ScheduleNextHallucination();
+		return;
+	}
+
+	const FHallucinationTier& Tier = HallucinationTiers[ActiveHallucinationTierIndex];
+
+	// hallucination type roll
+	if (FMath::FRand() <= FMath::Clamp(Tier.TriggerChancePerAttempt, 0.f, 1.f))
+	{
+		TriggerRandomHallucinationFromTier(Tier);
 		OnHallucinationTriggered.Broadcast();
 	}
-	
-	//check
+
 	ScheduleNextHallucination();
-}	
+}
+
+void USanityComponent::ClearActiveVisual()
+{
+	UWorld* World = GetWorld();
+	if (World)
+	{
+		World->GetTimerManager().ClearTimer(ActiveVisualRemoveTimerHandle);
+	}
+
+	if (ActiveVisualWidget.IsValid())
+	{
+		ActiveVisualWidget->RemoveFromParent();
+	}
+
+	ActiveVisualWidget = nullptr;
+}
+
+void USanityComponent::TriggerRandomHallucinationFromTier(const FHallucinationTier& Tier)
+{
+	// determine availability
+	const bool bHasAudio = Tier.Auditory.Num() > 0;
+	const bool bHasVisual = (Tier.Visual.Num() > 0) || (HallucinationWidgetClass != nullptr);
+
+	if (!bHasAudio && !bHasVisual)
+	{
+		return;
+	}
+
+	bool bChooseAudio = false;
+	if (bHasAudio && !bHasVisual)
+	{
+		bChooseAudio = true;
+	}
+	else if (!bHasAudio && bHasVisual)
+	{
+		bChooseAudio = false;
+	}
+	else
+	{
+		bChooseAudio = (FMath::FRand() < FMath::Clamp(Tier.AuditoryRollProbability, 0.f, 1.f));
+	}
+
+	if (bChooseAudio)
+	{
+		PlayRandomAuditoryHallucination(Tier);
+	}
+	else
+	{
+		PlayRandomVisualHallucination(Tier);
+	}
+}
+
+void USanityComponent::PlayRandomAuditoryHallucination(const FHallucinationTier& Tier)
+{
+	if (Tier.Auditory.Num() <= 0)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const int32 Idx = FMath::RandRange(0, Tier.Auditory.Num() - 1);
+	const FHallucinationAudioEntry& Entry = Tier.Auditory[Idx];
+	if (!Entry.Sound)
+	{
+		return;
+	}
+
+	const float Vol = FMath::Max(0.f, Entry.VolumeMultiplier);
+	const float Pitch = FMath::Clamp(Entry.PitchMultiplier, 0.25f, 4.0f);
+
+	if (Entry.bPlay2D)
+	{
+		UGameplayStatics::PlaySound2D(World, Entry.Sound, Vol, Pitch);
+	}
+	else
+	{
+		const AActor* OwnerActor = GetOwner();
+		const FVector BaseLoc = OwnerActor ? OwnerActor->GetActorLocation() : FVector::ZeroVector;
+		const float Radius = FMath::Max(0.f, Entry.SpatialRadius);
+		const FVector Offset = FMath::VRand() * FMath::FRandRange(0.f, Radius);
+		UGameplayStatics::PlaySoundAtLocation(World, Entry.Sound, BaseLoc + Offset, Vol, Pitch);
+	}
+}
+
+void USanityComponent::PlayRandomVisualHallucination(const FHallucinationTier& Tier)
+{
+	APlayerController* PC = GetOwningPlayerController();
+	if (!PC)
+	{
+		return;
+	}
+
+	// pick entry
+	FHallucinationVisualEntry Entry;
+	bool bHasEntry = false;
+
+	if (Tier.Visual.Num() > 0)
+	{
+		const int32 Idx = FMath::RandRange(0, Tier.Visual.Num() - 1);
+		Entry = Tier.Visual[Idx];
+		bHasEntry = (Entry.WidgetClass != nullptr);
+	}
+
+	if (!bHasEntry)
+	{
+		Entry.WidgetClass = HallucinationWidgetClass;
+		Entry.DurationSeconds = 1.5f;
+		Entry.ZOrder = 200;
+		bHasEntry = (Entry.WidgetClass != nullptr);
+	}
+
+	if (!bHasEntry)
+	{
+		return;
+	}
+
+	ClearActiveVisual();
+
+	UUserWidget* Widget = CreateWidget<UUserWidget>(PC, Entry.WidgetClass);
+	if (!Widget)
+	{
+		return;
+	}
+
+	ActiveVisualWidget = Widget;
+	
+	if (UHallucinationWidget* HW = Cast<UHallucinationWidget>(Widget))
+	{
+		HW->ShowForDuration(Entry.DurationSeconds);
+
+		// weak ptr management
+		UWorld* World = GetWorld();
+		if (World && Entry.DurationSeconds > 0.f)
+		{
+			World->GetTimerManager().SetTimer(ActiveVisualRemoveTimerHandle, this, &USanityComponent::ClearActiveVisual, Entry.DurationSeconds + 0.05f, false);
+		}
+		return;
+	}
+
+	// widget behavior
+	Widget->AddToViewport(Entry.ZOrder);
+	Widget->SetVisibility(ESlateVisibility::Visible);
+
+	UWorld* World = GetWorld();
+	if (World && Entry.DurationSeconds > 0.f)
+	{
+		World->GetTimerManager().SetTimer(ActiveVisualRemoveTimerHandle, this, &USanityComponent::ClearActiveVisual, Entry.DurationSeconds, false);
+	}
+}
+
+APlayerController* USanityComponent::GetOwningPlayerController() const
+{
+	if (const APawn* PawnOwner = Cast<APawn>(GetOwner()))
+	{
+		return Cast<APlayerController>(PawnOwner->GetController());
+	}
+
+	// fallback to player 0
+	if (UWorld* World = GetWorld())
+	{
+		return UGameplayStatics::GetPlayerController(World, 0);
+	}
+
+	return nullptr;
+}
