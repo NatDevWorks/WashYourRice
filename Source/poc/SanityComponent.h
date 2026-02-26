@@ -5,6 +5,10 @@
 #include "Components/ActorComponent.h"
 #include "SanityComponent.generated.h"
 
+class USoundBase;
+class UUserWidget;
+class UHallucinationWidget;
+
 UENUM(BlueprintType)
 enum class ESanityState : uint8
 {
@@ -14,9 +18,87 @@ enum class ESanityState : uint8
 	Broken    UMETA(DisplayName="Broken")
 };
 
+// ------------------------------
+// Hallucination Data (Scalable)
+// ------------------------------
+
+USTRUCT(BlueprintType)
+struct FHallucinationAudioEntry
+{
+	GENERATED_BODY()
+
+	// Sound to play for this hallucination
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination")
+	TObjectPtr<USoundBase> Sound = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination", meta=(ClampMin="0.0"))
+	float VolumeMultiplier = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination", meta=(ClampMin="0.25", ClampMax="4.0"))
+	float PitchMultiplier = 1.0f;
+
+	// If true, plays as 2D (non-positional). If false, plays near the player.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination")
+	bool bPlay2D = true;
+
+	// Only used if bPlay2D is false.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination", meta=(EditCondition="!bPlay2D", ClampMin="0.0"))
+	float SpatialRadius = 300.0f;
+};
+
+USTRUCT(BlueprintType)
+struct FHallucinationVisualEntry
+{
+	GENERATED_BODY()
+
+	// Widget to display (overlay, vignette, image, etc.)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination")
+	TSubclassOf<UUserWidget> WidgetClass;
+
+	// How long the visual stays on screen
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination", meta=(ClampMin="0.0"))
+	float DurationSeconds = 1.5f;
+
+	// Widget ZOrder when added to viewport (ignored if the widget handles its own viewport)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination")
+	int32 ZOrder = 200;
+};
+
+USTRUCT(BlueprintType)
+struct FHallucinationTier
+{
+	GENERATED_BODY()
+
+	// Tier becomes active when sanity fraction is <= this value. (0.5 = 50%)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float TriggerAtOrBelowSanityFraction = 0.5f;
+
+	// On each attempt, chance to actually play a hallucination.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float TriggerChancePerAttempt = 0.5f;
+
+	// Random delay range between attempts while this tier is active.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination", meta=(ClampMin="0.1"))
+	float MinSecondsBetweenAttempts = 8.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination", meta=(ClampMin="0.1"))
+	float MaxSecondsBetweenAttempts = 16.0f;
+
+	// First roll: probability of choosing Auditory vs Visual (0.5 = 50/50)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float AuditoryRollProbability = 0.5f;
+
+	// Second roll: pick a random entry from these lists
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination")
+	TArray<FHallucinationAudioEntry> Auditory;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hallucination")
+	TArray<FHallucinationVisualEntry> Visual;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSanityChanged, float, NewSanity);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSanityStateChanged, ESanityState, NewState);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHallucinationTriggered);  
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnHallucinationTriggered);
 
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
 class POC_API USanityComponent : public UActorComponent
@@ -29,18 +111,18 @@ public:
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
-	//current sanity val
+	// current sanity val
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity")
 	float CurrentSanity;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity")
 	float MaxSanity;
 
-	//drain per sec when drain is active
+	// drain per sec when drain is active
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity")
 	float PassiveDrainPerSecond;
 
-	//thresholds for states
+	// thresholds for states
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|Thresholds")
 	float ShakenThreshold;   // ~0.75
 
@@ -50,18 +132,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|Thresholds")
 	float BrokenThreshold;   // ~0.15
 
-	//base interval for hallucination attempts
+	// (Legacy) kept for compatibility; tier settings now control attempt intervals.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|Hallucinations")
 	float BaseHallucinationInterval;
 
-	//UI widget classes
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|UI")
-	TSubclassOf<class UUserWidget> SanityWidgetClass;
+	// enable/disable hallucination system
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|Hallucinations")
+	bool bHallucinationsEnabled = true;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|UI")
-	TSubclassOf<class UUserWidget> HallucinationWidgetClass;
+	// scalable hallucination configuration, can add more tiers for diff sanity percentage
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|Hallucinations")
+	TArray<FHallucinationTier> HallucinationTiers;
 
-	//events
+	// UI widget classes 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|UI")
+	TSubclassOf<UUserWidget> SanityWidgetClass;
+	// visual wbp fallback
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sanity|UI")
+	TSubclassOf<UUserWidget> HallucinationWidgetClass;
+
+	// events
 	UPROPERTY(BlueprintAssignable, Category="Sanity|Events")
 	FOnSanityChanged OnSanityChanged;
 
@@ -71,21 +161,20 @@ public:
 	UPROPERTY(BlueprintAssignable, Category="Sanity|Events")
 	FOnHallucinationTriggered OnHallucinationTriggered;
 
-	//modify sanity by delta
+	// modify sanity by delta
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void ApplySanityDelta(float Delta);
 
-	//enable/disable persistent drain
+	// enable/disable persistent drain
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void SetPersistentDrainActive(bool bActive, float DrainPerSecond = 0.f);
-	
+
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void SetRestingActive(bool bActive, float MinRecoverPerSecond = 0.f, float MaxRecoverPerSecond = 0.f, float TickIntervalSeconds = 1.0f);
 
 	UFUNCTION(BlueprintCallable, Category="Sanity")	bool IsRestingActive() const { return bRestingActive; }
 
-
-	//get current state
+	// get current state
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	ESanityState GetSanityState() const { return CurrentState; }
 
@@ -93,11 +182,11 @@ public:
 	float GetSanityFraction() const { return MaxSanity > 0.f ? (CurrentSanity / MaxSanity) : 0.f; }
 
 protected:
-	//current state
+	// current state
 	UPROPERTY(BlueprintReadOnly, Category="Sanity")
 	ESanityState CurrentState;
 
-	//is persistent drain is active
+	// is persistent drain active
 	UPROPERTY()
 	bool bPersistentDrainActive;
 
@@ -117,24 +206,37 @@ protected:
 	UPROPERTY()
 	float RestRecoverAccumSeconds = 0.f;
 
-
-	//additional drain per sec persistent drain is up
+	// additional drain per sec persistent drain is up
 	UPROPERTY()
 	float ActiveDrainPerSecond;
 
-	//timer handle for hallucinations
-	//UPROPERTY()
+	// timer handle for hallucination attempts
 	FTimerHandle HallucinationTimerHandle;
 
-	//update current state based on sanity val
-	//UFUNCTION()
+	// track the currently active tier (INDEX_NONE if none)
+	UPROPERTY(Transient)
+	int32 ActiveHallucinationTierIndex = INDEX_NONE;
+
+	// visual hallucination tracking so we don't stack overlays
+	UPROPERTY(Transient)
+	TWeakObjectPtr<UUserWidget> ActiveVisualWidget;
+
+	FTimerHandle ActiveVisualRemoveTimerHandle;
+
+	// update current state based on sanity val
 	void UpdateState();
 
-	//attempt to trigger a hallucination based on state
+	// attempt to trigger a hallucination based on active tier
 	UFUNCTION()
 	void MaybeTriggerHallucination();
 
-	//schedule next hallucination attempt
-	//UFUNCTION()
+	// schedule next hallucination attempt
 	void ScheduleNextHallucination();
+	
+	int32 FindBestHallucinationTierIndex(float SanityFrac) const;
+	void ClearActiveVisual();
+	void TriggerRandomHallucinationFromTier(const FHallucinationTier& Tier);
+	void PlayRandomAuditoryHallucination(const FHallucinationTier& Tier);
+	void PlayRandomVisualHallucination(const FHallucinationTier& Tier);
+	APlayerController* GetOwningPlayerController() const;
 };
