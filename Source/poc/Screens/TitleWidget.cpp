@@ -264,10 +264,8 @@ void UTitleWidget::OnLoadGameClicked()
 		UE_LOG(LogTemp, Warning, TEXT("[TitleWidget] No save on disk."));
 		return;
 	}
-
-	Flow->BeginContinueFlow();
+	
 	const int32 SavedNight = Flow->GetSavedNextNightToPlay();
-
 	if (SavedNight > Flow->GetMaxImplementedNight())
 	{
 		ShowNotice(TEXT("Night 2 coming soon"));
@@ -275,6 +273,7 @@ void UTitleWidget::OnLoadGameClicked()
 		return;
 	}
 
+	Flow->BeginContinueFlow();
 	Flow->QueueStartNightFromTitle(SavedNight, EGameDifficulty::Normal);
 
 	if (DifficultyOverlay)

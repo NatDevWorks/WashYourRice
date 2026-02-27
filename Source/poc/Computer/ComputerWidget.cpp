@@ -43,7 +43,6 @@ UComputerWidget::UComputerWidget(const FObjectInitializer& ObjectInitializer)
 	ColorAnswerBoxText = Hex(TEXT("000000")); // The color for the answer input box text
 }
 
-// Converts hex string to FLinearColor from UE5 API
 FLinearColor UComputerWidget::Hex(const FString& HexStr)
 {
     FColor SRGB = FColor::FromHex(HexStr);
@@ -327,10 +326,11 @@ void UComputerWidget::BuildHomeScreen()
 
 	{
 		UCanvasPanelSlot* BannerSlot = HomeScreen->AddChildToCanvas(NightObjectiveCompletionText);
-		BannerSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		BannerSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		BannerSlot->SetPosition(FVector2D(0.f, -120.f));
-		BannerSlot->SetSize(FVector2D(800.f, 80.f));
+		BannerSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+		BannerSlot->SetAlignment(FVector2D(0.5f, 0.f));
+		BannerSlot->SetPosition(FVector2D(0.f, 45.f));
+		BannerSlot->SetSize(FVector2D(900.f, 90.f));
+		BannerSlot->SetZOrder(9999);
 	}
 
 	
