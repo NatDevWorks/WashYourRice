@@ -128,12 +128,20 @@ private:
 
 	FTimerHandle PlayerPollTimer;
 	TWeakObjectPtr<UWorld> PlayerPollWorld;
+	
+	FTimerHandle LoadingAdvanceTimer;
+	TWeakObjectPtr<UWorld> LoadingAdvanceWorld;
+	int32 LoadingAdvanceRecoveryCount = 0;
+	
+	TWeakObjectPtr<UWorld> ReturnToTitleWorld;
 
 	// Night completion
 	void BindNightCompletion(UWorld* World, UElapsedTimeCounter* Counter);
 	void UnbindNightCompletion(UElapsedTimeCounter* Counter);
 	void HandleNightCompleted();
 	FTimerHandle ReturnToTitleTimer;
+	void ClearReturnToTitleTimer();
+	void ClearLoadingAdvanceTimer();
 
 	// Saving
 	static const FString SaveSlot;

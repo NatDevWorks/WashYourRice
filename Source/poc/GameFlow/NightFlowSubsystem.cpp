@@ -50,6 +50,8 @@ void UNightFlowSubsystem::Deinitialize()
 void UNightFlowSubsystem::BeginNewGameFlow()
 {
 	UE_LOG(LogTemp, Log, TEXT("[NightFlow] BeginNewGameFlow"));
+	ClearReturnToTitleTimer();
+	ClearLoadingAdvanceTimer();
 	DeleteSaveOnDisk();
 	LoadOrCreateSave();
 	if (UGameInstance* GI = GetGameInstance())
@@ -63,21 +65,28 @@ void UNightFlowSubsystem::BeginNewGameFlow()
 	PendingStartMode = ENightStartMode::NewGame;
 	PendingNightNumber = 1;
 	PendingDifficulty = EGameDifficulty::Normal;
+	LoadingAdvanceRecoveryCount = 0;
 }
 
 void UNightFlowSubsystem::BeginContinueFlow()
 {
 	UE_LOG(LogTemp, Log, TEXT("[NightFlow] BeginContinueFlow"));
+	ClearReturnToTitleTimer();
+	ClearLoadingAdvanceTimer();
 
 	LoadOrCreateSave();
 
 	PendingStartMode = ENightStartMode::ContinueGame;
 	PendingNightNumber = (CurrentSave ? CurrentSave->NextNightToPlay : 1);
 	PendingDifficulty = EGameDifficulty::Normal;
+	LoadingAdvanceRecoveryCount = 0;
 }
 
 void UNightFlowSubsystem::QueueStartNightFromTitle(int32 NightNumber, EGameDifficulty Difficulty)
 {
+	ClearReturnToTitleTimer();
+	ClearLoadingAdvanceTimer();
+
 	PendingNightNumber = NightNumber;
 	PendingDifficulty = Difficulty;
 	if (PendingStartMode == ENightStartMode::None)
@@ -86,6 +95,7 @@ void UNightFlowSubsystem::QueueStartNightFromTitle(int32 NightNumber, EGameDiffi
 	}
 
 	FlowState = ENightFlowState::Loading;
+	LoadingAdvanceRecoveryCount = 0;
 
 	UE_LOG(LogTemp, Log, TEXT("[NightFlow] Queued start: Night=%d Mode=%d Difficulty=%d"), PendingNightNumber, (int32)PendingStartMode, (int32)PendingDifficulty);
 }
@@ -110,8 +120,6 @@ int32 UNightFlowSubsystem::GetMaxImplementedNight() const
 
 bool UNightFlowSubsystem::CanContinueGame() const
 {
-	// "Continue" is available as long as a save exists. If the next night isn't implemented yet,
-	// the title screen will show a "coming soon" message instead of starting a night.
 	return CurrentSave && CurrentSave->NextNightToPlay >= 1;
 }
 
@@ -137,6 +145,11 @@ void UNightFlowSubsystem::HandlePostLoadMapWithWorld(UWorld* LoadedWorld)
 
 	if (MapName == TitleMapName.ToString())
 	{
+		ClearReturnToTitleTimer();
+		ClearLoadingAdvanceTimer();
+
+		const bool bReturnedToTitleWithPendingStart = (FlowState == ENightFlowState::Loading && PendingStartMode != ENightStartMode::None);
+
 		FlowState = ENightFlowState::Title;
 		ActiveNightNumber = 0;
 		ActiveDifficulty = EGameDifficulty::Normal;
@@ -146,22 +159,55 @@ void UNightFlowSubsystem::HandlePostLoadMapWithWorld(UWorld* LoadedWorld)
 			ActiveScenario->ShutdownScenario();
 			ActiveScenario = nullptr;
 		}
+		
+		if (bReturnedToTitleWithPendingStart && LoadingAdvanceRecoveryCount < 1)
+		{
+			LoadingAdvanceRecoveryCount++;
+			UE_LOG(LogTemp, Warning, TEXT("[NightFlow] Returned to TitleScreen while a night start is pending. Retrying travel to LoadingScreen..."));
+
+			const TWeakObjectPtr<UWorld> WeakTitleWorld = LoadedWorld;
+			const FName TargetLoadingMap = LoadingMapName;
+			FTimerHandle Tmp;
+			LoadedWorld->GetTimerManager().SetTimer(Tmp, [WeakTitleWorld, TargetLoadingMap]()
+			{
+				if (UWorld* W = WeakTitleWorld.Get())
+				{
+					UGameplayStatics::OpenLevel(W, TargetLoadingMap);
+				}
+			}, 0.1f, false);
+		}
 		return;
 	}
 
 	if (MapName == LoadingMapName.ToString())
 	{
+		ClearReturnToTitleTimer();
+
 		FlowState = ENightFlowState::Loading;
+
 		if (PendingStartMode != ENightStartMode::None && LoadingToNightDelaySeconds >= 0.f)
 		{
-			FTimerHandle Tmp;
-			LoadedWorld->GetTimerManager().SetTimer(Tmp, [this]()
+
+			ClearLoadingAdvanceTimer();
+			LoadingAdvanceWorld = LoadedWorld;
+
+			const TWeakObjectPtr<UWorld> WeakLoadingWorld = LoadedWorld;
+			const FName TargetNightMap = NightMapName;
+			const int32 TargetNightNumber = PendingNightNumber;
+			const int32 TargetMode = (int32)PendingStartMode;
+
+			LoadedWorld->GetTimerManager().SetTimer(LoadingAdvanceTimer, [this, WeakLoadingWorld, TargetNightMap, TargetNightNumber, TargetMode]()
 			{
-				if (UWorld* W = GetWorld())
+				UWorld* W = WeakLoadingWorld.Get();
+				if (!W)
 				{
-					UE_LOG(LogTemp, Log, TEXT("[NightFlow] Auto-advancing Loading -> Night"));
-					UGameplayStatics::OpenLevel(W, NightMapName);
+					UE_LOG(LogTemp, Warning, TEXT("[NightFlow] Loading advance fired but Loading world is gone."));
+					return;
 				}
+				
+				ClearReturnToTitleTimer();
+				UE_LOG(LogTemp, Log, TEXT("[NightFlow] Auto-advancing Loading -> Night (Map=%s PendingNight=%d Mode=%d)"), *TargetNightMap.ToString(), TargetNightNumber, TargetMode);
+				UGameplayStatics::OpenLevel(W, TargetNightMap);
 			}, LoadingToNightDelaySeconds, false);
 		}
 		return;
@@ -397,11 +443,14 @@ void UNightFlowSubsystem::HandleNightCompleted()
 		Player->ShowDialogue(FText::FromString(TEXT("6:00 AM")), 2.0f, FLinearColor::Yellow);
 	}
 
+	ReturnToTitleWorld = World;
 	World->GetTimerManager().ClearTimer(ReturnToTitleTimer);
-	World->GetTimerManager().SetTimer(ReturnToTitleTimer, [this]()
+	const TWeakObjectPtr<UWorld> WeakReturnWorld = World;
+	World->GetTimerManager().SetTimer(ReturnToTitleTimer, [this, WeakReturnWorld]()
 	{
-		if (UWorld* W = GetWorld())
+		if (UWorld* W = WeakReturnWorld.Get())
 		{
+			UE_LOG(LogTemp, Log, TEXT("[NightFlow] Returning to TitleScreen..."));
 			UGameplayStatics::OpenLevel(W, TitleMapName);
 		}
 	}, 3.0f, false);
@@ -462,14 +511,35 @@ void UNightFlowSubsystem::CompleteActiveNightFromObjective()
 		Player->ShowDialogue(FText::FromString(TEXT("Night complete!")), 2.0f, FLinearColor::Green);
 	}
 
+	ReturnToTitleWorld = World;
 	World->GetTimerManager().ClearTimer(ReturnToTitleTimer);
-	World->GetTimerManager().SetTimer(ReturnToTitleTimer, [this]()
+	const TWeakObjectPtr<UWorld> WeakReturnWorld = World;
+	World->GetTimerManager().SetTimer(ReturnToTitleTimer, [this, WeakReturnWorld]()
 	{
-		if (UWorld* W = GetWorld())
+		if (UWorld* W = WeakReturnWorld.Get())
 		{
+			UE_LOG(LogTemp, Log, TEXT("[NightFlow] Returning to TitleScreen..."));
 			UGameplayStatics::OpenLevel(W, TitleMapName);
 		}
 	}, 2.0f, false);
+}
+
+void UNightFlowSubsystem::ClearReturnToTitleTimer()
+{
+	if (UWorld* W = ReturnToTitleWorld.Get())
+	{
+		W->GetTimerManager().ClearTimer(ReturnToTitleTimer);
+	}
+	ReturnToTitleWorld.Reset();
+}
+
+void UNightFlowSubsystem::ClearLoadingAdvanceTimer()
+{
+	if (UWorld* W = LoadingAdvanceWorld.Get())
+	{
+		W->GetTimerManager().ClearTimer(LoadingAdvanceTimer);
+	}
+	LoadingAdvanceWorld.Reset();
 }
 
 void UNightFlowSubsystem::DeleteSaveOnDisk()

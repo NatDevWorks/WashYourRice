@@ -44,7 +44,7 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
 	TArray<int32> SlidingTileOrder;
 	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
-	int32 SlidingEmptyIndex = 8;
+	int32 SlidingEmptyIndex = 7;
 	
 	UFUNCTION(BlueprintCallable, Category="Computer|Progress")
 	void ResetPuzzleProgressOnly()
@@ -58,7 +58,7 @@ public:
 		NightObjectiveInputText.Empty();
 		bHasSlidingPuzzleState = false;
 		SlidingTileOrder.Empty();
-		SlidingEmptyIndex = 8;
+		SlidingEmptyIndex = 7;
 	}
 	
 	UFUNCTION(BlueprintCallable, Category="Computer|Progress")
@@ -74,6 +74,6 @@ public:
 		NightObjectiveInputText.Empty();
 		bHasSlidingPuzzleState = false;
 		SlidingTileOrder.Empty();
-		SlidingEmptyIndex = 8;
+		SlidingEmptyIndex = 7;
 	}
 };

@@ -200,6 +200,10 @@ private:
 	UPROPERTY() TArray<UTextBlock*> SlidingTileLabels;
 	TArray<int32> SlidingTileOrder;
 	int32 SlidingEmptyIndex = 8;
+	
+	TMap<int32, int32> SlidingTileLastChoiceDir;
+	
+	UPROPERTY() UEditableTextBox* SlideBypassInput = nullptr;
 
 	void EnsureSlidingStateInitialized();
 	void ScrambleSlidingPuzzle(int32 NumMoves);
@@ -208,6 +212,8 @@ private:
 	void HandleSlideTileClicked(int32 ClickedIndex);
 	void CacheSlidingStateToSubsystem();
 	FLinearColor GetSlidingTileColor(int32 TileId) const;
+
+	UFUNCTION() void OnSlideBypassCommitted(const FText& Text, ETextCommit::Type CommitType);
 
 	UFUNCTION() void OnSlideTile0();
 	UFUNCTION() void OnSlideTile1();
