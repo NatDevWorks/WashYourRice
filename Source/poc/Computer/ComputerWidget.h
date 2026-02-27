@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/SaveGame.h"
+#include "ComputerTypes.h"
 #include "ComputerWidget.generated.h"
 
 
@@ -19,16 +20,8 @@ class UScrollBox;
 class USizeBox;
 class UEditableTextBox;
 class UFileButtonWidget;
-
-UENUM()
-enum class EComputerFile : uint8
-{
-    None,	// Could be used for "Tutorial Puzzle" on new games -Allan
-    SumCpp,
-    FibCpp,
-	FactCpp,
-	PrimeCpp
-};
+class UUniformGridPanel;
+class UTexture2D;
 
 // Computer Save Game Class
 UCLASS()
@@ -59,6 +52,9 @@ public:
     virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
     UFUNCTION(BlueprintCallable)
     void CloseComputer();
+	
+	UFUNCTION(BlueprintCallable)
+	void PersistRuntimeState();
 	TArray<UTextBlock*> FeedbackIcons;
 
 	DECLARE_MULTICAST_DELEGATE(FOnComputerClosed);
@@ -106,7 +102,8 @@ private:
 	// How we track puzzle progression
 	EComputerFile CurrentFile = EComputerFile::None;
 	int32 CurrentProgress = 1;
-	static constexpr int32 MaxPuzzleCount = static_cast<int32>(EComputerFile::PrimeCpp);
+	static constexpr int32 MaxPuzzleCount = static_cast<int32>(EComputerFile::SlideCpp);
+	static constexpr int32 AllPuzzlesCompleteProgressValue = MaxPuzzleCount + 1;
 	// Reward gating (persisted in UComputerSaveGame)
 	bool bSumBatteryRewardGranted = false;
 	// Tutorial reward gating for sum.cpp (tutorial reward is Cable)
@@ -123,6 +120,7 @@ private:
 	void BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildFactCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildPrimeCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildSlideCpp(UVerticalBox* CodeVBox, bool bCompleted);
 
     void AddCodeLine(UVerticalBox* Parent, const FString& Code);
     void AddCodeSegment(UHorizontalBox* Parent, const FString& Code);
@@ -163,4 +161,44 @@ private:
 	// Progress
 	void SaveProgress();
 	bool CheckBypass() const;
+
+	// runtime UI persistence
+	void CacheCurrentEditorInputsToSubsystem();
+	void RestoreCachedInputsForFile(EComputerFile FileToShow);
+	void SetLastScreenHomeInSubsystem();
+	void SetLastScreenEditorInSubsystem(EComputerFile FileToShow);
+
+	// sliding puzzle
+	static constexpr int32 SlidingEmptyTileId = 8;
+	UPROPERTY(EditDefaultsOnly, Category="Computer|Sliding Puzzle", meta=(AllowPrivateAccess="true"))
+	TArray<TObjectPtr<UTexture2D>> SlidingTileTextures;
+	UPROPERTY(EditDefaultsOnly, Category="Computer|Sliding Puzzle", meta=(AllowPrivateAccess="true"))
+	bool bUseSlidingTileTextures = false;
+
+	UPROPERTY() UUniformGridPanel* SlidingGrid = nullptr;
+	UPROPERTY() TArray<UButton*> SlidingButtons;
+	UPROPERTY() TArray<UBorder*> SlidingTileBorders;
+	UPROPERTY() TArray<UTextBlock*> SlidingTileLabels;
+	TArray<int32> SlidingTileOrder;
+	int32 SlidingEmptyIndex = 8;
+
+	void EnsureSlidingStateInitialized();
+	void ScrambleSlidingPuzzle(int32 NumMoves);
+	bool IsSlidingPuzzleSolved() const;
+	void UpdateSlidingPuzzleVisuals(bool bInteractable);
+	void HandleSlideTileClicked(int32 ClickedIndex);
+	void CacheSlidingStateToSubsystem();
+	FLinearColor GetSlidingTileColor(int32 TileId) const;
+
+	UFUNCTION() void OnSlideTile0();
+	UFUNCTION() void OnSlideTile1();
+	UFUNCTION() void OnSlideTile2();
+	UFUNCTION() void OnSlideTile3();
+	UFUNCTION() void OnSlideTile4();
+	UFUNCTION() void OnSlideTile5();
+	UFUNCTION() void OnSlideTile6();
+	UFUNCTION() void OnSlideTile7();
+	UFUNCTION() void OnSlideTile8();
+	UFUNCTION() void OnSlideShuffleClicked();
+	UPROPERTY() UButton* SlideShuffleButton = nullptr;
 };

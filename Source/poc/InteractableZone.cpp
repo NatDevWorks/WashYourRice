@@ -256,6 +256,8 @@ void AInteractableZone::CloseUI(APlayerController* PC)
 {
     if (ActiveWidget)
     {
+		// runtime persistence
+		ActiveWidget->PersistRuntimeState();
         ActiveWidget->OnComputerClosed.RemoveAll(this);
         ActiveWidget->OnAnswerValidated.RemoveAll(this);
         ActiveWidget->RemoveFromParent();

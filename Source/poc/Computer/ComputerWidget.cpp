@@ -94,7 +94,7 @@ void UComputerWidget::NativeConstruct()
 			bTutorialCircuitRewardGranted = Sub->bTutorialCircuitRewardGranted;
 		}
 	}
-	CurrentProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);	// Defaults to SumCpp
+	CurrentProgress = FMath::Clamp<int32>(CurrentProgress, 1, AllPuzzlesCompleteProgressValue);	// Defaults to SumCpp
 	
 	// On Editor
 	if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
@@ -102,8 +102,30 @@ void UComputerWidget::NativeConstruct()
 	
 	// On Home Screen
 	PopulateHomeButtons();
-	
-    ShowHome();
+
+	// restore last open screen (home vs editor) so closing the PC doesn't lose progress
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			if (Sub->bWasInEditorLastTime && Sub->LastOpenFile != EComputerFile::None)
+			{
+				ShowEditor(Sub->LastOpenFile);
+			}
+			else
+			{
+				ShowHome();
+			}
+		}
+		else
+		{
+			ShowHome();
+		}
+	}
+	else
+	{
+		ShowHome();
+	}
 
     if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Purple, TEXT("ComputerWidget: constructed"));
 }
@@ -122,6 +144,7 @@ FReply UComputerWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyE
 // Closes Computer Interface
 void UComputerWidget::CloseComputer()
 {
+	PersistRuntimeState();
 	OnComputerClosed.Broadcast();
 
 	RemoveFromParent();
@@ -139,6 +162,21 @@ void UComputerWidget::CloseComputer()
 				BC->SetComputerUIOpen(false);
 			}
 		}
+	}
+}
+
+void UComputerWidget::PersistRuntimeState()
+{
+	// save progress
+	CacheCurrentEditorInputsToSubsystem();
+
+	if (ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == EditorScreen)
+	{
+		SetLastScreenEditorInSubsystem(CurrentFile);
+	}
+	else
+	{
+		SetLastScreenHomeInSubsystem();
 	}
 }
 
@@ -322,7 +360,7 @@ void UComputerWidget::PopulateHomeButtons()
 		}
 	}
     
-	int32 NumPuzzles = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);
+	int32 NumPuzzles = FMath::Clamp<int32>(FMath::Min(CurrentProgress, MaxPuzzleCount), 1, MaxPuzzleCount);
 	float Spacing = 160.f;
 	float StartY = -((NumPuzzles - 1) * Spacing / 2.f);
     
@@ -358,6 +396,7 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 	case EComputerFile::FibCpp: return TEXT("fib.cpp");
 	case EComputerFile::FactCpp: return TEXT("fact.cpp");
 	case EComputerFile::PrimeCpp: return TEXT("prime.cpp");
+	case EComputerFile::SlideCpp: return TEXT("slide.cpp");
 	default: return TEXT("");
 	}
 }
@@ -365,6 +404,7 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 // Displays Home Screen
 void UComputerWidget::ShowHome()
 {
+	SetLastScreenHomeInSubsystem();
 	ScreenSwitcher->SetActiveWidget(HomeScreen);
 	PopulateHomeButtons();
 }
@@ -372,6 +412,8 @@ void UComputerWidget::ShowHome()
 // Displays file editor
 void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 {
+	CacheCurrentEditorInputsToSubsystem();
+	SetLastScreenEditorInSubsystem(FileToShow);
 	CurrentFile = FileToShow;
 	ScreenSwitcher->SetActiveWidget(EditorScreen);
 	LoadFile(FileToShow);
@@ -468,9 +510,14 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 		case EComputerFile::PrimeCpp:
 			BuildPrimeCpp(CodeVBox, bFileCompleted);
 			break;
+		case EComputerFile::SlideCpp:
+			BuildSlideCpp(CodeVBox, bFileCompleted);
+			break;
 		default:
 			break;
 	}
+
+	RestoreCachedInputsForFile(FileToShow);
 }
 
 
@@ -561,7 +608,8 @@ UEditableTextBox* UComputerWidget::AddAnswerBox(UHorizontalBox* Parent)
 
 void UComputerWidget::OnExitClicked()
 {
-    ShowHome();
+	CacheCurrentEditorInputsToSubsystem();
+	ShowHome();
 }
 
 void UComputerWidget::OnShutDownClicked()
@@ -590,6 +638,8 @@ void UComputerWidget::OnResetClicked()
 		CurrentProgress = 1;
 	}
 
+	// Reset transient UI state to avoid showing stale answers/puzzles.
+	SetLastScreenHomeInSubsystem();
 	SaveProgress();
 	PopulateHomeButtons();
 }
@@ -627,86 +677,18 @@ bool UComputerWidget::ValidateAnswers()
 	
 	if ( CheckBypass() )
 	{
+		const int32 PrevProgress = CurrentProgress;
 		for (int32 i = 0; i < AnswerBoxes.Num(); ++i)
 		{
 			BoxResults.Add(true);
 		}
 		ShowFeedback(true, BoxResults);
-
-		if (static_cast<int32>(CurrentFile) == CurrentProgress)
-		{
-			// One-time reward for completing sum.cpp depends on whether we're in the tutorial.
-			if (CurrentFile == EComputerFile::SumCpp)
-			{
-				ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
-				if (!Bryce)
-				{
-					if (FeedbackText)
-					{
-						FeedbackText->SetText(FText::FromString(TEXT("Reward failed: no player pawn")));
-						FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
-					}
-					return false;
-				}
-
-				const bool bTutorial = Bryce->IsTutorialActive();
-				if (bTutorial)
-				{
-					if (!bTutorialCircuitRewardGranted)
-					{
-						// tutorial reward for sum.cpp: Cable (player already starts with Circuit + Plastic).
-						const FName CableId = TEXT("cable");
-						const FText CableName = FText::FromString(TEXT("Cable"));
-						const bool bAdded = Bryce->GiveItemById(CableId, 1, CableName);
-						if (!bAdded)
-						{
-							if (FeedbackText)
-							{
-								FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Cable.")));
-								FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
-							}
-							return false;
-						}
-						bTutorialCircuitRewardGranted = true;
-						Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
-					}
-				}
-				else
-				{
-					// Night 1+ reward: Battery
-					if (!bSumBatteryRewardGranted)
-					{
-						const bool bAdded = Bryce->GiveItemById(Bryce->GetBatteryItemId(), 1, Bryce->GetBatteryDisplayName());
-						if (!bAdded)
-						{
-							if (FeedbackText)
-							{
-								FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Battery.")));
-								FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
-							}
-							return false;
-						}
-						bSumBatteryRewardGranted = true;
-						Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
-					}
-				}
-			}
-
-
-			OnPuzzleCompleted.Broadcast(CurrentFile);
-			if (CurrentProgress < MaxPuzzleCount)
-			{
-				CurrentProgress++;
-			}
-			else
-			{
-				OnAllPuzzlesCompleted.Broadcast();
-			}
-			SaveProgress();
-		}
-		OnAnswerValidated.Broadcast(true);
+		const bool bAlreadyCompleted = (static_cast<int32>(CurrentFile) < PrevProgress);
+		const bool bAdvanced = (CurrentProgress != PrevProgress);
+		const bool bSuccess = bAlreadyCompleted || bAdvanced;
+		OnAnswerValidated.Broadcast(bSuccess);
 		UpdateSubmitButtonVisibility();
-		return true;
+		return bSuccess;
 	}
 	
     if (CurrentFile == EComputerFile::SumCpp)
@@ -859,14 +841,14 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
 
 
     		OnPuzzleCompleted.Broadcast(CurrentFile);
-    		if (CurrentProgress < MaxPuzzleCount)
-    		{
-    			CurrentProgress++;
-    		}
-    		else
-    		{
-    			OnAllPuzzlesCompleted.Broadcast();
-    		}
+			if (CurrentProgress <= MaxPuzzleCount)
+			{
+				CurrentProgress++;
+				if (CurrentProgress == AllPuzzlesCompleteProgressValue)
+				{
+					OnAllPuzzlesCompleted.Broadcast();
+				}
+			}
     		SaveProgress();
     		UpdateSubmitButtonVisibility();
     	}
@@ -882,8 +864,11 @@ void UComputerWidget::UpdateSubmitButtonVisibility()
 {
 	if (CheckAnswerButton)
 	{
-		// Only show submit when this file is the current puzzle to solve (not yet completed)
-		const bool bShowSubmit = (CurrentFile != EComputerFile::None && static_cast<int32>(CurrentFile) == CurrentProgress);
+		// Only show submit when this file is the current puzzle to solve (not yet completed).
+		// Sliding puzzle is interactive and auto-completes when solved.
+		const bool bIsAllDone = (CurrentProgress >= AllPuzzlesCompleteProgressValue);
+		const bool bShowSubmit = (!bIsAllDone && CurrentFile != EComputerFile::None && CurrentFile != EComputerFile::SlideCpp
+			&& static_cast<int32>(CurrentFile) == CurrentProgress);
 		CheckAnswerButton->SetVisibility(bShowSubmit ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
 }
@@ -895,10 +880,72 @@ void UComputerWidget::SaveProgress()
 	{
 		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
 		{
-			Sub->PuzzleProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);
+			Sub->PuzzleProgress = FMath::Clamp<int32>(CurrentProgress, 1, AllPuzzlesCompleteProgressValue);
 			Sub->bSumBatteryRewardGranted = bSumBatteryRewardGranted;
 			Sub->bTutorialCircuitRewardGranted = bTutorialCircuitRewardGranted;
 		}
+	}
+}
+
+void UComputerWidget::CacheCurrentEditorInputsToSubsystem()
+{
+	if (!GetGameInstance()) return;
+	UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>();
+	if (!Sub) return;
+	if (CurrentFile != EComputerFile::None && AnswerBoxes.Num() > 0)
+	{
+		FComputerFileRuntimeState& State = Sub->FileRuntimeStates.FindOrAdd(CurrentFile);
+		State.AnswerTexts.Empty();
+		for (UEditableTextBox* Box : AnswerBoxes)
+		{
+			State.AnswerTexts.Add(Box ? Box->GetText().ToString() : FString());
+		}
+	}
+	
+	if (CurrentFile == EComputerFile::SlideCpp)
+	{
+		CacheSlidingStateToSubsystem();
+	}
+}
+
+void UComputerWidget::RestoreCachedInputsForFile(EComputerFile FileToShow)
+{
+	if (!GetGameInstance()) return;
+	UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>();
+	if (!Sub) return;
+
+	if (AnswerBoxes.Num() > 0)
+	{
+		if (const FComputerFileRuntimeState* State = Sub->FileRuntimeStates.Find(FileToShow))
+		{
+			for (int32 i = 0; i < AnswerBoxes.Num() && i < State->AnswerTexts.Num(); ++i)
+			{
+				if (AnswerBoxes[i])
+				{
+					AnswerBoxes[i]->SetText(FText::FromString(State->AnswerTexts[i]));
+				}
+			}
+		}
+	}
+}
+
+void UComputerWidget::SetLastScreenHomeInSubsystem()
+{
+	if (!GetGameInstance()) return;
+	if (UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>())
+	{
+		Sub->bWasInEditorLastTime = false;
+		Sub->LastOpenFile = EComputerFile::None;
+	}
+}
+
+void UComputerWidget::SetLastScreenEditorInSubsystem(EComputerFile FileToShow)
+{
+	if (!GetGameInstance()) return;
+	if (UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>())
+	{
+		Sub->bWasInEditorLastTime = true;
+		Sub->LastOpenFile = FileToShow;
 	}
 }
 

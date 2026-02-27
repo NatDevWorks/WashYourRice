@@ -3,11 +3,12 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "ComputerWidget.h"
+#include "ComputerTypes.h"
 #include "FileButtonWidget.generated.h"
 
 class UButton;
 class UTextBlock;
+class UComputerWidget;
 
 UCLASS()
 class POC_API UFileButtonWidget : public UUserWidget
