@@ -4,8 +4,17 @@
 
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+
+#include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
 #include "Components/ComboBoxString.h"
 #include "Components/Slider.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/Border.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/TextBlock.h"
 
 namespace
 {
@@ -37,7 +46,8 @@ void UTitleWidget::NativeConstruct()
 	if (LoadGameButton)
 	{
 		LoadGameButton->OnClicked.AddDynamic(this, &UTitleWidget::OnLoadGameClicked);
-		UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Binding LoadGameButton"));	
+		UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Binding LoadGameButton"));
+		LoadGameButton->SetIsEnabled(true);
 	}
 
 	if (SettingGameButton)
@@ -108,18 +118,117 @@ void UTitleWidget::NativeConstruct()
 	{
 		Btn_Tutorial->OnClicked.AddDynamic(this, &UTitleWidget::OnTutorialClicked);
 	}
-
 	
-	if (LoadGameButton)
+	EnsureNoticeUI();
+}
+
+void UTitleWidget::EnsureNoticeUI()
+{
+	if (NoticeLayer || !WidgetTree)
 	{
-		if (UNightFlowSubsystem* Flow = GetFlow(this))
-		{
-			LoadGameButton->SetIsEnabled(Flow->CanContinueGame());
-		}
-		else
-		{
-			LoadGameButton->SetIsEnabled(false);
-		}
+		return;
+	}
+
+	UCanvasPanel* RootCanvas = Cast<UCanvasPanel>(GetRootWidget());
+	if (!RootCanvas)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TitleWidget] Root widget is not a CanvasPanel; notice overlay disabled."));
+		return;
+	}
+
+	NoticeLayer = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("NoticeLayer"));
+	if (UCanvasPanelSlot* LayerSlot = RootCanvas->AddChildToCanvas(NoticeLayer))
+	{
+		LayerSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+		LayerSlot->SetOffsets(FMargin(0.f));
+		LayerSlot->SetZOrder(9999);
+	}
+	NoticeLayer->SetVisibility(ESlateVisibility::Collapsed);
+	
+	UBorder* Dim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("NoticeDim"));
+	Dim->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.65f));
+	if (UCanvasPanelSlot* DimSlot = NoticeLayer->AddChildToCanvas(Dim))
+	{
+		DimSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+		DimSlot->SetOffsets(FMargin(0.f));
+	}
+	
+	UBorder* Popup = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("NoticePopup"));
+	Popup->SetBrushColor(FLinearColor(0.05f, 0.05f, 0.05f, 0.95f));
+	Popup->SetPadding(FMargin(24.f));
+	if (UCanvasPanelSlot* PopupSlot = NoticeLayer->AddChildToCanvas(Popup))
+	{
+		PopupSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		PopupSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		PopupSlot->SetSize(FVector2D(520.f, 200.f));
+	}
+
+	UVerticalBox* VBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("NoticeVBox"));
+	Popup->SetContent(VBox);
+
+	NoticeTextBlock = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NoticeText"));
+	NoticeTextBlock->SetText(FText::FromString(TEXT("...")));
+	NoticeTextBlock->SetAutoWrapText(true);
+	NoticeTextBlock->SetJustification(ETextJustify::Center);
+	{
+		FSlateFontInfo Font = NoticeTextBlock->GetFont();
+		Font.Size = 26;
+		NoticeTextBlock->SetFont(Font);
+	}
+	NoticeTextBlock->SetColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 1.f));
+	if (UVerticalBoxSlot* MsgSlot = VBox->AddChildToVerticalBox(NoticeTextBlock))
+	{
+		MsgSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
+		MsgSlot->SetHorizontalAlignment(HAlign_Fill);
+		MsgSlot->SetVerticalAlignment(VAlign_Fill);
+	}
+
+	NoticeOkButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("NoticeOkButton"));
+	NoticeOkButton->OnClicked.AddDynamic(this, &UTitleWidget::OnNoticeOkClicked);
+	NoticeOkButton->SetBackgroundColor(FLinearColor(0.9f, 0.9f, 0.9f, 1.f));
+	if (UVerticalBoxSlot* OkSlot = VBox->AddChildToVerticalBox(NoticeOkButton))
+	{
+		OkSlot->SetHorizontalAlignment(HAlign_Center);
+		OkSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	UTextBlock* OkLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NoticeOkLabel"));
+	OkLabel->SetText(FText::FromString(TEXT("OK")));
+	OkLabel->SetJustification(ETextJustify::Center);
+	{
+		FSlateFontInfo Font = OkLabel->GetFont();
+		Font.Size = 22;
+		OkLabel->SetFont(Font);
+	}
+	OkLabel->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+	NoticeOkButton->AddChild(OkLabel);
+
+	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Notice overlay created"));
+}
+
+void UTitleWidget::ShowNotice(const FString& Message)
+{
+	EnsureNoticeUI();
+	if (!NoticeLayer)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[TitleWidget] ShowNotice failed: NoticeLayer missing"));
+		return;
+	}
+
+	if (NoticeTextBlock)
+	{
+		NoticeTextBlock->SetText(FText::FromString(Message));
+	}
+	NoticeLayer->SetVisibility(ESlateVisibility::Visible);
+	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Showing notice: %s"), *Message);
+}
+
+void UTitleWidget::OnNoticeOkClicked()
+{
+	if (NoticeLayer)
+	{
+		NoticeLayer->SetVisibility(ESlateVisibility::Collapsed);
+		UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Notice dismissed"));
 	}
 }
 
@@ -147,15 +256,25 @@ void UTitleWidget::OnLoadGameClicked()
 	{
 		return;
 	}
-	
-	if (!Flow->CanContinueGame())
+
+	// If there's no save file, show a notice (works in Shipping builds).
+	if (!Flow->HasSaveOnDisk())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[TitleWidget] Continue unavailable (no next night implemented)."));
+		ShowNotice(TEXT("No save found"));
+		UE_LOG(LogTemp, Warning, TEXT("[TitleWidget] No save on disk."));
 		return;
 	}
 
 	Flow->BeginContinueFlow();
 	const int32 SavedNight = Flow->GetSavedNextNightToPlay();
+
+	if (SavedNight > Flow->GetMaxImplementedNight())
+	{
+		ShowNotice(TEXT("Night 2 coming soon"));
+		UE_LOG(LogTemp, Warning, TEXT("[TitleWidget] Next night (%d) not implemented yet."), SavedNight);
+		return;
+	}
+
 	Flow->QueueStartNightFromTitle(SavedNight, EGameDifficulty::Normal);
 
 	if (DifficultyOverlay)
@@ -291,7 +410,6 @@ void UTitleWidget::OnDifficultyHard()
 
 void UTitleWidget::OnDifficultyBack()
 {
-	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Difficulty Back clicked"));
 	if (DifficultyOverlay)
 	{
 		DifficultyOverlay->SetVisibility(ESlateVisibility::Collapsed);

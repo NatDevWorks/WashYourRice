@@ -5,6 +5,7 @@
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/SaveGame.h"
 #include "ComputerTypes.h"
+#include "Types/SlateEnums.h"
 #include "ComputerWidget.generated.h"
 
 
@@ -99,6 +100,12 @@ private:
 	UPROPERTY() UButton* ResetButton = nullptr;
 	UPROPERTY() UTextBlock* ProgressText = nullptr;
 
+	// night 1 binary stuff
+	UPROPERTY() UTextBlock* NightObjectivePrompt = nullptr;
+	UPROPERTY() UEditableTextBox* NightObjectiveInput = nullptr;
+	UPROPERTY() UTextBlock* NightObjectiveFeedback = nullptr;
+	UPROPERTY() UTextBlock* NightObjectiveCompletionText = nullptr;
+
 	// How we track puzzle progression
 	EComputerFile CurrentFile = EComputerFile::None;
 	int32 CurrentProgress = 1;
@@ -137,6 +144,7 @@ private:
 	void PopulateHomeButtons();
 	UFUNCTION() void OnShutDownClicked();
 	UFUNCTION() void OnResetClicked();
+	UFUNCTION() void OnNightObjectiveCommitted(const FText& Text, ETextCommit::Type CommitMethod);
 
 public:
 	static FLinearColor Hex(const FString& HexStr);
@@ -161,6 +169,17 @@ private:
 	// Progress
 	void SaveProgress();
 	bool CheckBypass() const;
+
+	// night objective codes
+	void EnsureBinaryCodeArrayInitialized();
+	FString GenerateRandom4BitCode() const;
+	FString GetBinaryCodeForFile(EComputerFile File) const;
+	FString EnsureBinaryCodeForFile(EComputerFile File);
+	FString BuildExpectedBinaryString() const;
+	void UpdateNightObjectiveFeedback(const FString& Msg, const FLinearColor& Color);
+	void ShowNightObjectiveCompletionBanner(const FString& Msg);
+	void HideNightObjectiveCompletionBanner();
+	void CompleteNightFromComputerObjective();
 
 	// runtime UI persistence
 	void CacheCurrentEditorInputsToSubsystem();

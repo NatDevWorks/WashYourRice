@@ -18,7 +18,7 @@ class POC_API UFileButtonWidget : public UUserWidget
 public:
 	UFileButtonWidget(const FObjectInitializer& ObjectInitializer);
 
-	void Setup(EComputerFile InFileType, UComputerWidget* InOwner);
+	void Setup(EComputerFile InFileType, UComputerWidget* InOwner, const FString& InBinaryCode);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -29,6 +29,11 @@ protected:
 
 	UPROPERTY()
 	UTextBlock* Label = nullptr;
+
+	UPROPERTY()
+	UTextBlock* BinaryLabel = nullptr;
+
+	FString BinaryCode;
 
 	EComputerFile FileType = EComputerFile::None;
 	UComputerWidget* Owner = nullptr;
