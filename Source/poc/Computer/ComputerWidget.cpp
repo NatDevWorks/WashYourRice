@@ -832,10 +832,9 @@ void UComputerWidget::EnterMazeMode()
 
 		MazeRenderText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MazeRenderText"));
 
-		FSlateFontInfo MazeFont = MazeRenderText->GetFont();
-		MazeFont.Size = 10;
+		FSlateFontInfo MazeFont = FCoreStyle::GetDefaultFontStyle("Mono", 10);
 		MazeRenderText->SetFont(MazeFont);
-
+		
 		MazeRenderText->SetAutoWrapText(false);
 		MazeRenderText->SetLineHeightPercentage(1.0f);
 		MazeRenderText->SetJustification(ETextJustify::Left);
@@ -846,12 +845,6 @@ void UComputerWidget::EnterMazeMode()
 
 	MazeGame.Reset();
 	UpdateMazeRender();
-
-	if (FeedbackText)
-	{
-		FeedbackText->SetText(FText::FromString(TEXT("Reach E to complete. Controls remap every 5 seconds.")));
-		FeedbackText->SetColorAndOpacity(ColorLight);
-	}
 
 	SetKeyboardFocus();
 }
