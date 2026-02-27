@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "ComputerTypes.h"
 #include "ComputerProgressSubsystem.generated.h"
 
 UCLASS()
@@ -14,6 +15,9 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category="Computer|Progress")
 	int32 PuzzleProgress = 1;
 	
+	UPROPERTY(BlueprintReadWrite, Category="Computer|Progress")
+	TArray<FString> PuzzleBinaryCodes;
+	
 	// reward gating for sum.cpp in Night 1 (battery)
     UPROPERTY(BlueprintReadWrite, Category="Computer|Progress")
     bool bSumBatteryRewardGranted = false;
@@ -21,18 +25,55 @@ public:
 	// reward gating for sum.cpp during tutorial (cable)
 	UPROPERTY(BlueprintReadWrite, Category="Computer|Progress")
 	bool bTutorialCircuitRewardGranted = false;
+
+	// save pc progress
+	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
+	bool bWasInEditorLastTime = false;
+	// which file was last open
+	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
+	EComputerFile LastOpenFile = EComputerFile::None;
+	
+	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
+	FString NightObjectiveInputText;
+	
+	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
+	TMap<EComputerFile, FComputerFileRuntimeState> FileRuntimeStates;
+	// sliding puzzle stats
+	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
+	bool bHasSlidingPuzzleState = false;
+	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
+	TArray<int32> SlidingTileOrder;
+	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
+	int32 SlidingEmptyIndex = 8;
 	
 	UFUNCTION(BlueprintCallable, Category="Computer|Progress")
 	void ResetPuzzleProgressOnly()
 	{
 		PuzzleProgress = 1;
+		PuzzleBinaryCodes.Empty();
+		// also clear transient UI state so it doesn't look "half-done" after reset
+		bWasInEditorLastTime = false;
+		LastOpenFile = EComputerFile::None;
+		FileRuntimeStates.Empty();
+		NightObjectiveInputText.Empty();
+		bHasSlidingPuzzleState = false;
+		SlidingTileOrder.Empty();
+		SlidingEmptyIndex = 8;
 	}
 	
 	UFUNCTION(BlueprintCallable, Category="Computer|Progress")
 	void ResetAllRuntimeState()
 	{
 		PuzzleProgress = 1;
+		PuzzleBinaryCodes.Empty();
 		bSumBatteryRewardGranted = false;
 		bTutorialCircuitRewardGranted = false;
+		bWasInEditorLastTime = false;
+		LastOpenFile = EComputerFile::None;
+		FileRuntimeStates.Empty();
+		NightObjectiveInputText.Empty();
+		bHasSlidingPuzzleState = false;
+		SlidingTileOrder.Empty();
+		SlidingEmptyIndex = 8;
 	}
 };

@@ -3,11 +3,12 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "ComputerWidget.h"
+#include "ComputerTypes.h"
 #include "FileButtonWidget.generated.h"
 
 class UButton;
 class UTextBlock;
+class UComputerWidget;
 
 UCLASS()
 class POC_API UFileButtonWidget : public UUserWidget
@@ -17,7 +18,7 @@ class POC_API UFileButtonWidget : public UUserWidget
 public:
 	UFileButtonWidget(const FObjectInitializer& ObjectInitializer);
 
-	void Setup(EComputerFile InFileType, UComputerWidget* InOwner);
+	void Setup(EComputerFile InFileType, UComputerWidget* InOwner, const FString& InBinaryCode);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -28,6 +29,11 @@ protected:
 
 	UPROPERTY()
 	UTextBlock* Label = nullptr;
+
+	UPROPERTY()
+	UTextBlock* BinaryLabel = nullptr;
+
+	FString BinaryCode;
 
 	EComputerFile FileType = EComputerFile::None;
 	UComputerWidget* Owner = nullptr;

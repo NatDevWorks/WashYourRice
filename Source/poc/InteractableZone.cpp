@@ -243,7 +243,7 @@ void AInteractableZone::OpenUI(APlayerController* PC)
     ActiveWidget->OnComputerClosed.AddUObject(this, &AInteractableZone::HandleComputerClosed);
     ActiveWidget->OnAnswerValidated.AddUObject(this, &AInteractableZone::HandleAnswerValidated);
 
-    ActiveWidget->AddToViewport(10);
+    ActiveWidget->AddToViewport(400);
 
     PC->bShowMouseCursor = true;
     FInputModeUIOnly Mode;
@@ -256,6 +256,8 @@ void AInteractableZone::CloseUI(APlayerController* PC)
 {
     if (ActiveWidget)
     {
+		// runtime persistence
+		ActiveWidget->PersistRuntimeState();
         ActiveWidget->OnComputerClosed.RemoveAll(this);
         ActiveWidget->OnAnswerValidated.RemoveAll(this);
         ActiveWidget->RemoveFromParent();

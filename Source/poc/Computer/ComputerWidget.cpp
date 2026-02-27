@@ -27,6 +27,7 @@
 #include "GameFramework/SaveGame.h"
 #include "poc/BryceCharacter.h"
 #include "ComputerProgressSubsystem.h"
+#include "poc/GameFlow/NightFlowSubsystem.h"
 
 static const int32 Z_OVERLAY = 100;
 
@@ -94,7 +95,8 @@ void UComputerWidget::NativeConstruct()
 			bTutorialCircuitRewardGranted = Sub->bTutorialCircuitRewardGranted;
 		}
 	}
-	CurrentProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);	// Defaults to SumCpp
+	EnsureBinaryCodeArrayInitialized();
+	CurrentProgress = FMath::Clamp<int32>(CurrentProgress, 1, AllPuzzlesCompleteProgressValue);	// Defaults to SumCpp
 	
 	// On Editor
 	if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
@@ -102,10 +104,51 @@ void UComputerWidget::NativeConstruct()
 	
 	// On Home Screen
 	PopulateHomeButtons();
-	
-    ShowHome();
+
+	// restore last open screen (home vs editor) so closing the PC doesn't lose progress
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			if (Sub->bWasInEditorLastTime && Sub->LastOpenFile != EComputerFile::None)
+			{
+				ShowEditor(Sub->LastOpenFile);
+			}
+			else
+			{
+				ShowHome();
+			}
+		}
+		else
+		{
+			ShowHome();
+		}
+	}
+	else
+	{
+		ShowHome();
+	}
 
     if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Purple, TEXT("ComputerWidget: constructed"));
+}
+
+void UComputerWidget::EnsureBinaryCodeArrayInitialized()
+{
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			if (Sub->PuzzleBinaryCodes.Num() < MaxPuzzleCount)
+			{
+				Sub->PuzzleBinaryCodes.SetNum(MaxPuzzleCount);
+			}
+			for (int32 i = 1; i < CurrentProgress && i <= MaxPuzzleCount; ++i)
+			{
+				EComputerFile File = static_cast<EComputerFile>(static_cast<uint8>(i));
+				EnsureBinaryCodeForFile(File);
+			}
+		}
+	}
 }
 
 // Exit computer interface with Esc key
@@ -122,6 +165,7 @@ FReply UComputerWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyE
 // Closes Computer Interface
 void UComputerWidget::CloseComputer()
 {
+	PersistRuntimeState();
 	OnComputerClosed.Broadcast();
 
 	RemoveFromParent();
@@ -139,6 +183,29 @@ void UComputerWidget::CloseComputer()
 				BC->SetComputerUIOpen(false);
 			}
 		}
+	}
+}
+
+void UComputerWidget::PersistRuntimeState()
+{
+	// save progress
+	CacheCurrentEditorInputsToSubsystem();
+	// save night objective input
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			Sub->NightObjectiveInputText = NightObjectiveInput ? NightObjectiveInput->GetText().ToString() : FString();
+		}
+	}
+
+	if (ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == EditorScreen)
+	{
+		SetLastScreenEditorInSubsystem(CurrentFile);
+	}
+	else
+	{
+		SetLastScreenHomeInSubsystem();
 	}
 }
 
@@ -192,7 +259,142 @@ void UComputerWidget::BuildHomeScreen()
 	FSlateFontInfo ProgFont = ProgressText->GetFont(); ProgFont.Size = 30; ProgressText->SetFont(ProgFont);
 	ProgressText->SetColorAndOpacity(ColorLight);
 	ProgressText->SetJustification(ETextJustify::Center);
+	// pc bottom right prompt
+	UVerticalBox* ObjectiveBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("NightObjectiveBox"));
+	UCanvasPanelSlot* ObjSlot = HomeScreen->AddChildToCanvas(ObjectiveBox);
+	ObjSlot->SetAnchors(FAnchors(1.f, 1.f, 1.f, 1.f));
+	ObjSlot->SetAlignment(FVector2D(1.f, 1.f));
+	ObjSlot->SetPosition(FVector2D(-20.f, -20.f));
+	ObjSlot->SetSize(FVector2D(520.f, 150.f));
+
+	NightObjectivePrompt = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NightObjectivePrompt"));
+	NightObjectivePrompt->SetText(FText::FromString(TEXT("Enter the binary string from the puzzles to complete the night.")));
+	NightObjectivePrompt->SetAutoWrapText(true);
+	{
+		FSlateFontInfo Font = NightObjectivePrompt->GetFont();
+		Font.Size = 18;
+		NightObjectivePrompt->SetFont(Font);
+	}
+	NightObjectivePrompt->SetColorAndOpacity(ColorLight);
+	ObjectiveBox->AddChildToVerticalBox(NightObjectivePrompt);
+
+	NightObjectiveInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("NightObjectiveInput"));
+	NightObjectiveInput->SetHintText(FText::FromString(TEXT("e.g. 10011010101001101100")));
+	NightObjectiveInput->SetIsPassword(false);
+	NightObjectiveInput->SetJustification(ETextJustify::Left);
+	{
+		FEditableTextBoxStyle Style = NightObjectiveInput->WidgetStyle;
+		FSlateFontInfo FontInfo = Style.TextStyle.Font;
+		FontInfo.Size = 22;
+		Style.TextStyle.SetFont(FontInfo);
+		Style.TextStyle.SetColorAndOpacity(FSlateColor(FLinearColor::Black));
+		NightObjectiveInput->WidgetStyle = Style;
+	}
+	ObjectiveBox->AddChildToVerticalBox(NightObjectiveInput);
+	NightObjectiveInput->OnTextCommitted.AddDynamic(this, &UComputerWidget::OnNightObjectiveCommitted);
+	// restore last entered objective input
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			if (!Sub->NightObjectiveInputText.IsEmpty())
+			{
+				NightObjectiveInput->SetText(FText::FromString(Sub->NightObjectiveInputText));
+			}
+		}
+	}
+
+	NightObjectiveFeedback = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NightObjectiveFeedback"));
+	NightObjectiveFeedback->SetText(FText::GetEmpty());
+	{
+		FSlateFontInfo Font = NightObjectiveFeedback->GetFont();
+		Font.Size = 18;
+		NightObjectiveFeedback->SetFont(Font);
+	}
+	NightObjectiveFeedback->SetColorAndOpacity(ColorLight);
+	ObjectiveBox->AddChildToVerticalBox(NightObjectiveFeedback);
 	
+	NightObjectiveCompletionText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NightObjectiveCompletionText"));
+	NightObjectiveCompletionText->SetText(FText::GetEmpty());
+	{
+		FSlateFontInfo Font = NightObjectiveCompletionText->GetFont();
+		Font.Size = 40;
+		NightObjectiveCompletionText->SetFont(Font);
+	}
+	NightObjectiveCompletionText->SetColorAndOpacity(FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+	NightObjectiveCompletionText->SetJustification(ETextJustify::Center);
+	NightObjectiveCompletionText->SetVisibility(ESlateVisibility::Collapsed);
+
+	{
+		UCanvasPanelSlot* BannerSlot = HomeScreen->AddChildToCanvas(NightObjectiveCompletionText);
+		BannerSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		BannerSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		BannerSlot->SetPosition(FVector2D(0.f, -120.f));
+		BannerSlot->SetSize(FVector2D(800.f, 80.f));
+	}
+
+	
+}
+
+void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::Type CommitMethod)
+{
+	if (CommitMethod != ETextCommit::OnEnter)
+	{
+		return;
+	}
+
+	FString Input = Text.ToString();
+	Input = Input.TrimStartAndEnd();
+	Input.ReplaceInline(TEXT(" "), TEXT(""));
+	Input.ReplaceInline(TEXT("\t"), TEXT(""));
+	Input.ReplaceInline(TEXT("\n"), TEXT(""));
+	Input.ReplaceInline(TEXT("\r"), TEXT(""));
+
+	if (Input.IsEmpty())
+	{
+		UpdateNightObjectiveFeedback(TEXT(""), ColorLight);
+		HideNightObjectiveCompletionBanner();
+		return;
+	}
+
+	if (Input.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
+	{
+		UpdateNightObjectiveFeedback(TEXT("BYPASS accepted. Night 1 completed! Returning to title..."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+		ShowNightObjectiveCompletionBanner(TEXT("NIGHT 1 COMPLETE"));
+		CompleteNightFromComputerObjective();
+		return;
+	}
+
+	// allow only 0/1
+	for (TCHAR C : Input)
+	{
+		if (C != '0' && C != '1')
+		{
+			UpdateNightObjectiveFeedback(TEXT("Input must be binary (0/1) or BYPASS."), FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+		HideNightObjectiveCompletionBanner();
+			return;
+		}
+	}
+
+	const FString Expected = BuildExpectedBinaryString();
+	if (Expected.Len() != 20)
+	{
+		UpdateNightObjectiveFeedback(TEXT("Not all puzzle codes have been revealed yet."), FLinearColor(1.f, 0.75f, 0.2f, 1.f));
+		HideNightObjectiveCompletionBanner();
+		return;
+	}
+
+	if (Input.Equals(Expected, ESearchCase::CaseSensitive))
+	{
+		UpdateNightObjectiveFeedback(TEXT("Correct. Night 1 completed! Returning to title..."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+		ShowNightObjectiveCompletionBanner(TEXT("NIGHT 1 COMPLETE"));
+		CompleteNightFromComputerObjective();
+	}
+	else
+	{
+		UpdateNightObjectiveFeedback(TEXT("Incorrect binary string."), FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+		HideNightObjectiveCompletionBanner();
+	}
 }
 
 // Builds Editor Screen
@@ -322,7 +524,7 @@ void UComputerWidget::PopulateHomeButtons()
 		}
 	}
     
-	int32 NumPuzzles = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);
+	int32 NumPuzzles = FMath::Clamp<int32>(FMath::Min(CurrentProgress, MaxPuzzleCount), 1, MaxPuzzleCount);
 	float Spacing = 160.f;
 	float StartY = -((NumPuzzles - 1) * Spacing / 2.f);
     
@@ -331,9 +533,11 @@ void UComputerWidget::PopulateHomeButtons()
 		EComputerFile File = static_cast<EComputerFile>(static_cast<uint8>(i));
 		FString Name = GetFileName(File);
 		if (Name.IsEmpty()) continue;
+		const bool bCompleted = (i < CurrentProgress);
+		const FString Bin = bCompleted ? EnsureBinaryCodeForFile(File) : FString();
 
 		UFileButtonWidget* FileButton = CreateWidget<UFileButtonWidget>(this, UFileButtonWidget::StaticClass());
-		FileButton->Setup(File, this);
+		FileButton->Setup(File, this, Bin);
 
 		UCanvasPanelSlot* ButtonSlot = HomeScreen->AddChildToCanvas(FileButton);
 		ButtonSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
@@ -358,6 +562,7 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 	case EComputerFile::FibCpp: return TEXT("fib.cpp");
 	case EComputerFile::FactCpp: return TEXT("fact.cpp");
 	case EComputerFile::PrimeCpp: return TEXT("prime.cpp");
+	case EComputerFile::SlideCpp: return TEXT("slide.cpp");
 	default: return TEXT("");
 	}
 }
@@ -365,6 +570,7 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 // Displays Home Screen
 void UComputerWidget::ShowHome()
 {
+	SetLastScreenHomeInSubsystem();
 	ScreenSwitcher->SetActiveWidget(HomeScreen);
 	PopulateHomeButtons();
 }
@@ -372,6 +578,8 @@ void UComputerWidget::ShowHome()
 // Displays file editor
 void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 {
+	CacheCurrentEditorInputsToSubsystem();
+	SetLastScreenEditorInSubsystem(FileToShow);
 	CurrentFile = FileToShow;
 	ScreenSwitcher->SetActiveWidget(EditorScreen);
 	LoadFile(FileToShow);
@@ -468,9 +676,14 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 		case EComputerFile::PrimeCpp:
 			BuildPrimeCpp(CodeVBox, bFileCompleted);
 			break;
+		case EComputerFile::SlideCpp:
+			BuildSlideCpp(CodeVBox, bFileCompleted);
+			break;
 		default:
 			break;
 	}
+
+	RestoreCachedInputsForFile(FileToShow);
 }
 
 
@@ -561,7 +774,8 @@ UEditableTextBox* UComputerWidget::AddAnswerBox(UHorizontalBox* Parent)
 
 void UComputerWidget::OnExitClicked()
 {
-    ShowHome();
+	CacheCurrentEditorInputsToSubsystem();
+	ShowHome();
 }
 
 void UComputerWidget::OnShutDownClicked()
@@ -590,6 +804,8 @@ void UComputerWidget::OnResetClicked()
 		CurrentProgress = 1;
 	}
 
+	// Reset transient UI state to avoid showing stale answers/puzzles.
+	SetLastScreenHomeInSubsystem();
 	SaveProgress();
 	PopulateHomeButtons();
 }
@@ -627,86 +843,18 @@ bool UComputerWidget::ValidateAnswers()
 	
 	if ( CheckBypass() )
 	{
+		const int32 PrevProgress = CurrentProgress;
 		for (int32 i = 0; i < AnswerBoxes.Num(); ++i)
 		{
 			BoxResults.Add(true);
 		}
 		ShowFeedback(true, BoxResults);
-
-		if (static_cast<int32>(CurrentFile) == CurrentProgress)
-		{
-			// One-time reward for completing sum.cpp depends on whether we're in the tutorial.
-			if (CurrentFile == EComputerFile::SumCpp)
-			{
-				ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
-				if (!Bryce)
-				{
-					if (FeedbackText)
-					{
-						FeedbackText->SetText(FText::FromString(TEXT("Reward failed: no player pawn")));
-						FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
-					}
-					return false;
-				}
-
-				const bool bTutorial = Bryce->IsTutorialActive();
-				if (bTutorial)
-				{
-					if (!bTutorialCircuitRewardGranted)
-					{
-						// tutorial reward for sum.cpp: Cable (player already starts with Circuit + Plastic).
-						const FName CableId = TEXT("cable");
-						const FText CableName = FText::FromString(TEXT("Cable"));
-						const bool bAdded = Bryce->GiveItemById(CableId, 1, CableName);
-						if (!bAdded)
-						{
-							if (FeedbackText)
-							{
-								FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Cable.")));
-								FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
-							}
-							return false;
-						}
-						bTutorialCircuitRewardGranted = true;
-						Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
-					}
-				}
-				else
-				{
-					// Night 1+ reward: Battery
-					if (!bSumBatteryRewardGranted)
-					{
-						const bool bAdded = Bryce->GiveItemById(Bryce->GetBatteryItemId(), 1, Bryce->GetBatteryDisplayName());
-						if (!bAdded)
-						{
-							if (FeedbackText)
-							{
-								FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Battery.")));
-								FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
-							}
-							return false;
-						}
-						bSumBatteryRewardGranted = true;
-						Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
-					}
-				}
-			}
-
-
-			OnPuzzleCompleted.Broadcast(CurrentFile);
-			if (CurrentProgress < MaxPuzzleCount)
-			{
-				CurrentProgress++;
-			}
-			else
-			{
-				OnAllPuzzlesCompleted.Broadcast();
-			}
-			SaveProgress();
-		}
-		OnAnswerValidated.Broadcast(true);
+		const bool bAlreadyCompleted = (static_cast<int32>(CurrentFile) < PrevProgress);
+		const bool bAdvanced = (CurrentProgress != PrevProgress);
+		const bool bSuccess = bAlreadyCompleted || bAdvanced;
+		OnAnswerValidated.Broadcast(bSuccess);
 		UpdateSubmitButtonVisibility();
-		return true;
+		return bSuccess;
 	}
 	
     if (CurrentFile == EComputerFile::SumCpp)
@@ -809,6 +957,9 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
     	// Updates and saves Puzzle Progress
 	    if (static_cast<int32>(CurrentFile) == CurrentProgress)
     	{
+			// show 4 bit string
+			EnsureBinaryCodeForFile(CurrentFile);
+
 			// One-time reward for completing sum.cpp depends on whether we're in the tutorial.
 			if (CurrentFile == EComputerFile::SumCpp)
 			{
@@ -859,14 +1010,14 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
 
 
     		OnPuzzleCompleted.Broadcast(CurrentFile);
-    		if (CurrentProgress < MaxPuzzleCount)
-    		{
-    			CurrentProgress++;
-    		}
-    		else
-    		{
-    			OnAllPuzzlesCompleted.Broadcast();
-    		}
+			if (CurrentProgress <= MaxPuzzleCount)
+			{
+				CurrentProgress++;
+				if (CurrentProgress == AllPuzzlesCompleteProgressValue)
+				{
+					OnAllPuzzlesCompleted.Broadcast();
+				}
+			}
     		SaveProgress();
     		UpdateSubmitButtonVisibility();
     	}
@@ -882,8 +1033,11 @@ void UComputerWidget::UpdateSubmitButtonVisibility()
 {
 	if (CheckAnswerButton)
 	{
-		// Only show submit when this file is the current puzzle to solve (not yet completed)
-		const bool bShowSubmit = (CurrentFile != EComputerFile::None && static_cast<int32>(CurrentFile) == CurrentProgress);
+		// Only show submit when this file is the current puzzle to solve (not yet completed).
+		// Sliding puzzle is interactive and auto-completes when solved.
+		const bool bIsAllDone = (CurrentProgress >= AllPuzzlesCompleteProgressValue);
+		const bool bShowSubmit = (!bIsAllDone && CurrentFile != EComputerFile::None && CurrentFile != EComputerFile::SlideCpp
+			&& static_cast<int32>(CurrentFile) == CurrentProgress);
 		CheckAnswerButton->SetVisibility(bShowSubmit ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
 }
@@ -895,9 +1049,197 @@ void UComputerWidget::SaveProgress()
 	{
 		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
 		{
-			Sub->PuzzleProgress = FMath::Clamp<int32>(CurrentProgress, 1, MaxPuzzleCount);
+			Sub->PuzzleProgress = FMath::Clamp<int32>(CurrentProgress, 1, AllPuzzlesCompleteProgressValue);
 			Sub->bSumBatteryRewardGranted = bSumBatteryRewardGranted;
 			Sub->bTutorialCircuitRewardGranted = bTutorialCircuitRewardGranted;
+		}
+	}
+}
+
+void UComputerWidget::CacheCurrentEditorInputsToSubsystem()
+{
+	if (!GetGameInstance()) return;
+	UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>();
+	if (!Sub) return;
+	if (CurrentFile != EComputerFile::None && AnswerBoxes.Num() > 0)
+	{
+		FComputerFileRuntimeState& State = Sub->FileRuntimeStates.FindOrAdd(CurrentFile);
+		State.AnswerTexts.Empty();
+		for (UEditableTextBox* Box : AnswerBoxes)
+		{
+			State.AnswerTexts.Add(Box ? Box->GetText().ToString() : FString());
+		}
+	}
+	
+	if (CurrentFile == EComputerFile::SlideCpp)
+	{
+		CacheSlidingStateToSubsystem();
+	}
+}
+
+void UComputerWidget::RestoreCachedInputsForFile(EComputerFile FileToShow)
+{
+	if (!GetGameInstance()) return;
+	UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>();
+	if (!Sub) return;
+
+	if (AnswerBoxes.Num() > 0)
+	{
+		if (const FComputerFileRuntimeState* State = Sub->FileRuntimeStates.Find(FileToShow))
+		{
+			for (int32 i = 0; i < AnswerBoxes.Num() && i < State->AnswerTexts.Num(); ++i)
+			{
+				if (AnswerBoxes[i])
+				{
+					AnswerBoxes[i]->SetText(FText::FromString(State->AnswerTexts[i]));
+				}
+			}
+		}
+	}
+}
+
+void UComputerWidget::SetLastScreenHomeInSubsystem()
+{
+	if (!GetGameInstance()) return;
+	if (UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>())
+	{
+		Sub->bWasInEditorLastTime = false;
+		Sub->LastOpenFile = EComputerFile::None;
+	}
+}
+
+void UComputerWidget::SetLastScreenEditorInSubsystem(EComputerFile FileToShow)
+{
+	if (!GetGameInstance()) return;
+	if (UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>())
+	{
+		Sub->bWasInEditorLastTime = true;
+		Sub->LastOpenFile = FileToShow;
+	}
+}
+
+FString UComputerWidget::GenerateRandom4BitCode() const
+{
+	const int32 Value = FMath::RandRange(0, 15);
+	FString Bits;
+	Bits.Reserve(4);
+	for (int32 i = 3; i >= 0; --i)
+	{
+		Bits.AppendChar(((Value >> i) & 1) ? '1' : '0');
+	}
+	return Bits;
+}
+
+FString UComputerWidget::GetBinaryCodeForFile(EComputerFile File) const
+{
+	if (!GetGameInstance()) return FString();
+	const UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>();
+	if (!Sub) return FString();
+	const int32 Index = static_cast<int32>(File) - 1;
+	if (Index < 0 || Index >= MaxPuzzleCount) return FString();
+	return Sub->PuzzleBinaryCodes.IsValidIndex(Index) ? Sub->PuzzleBinaryCodes[Index] : FString();
+}
+
+FString UComputerWidget::EnsureBinaryCodeForFile(EComputerFile File)
+{
+	if (!GetGameInstance()) return FString();
+	UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>();
+	if (!Sub) return FString();
+	if (Sub->PuzzleBinaryCodes.Num() < MaxPuzzleCount)
+	{
+		Sub->PuzzleBinaryCodes.SetNum(MaxPuzzleCount);
+	}
+
+	const int32 Index = static_cast<int32>(File) - 1;
+	if (Index < 0 || Index >= MaxPuzzleCount)
+	{
+		return FString();
+	}
+
+	if (Sub->PuzzleBinaryCodes[Index].IsEmpty())
+	{
+		Sub->PuzzleBinaryCodes[Index] = GenerateRandom4BitCode();
+	}
+	return Sub->PuzzleBinaryCodes[Index];
+}
+
+FString UComputerWidget::BuildExpectedBinaryString() const
+{
+	if (!GetGameInstance()) return FString();
+	const UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>();
+	if (!Sub) return FString();
+	if (Sub->PuzzleBinaryCodes.Num() < MaxPuzzleCount) return FString();
+
+	FString Out;
+	Out.Reserve(MaxPuzzleCount * 4);
+	for (int32 i = 0; i < MaxPuzzleCount; ++i)
+	{
+		const FString& Code = Sub->PuzzleBinaryCodes[i];
+		if (Code.Len() != 4)
+		{
+			return FString();
+		}
+		Out += Code;
+	}
+	return Out;
+}
+
+void UComputerWidget::UpdateNightObjectiveFeedback(const FString& Msg, const FLinearColor& Color)
+{
+	if (!NightObjectiveFeedback) return;
+	NightObjectiveFeedback->SetText(FText::FromString(Msg));
+	NightObjectiveFeedback->SetColorAndOpacity(Color);
+}
+
+
+
+void UComputerWidget::ShowNightObjectiveCompletionBanner(const FString& Msg)
+{
+	if (!NightObjectiveCompletionText)
+	{
+		return;
+	}
+	NightObjectiveCompletionText->SetText(FText::FromString(Msg));
+	NightObjectiveCompletionText->SetVisibility(ESlateVisibility::Visible);
+	
+	if (NightObjectiveInput)
+	{
+		NightObjectiveInput->SetIsReadOnly(true);
+		NightObjectiveInput->SetIsEnabled(false);
+	}
+}
+
+void UComputerWidget::HideNightObjectiveCompletionBanner()
+{
+	if (NightObjectiveCompletionText)
+	{
+		NightObjectiveCompletionText->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	
+	if (NightObjectiveInput)
+	{
+		NightObjectiveInput->SetIsReadOnly(false);
+		NightObjectiveInput->SetIsEnabled(true);
+	}
+}
+
+void UComputerWidget::CompleteNightFromComputerObjective()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
+	{
+		if (Bryce->IsTutorialActive())
+		{
+			UpdateNightObjectiveFeedback(TEXT("Finish the tutorial first."), FLinearColor(1.f, 0.75f, 0.2f, 1.f));
+			return;
+		}
+	}
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			PersistRuntimeState();
+			Flow->CompleteActiveNightFromObjective();
 		}
 	}
 }

@@ -19,6 +19,9 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category="Save")
 	int32 PuzzleProgress = 1;
 	
+	UPROPERTY(BlueprintReadWrite, Category="Save")
+	TArray<FString> Night1PuzzleBinaryCodes;
+	
 	UPROPERTY(BlueprintReadWrite, Category="Save", meta=(DeprecatedProperty, DeprecationMessage="Use bSumBatteryRewardGranted"))
 	bool bBatteryRewardGranted = false;
 	

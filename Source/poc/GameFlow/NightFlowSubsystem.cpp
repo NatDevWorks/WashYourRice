@@ -110,7 +110,9 @@ int32 UNightFlowSubsystem::GetMaxImplementedNight() const
 
 bool UNightFlowSubsystem::CanContinueGame() const
 {
-	return CurrentSave && CurrentSave->NextNightToPlay >= 1 && CurrentSave->NextNightToPlay <= GetMaxImplementedNight();
+	// "Continue" is available as long as a save exists. If the next night isn't implemented yet,
+	// the title screen will show a "coming soon" message instead of starting a night.
+	return CurrentSave && CurrentSave->NextNightToPlay >= 1;
 }
 
 int32 UNightFlowSubsystem::GetSavedNextNightToPlay() const
@@ -405,6 +407,71 @@ void UNightFlowSubsystem::HandleNightCompleted()
 	}, 3.0f, false);
 }
 
+void UNightFlowSubsystem::CompleteActiveNightFromObjective()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	// only allow once
+	if (FlowState != ENightFlowState::InNight || ActiveNightNumber <= 0)
+	{
+		return;
+	}
+
+	// prevent the regular 6:00 AM completion callback from also firing
+	if (UElapsedTimeCounter* Counter = World->GetSubsystem<UElapsedTimeCounter>())
+	{
+		UnbindNightCompletion(Counter);
+		Counter->SetEnabledForNight(false);
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[NightFlow] Objective completed night early: %d"), ActiveNightNumber);
+
+	if (CurrentSave)
+	{
+		if (ABryceCharacter* Player = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+		{
+			CaptureRuntimeToSave(Player);
+		}
+
+		switch (ActiveNightNumber)
+		{
+		case 1:
+			CurrentSave->bNight1Completed = true;
+			break;
+		default:
+			break;
+		}
+
+		CurrentSave->NextNightToPlay = FMath::Max(CurrentSave->NextNightToPlay, ActiveNightNumber + 1);
+		WriteSaveToDisk();
+	}
+
+	if (ActiveScenario)
+	{
+		ActiveScenario->ShutdownScenario();
+		ActiveScenario = nullptr;
+	}
+
+	FlowState = ENightFlowState::Transition;
+
+	if (ABryceCharacter* Player = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+	{
+		Player->ShowDialogue(FText::FromString(TEXT("Night complete!")), 2.0f, FLinearColor::Green);
+	}
+
+	World->GetTimerManager().ClearTimer(ReturnToTitleTimer);
+	World->GetTimerManager().SetTimer(ReturnToTitleTimer, [this]()
+	{
+		if (UWorld* W = GetWorld())
+		{
+			UGameplayStatics::OpenLevel(W, TitleMapName);
+		}
+	}, 2.0f, false);
+}
+
 void UNightFlowSubsystem::DeleteSaveOnDisk()
 {
 	UGameplayStatics::DeleteGameInSlot(SaveSlot, SaveUserIndex);
@@ -471,6 +538,9 @@ void UNightFlowSubsystem::ApplySaveToRuntime(UWorld* World, ABryceCharacter* Pla
 			Prog->PuzzleProgress = CurrentSave->PuzzleProgress;
 			Prog->bSumBatteryRewardGranted = CurrentSave->bSumBatteryRewardGranted;
 				Prog->bTutorialCircuitRewardGranted = CurrentSave->bTutorialCircuitRewardGranted;
+
+			// Night objective codes
+			Prog->PuzzleBinaryCodes = CurrentSave->Night1PuzzleBinaryCodes;
 		}
 	}
 }
@@ -496,6 +566,8 @@ void UNightFlowSubsystem::CaptureRuntimeToSave(ABryceCharacter* Player)
 			CurrentSave->PuzzleProgress = Prog->PuzzleProgress;
 			CurrentSave->bSumBatteryRewardGranted = Prog->bSumBatteryRewardGranted;
 				CurrentSave->bTutorialCircuitRewardGranted = Prog->bTutorialCircuitRewardGranted;
+
+			CurrentSave->Night1PuzzleBinaryCodes = Prog->PuzzleBinaryCodes;
 		}
 	}
 }

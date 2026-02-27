@@ -86,6 +86,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Flow")
 	int32 GetMaxImplementedNight() const;
+	
+	UFUNCTION(BlueprintCallable, Category="Flow")
+	void CompleteActiveNightFromObjective();
 
 private:
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
