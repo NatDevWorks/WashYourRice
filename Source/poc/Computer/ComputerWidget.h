@@ -6,6 +6,7 @@
 #include "GameFramework/SaveGame.h"
 #include "ComputerTypes.h"
 #include "Types/SlateEnums.h"
+#include "../Screens/MazeGame.h"
 #include "ComputerWidget.generated.h"
 
 
@@ -49,6 +50,7 @@ class POC_API UComputerWidget : public UUserWidget
 public:
     UComputerWidget(const FObjectInitializer& ObjectInitializer);
     virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
     virtual void NativeConstruct() override;
     virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
     UFUNCTION(BlueprintCallable)
@@ -99,6 +101,10 @@ private:
 	UPROPERTY() UButton* ShutDownButton = nullptr;
 	UPROPERTY() UButton* ResetButton = nullptr;
 	UPROPERTY() UTextBlock* ProgressText = nullptr;
+	UPROPERTY() UTextBlock* MazeRenderText = nullptr;
+	bool bMazeModeActive = false;
+	FMazeGame MazeGame;
+
 
 	// night 1 binary stuff
 	UPROPERTY() UTextBlock* NightObjectivePrompt = nullptr;
@@ -132,6 +138,10 @@ private:
     void AddCodeLine(UVerticalBox* Parent, const FString& Code);
     void AddCodeSegment(UHorizontalBox* Parent, const FString& Code);
     UEditableTextBox* AddAnswerBox(UHorizontalBox* Parent);
+	
+	void EnterMazeMode();
+	void ExitMazeMode();
+	void UpdateMazeRender();
     
     bool ValidateAnswers();
     void ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults);
