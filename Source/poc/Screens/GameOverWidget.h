@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Sound/SoundBase.h"
 #include "GameOverWidget.generated.h"
 
 class UButton;
@@ -29,4 +30,9 @@ protected:
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="GameOver")
 	FName MainMenuLevelName = "TitleLevel";
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio")
+	USoundBase* BtnClickSound = nullptr;
+
+	void PlayBtnClick();
 };

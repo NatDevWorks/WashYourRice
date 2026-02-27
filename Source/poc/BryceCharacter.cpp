@@ -425,9 +425,9 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 {
     // note!!!! DO NOT CALL SUPER
     // we still want tab button for phone from the base class:
-    IC->BindAction("TogglePhone", IE_Pressed, this, &ABryceCharacter::TogglePhone);
 
-
+	IC->BindAction("TogglePhone", IE_Pressed, this, &ABryceCharacter::TogglePhone);
+	
     IC->BindAction("FaceForward", IE_Pressed,  this, &ABryceCharacter::FaceForwardPressed);
     IC->BindAction("FaceForward", IE_Released, this, &ABryceCharacter::FaceForwardReleased);
     IC->BindAction("FaceLeft",    IE_Pressed,  this, &ABryceCharacter::FaceLeftPressed);
@@ -471,7 +471,13 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     PauseBind.bExecuteWhenPaused = true;
     
     IC->BindKey(EKeys::F12, IE_Pressed, this, &ABryceCharacter::ToggleDebugOverlay);
-    
+
+	// Any keyboard key -> click sound (works while paused)
+	FInputKeyBinding& AnyKeyBind =
+		IC->BindKey(EKeys::AnyKey, IE_Pressed, this, &ABryceCharacter::OnAnyKeyPressed);
+
+	AnyKeyBind.bExecuteWhenPaused = true;
+	
     // Game over if in Dev mode
     // Game over debug key (works even while paused)
     {
@@ -2293,6 +2299,29 @@ void ABryceCharacter::DimWorldLights(float Factor)
     }
 }
 
+void ABryceCharacter::OnAnyKeyPressed(FKey Key)
+{
+	UE_LOG(LogTemp, Warning, TEXT("OnAnyKeyPressed: Key is pressed"));
+	if (!KeyboardClickSound)
+	{
+		return;
+	}
+	// Ignore mouse/gamepad/modifiers
+	if (Key.IsMouseButton() || Key.IsGamepadKey() || Key.IsModifierKey())
+	{
+		return;
+	}
+
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	if (LastKeyboardClickTimeSeconds >= 0.0
+		&& (Now - LastKeyboardClickTimeSeconds) < KeyboardClickCooldownSeconds)
+	{
+		return;
+	}
+
+	LastKeyboardClickTimeSeconds = Now;
+	UGameplayStatics::PlaySound2D(GetWorld(), KeyboardClickSound);
+}
 // NIGHT 1 STUFF
 
 // debug toggle

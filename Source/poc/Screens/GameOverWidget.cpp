@@ -23,8 +23,18 @@ void UGameOverWidget::NativeConstruct()
 	}
 }
 
+void UGameOverWidget::PlayBtnClick()
+{
+	if (BtnClickSound)
+	{
+		UGameplayStatics::PlaySound2D(GetWorld(), BtnClickSound);
+	}
+}
+
 void UGameOverWidget::OnRestartClicked()
 {
+	PlayBtnClick();
+
 	const FString CurrentLevel =
 		UGameplayStatics::GetCurrentLevelName(this, true);
 
@@ -36,6 +46,8 @@ void UGameOverWidget::OnRestartClicked()
 
 void UGameOverWidget::OnMainMenuClicked()
 {
+	PlayBtnClick();
+
 	UGameplayStatics::OpenLevel(
 		this,
 		MainMenuLevelName

@@ -73,10 +73,13 @@ void UPauseMenuWidget::OnResumeClicked()
 			return;
 		}
 	}
+	PlayBtnClick();
+	OnResumeRequested.Broadcast();
 }
 
 void UPauseMenuWidget::OnRestartClicked()
 {
+	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Restart clicked"));
 
 	UWorld* World = GetWorld();
@@ -90,6 +93,7 @@ void UPauseMenuWidget::OnRestartClicked()
 
 void UPauseMenuWidget::OnSettingsClicked()
 {
+	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Settings clicked"));
 
 	if (SettingsOverlay) SettingsOverlay->SetVisibility(ESlateVisibility::Visible);
@@ -98,6 +102,7 @@ void UPauseMenuWidget::OnSettingsClicked()
 
 void UPauseMenuWidget::OnBackClicked()
 {
+	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Back clicked"));
 
 	if (SettingsOverlay) SettingsOverlay->SetVisibility(ESlateVisibility::Collapsed);
@@ -106,6 +111,7 @@ void UPauseMenuWidget::OnBackClicked()
 
 void UPauseMenuWidget::OnQuitClicked()
 {
+	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Quit clicked"));
 
 	UWorld* World = GetWorld();
@@ -144,6 +150,7 @@ void UPauseMenuWidget::OnVolumeChanged(float V)
 
 void UPauseMenuWidget::OnResetDefault()
 {
+	PlayBtnClick();
 	if (ResolutionDropdown) ResolutionDropdown->SetSelectedOption("1920x1080");
 	if (BrightnessSlider) BrightnessSlider->SetValue(0.5f);
 	if (VolumeSlider) VolumeSlider->SetValue(0.75f);
