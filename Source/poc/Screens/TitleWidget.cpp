@@ -118,6 +118,16 @@ void UTitleWidget::NativeConstruct()
 	{
 		Btn_Tutorial->OnClicked.AddDynamic(this, &UTitleWidget::OnTutorialClicked);
 	}
+
+	if (BtnClickSound)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("TEST: Playing button sound on construct"));
+		UGameplayStatics::PlaySound2D(GetWorld(), BtnClickSound);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Error, TEXT("TEST: BtnClickSound is NULL"));
+	}
 	
 	EnsureNoticeUI();
 }
@@ -225,6 +235,7 @@ void UTitleWidget::ShowNotice(const FString& Message)
 
 void UTitleWidget::OnNoticeOkClicked()
 {
+	PlayBtnClick();
 	if (NoticeLayer)
 	{
 		NoticeLayer->SetVisibility(ESlateVisibility::Collapsed);
@@ -235,7 +246,7 @@ void UTitleWidget::OnNoticeOkClicked()
 void UTitleWidget::OnNewGameClicked()
 {
 	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] New Game clicked"));
-
+	PlayBtnClick();
 	if (UNightFlowSubsystem* Flow = GetFlow(this))
 	{
 		Flow->BeginNewGameFlow();
@@ -250,7 +261,7 @@ void UTitleWidget::OnNewGameClicked()
 void UTitleWidget::OnLoadGameClicked()
 {
 	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Load Game clicked"));
-
+	PlayBtnClick();
 	UNightFlowSubsystem* Flow = GetFlow(this);
 	if (!Flow)
 	{
@@ -287,6 +298,7 @@ void UTitleWidget::OnLoadGameClicked()
 
 void UTitleWidget::OnSettingsClicked()
 {
+	PlayBtnClick();
 	if (SettingsOverlay)
 	{
 		SettingsOverlay->SetVisibility(ESlateVisibility::Visible);
@@ -295,6 +307,7 @@ void UTitleWidget::OnSettingsClicked()
 
 void UTitleWidget::OnExitClicked()
 {
+	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Exit Game clicked"));
 
 	UGameplayStatics::SetGamePaused(GetWorld(), true);
@@ -304,7 +317,7 @@ void UTitleWidget::OnExitClicked()
 void UTitleWidget::OnExitSettingsClicked()
 {
 	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Settings Exit clicked"));
-
+	PlayBtnClick();
 	if (SettingsOverlay)
 	{
 		SettingsOverlay->SetVisibility(ESlateVisibility::Collapsed);
@@ -332,6 +345,7 @@ void UTitleWidget::OnVolumeChanged(float V)
 
 void UTitleWidget::OnResetDefault()
 {
+	PlayBtnClick();
 	if (ResolutionDropdown)
 	{
 		ResolutionDropdown->SetSelectedOption("1920x1080");
@@ -352,6 +366,7 @@ void UTitleWidget::OnResetDefault()
 
 void UTitleWidget::OnTutorialClicked()
 {
+	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Tutorial clicked"));
 	if (UNightFlowSubsystem* Flow = GetFlow(this))
 	{
@@ -368,6 +383,7 @@ void UTitleWidget::OnTutorialClicked()
 
 void UTitleWidget::OnDifficultyEasy()
 {
+	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Difficulty: Easy"));
 	if (UNightFlowSubsystem* Flow = GetFlow(this))
 	{
@@ -382,6 +398,7 @@ void UTitleWidget::OnDifficultyEasy()
 
 void UTitleWidget::OnDifficultyNormal()
 {
+	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Difficulty: Normal"));
 	if (UNightFlowSubsystem* Flow = GetFlow(this))
 	{
@@ -396,6 +413,7 @@ void UTitleWidget::OnDifficultyNormal()
 
 void UTitleWidget::OnDifficultyHard()
 {
+	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Difficulty: Hard"));
 	if (UNightFlowSubsystem* Flow = GetFlow(this))
 	{
@@ -410,8 +428,17 @@ void UTitleWidget::OnDifficultyHard()
 
 void UTitleWidget::OnDifficultyBack()
 {
+	PlayBtnClick();
 	if (DifficultyOverlay)
 	{
 		DifficultyOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+void UTitleWidget::PlayBtnClick()
+{
+	if (BtnClickSound)
+	{
+		UGameplayStatics::PlaySound2D(this, BtnClickSound);
 	}
 }
