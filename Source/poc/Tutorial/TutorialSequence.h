@@ -42,10 +42,10 @@ private:
 	void StartStepInventoryPrompt();
 	void StartBinaryEncounter();
 	void ShowRadarEnemyDialogue();
-	void ShowCrypticMessagePrompt();
+	// void ShowCrypticMessagePrompt();
 	void ShowSanityWarning();
-	void ShowBinaryTryItPrompt();
-	void ShowBinaryFigureItOut();
+	// void ShowBinaryTryItPrompt();
+	// void ShowBinaryFigureItOut();
 	void EndBinaryEncounterAndPromptComputer();
 	void BeginServerRackPlaceholder();
 	void CompleteServerRackPlaceholder();
@@ -56,6 +56,10 @@ private:
 	void ShowBedRecoveryTip();
 	void ShowNight1Notification();
 	void UnlockAfterEndSequence();
+	void ShowTutorialPrompt(const FText& Text, float DisplayDuration = 5.f) const;
+	FVector ResolveTutorialEnemySpawnLocation() const;
+	void FaceOwnerTowardTutorialEnemy() const;
+	void SpawnTutorialRadarEnemy();
 
 	UPROPERTY()
 	ABryceCharacter* Owner = nullptr;

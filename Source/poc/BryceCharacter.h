@@ -176,6 +176,9 @@ public:
 	void ShowGameNotification(const FText& Text);
 	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
 	void ShowGameNotificationCentered(const FText& Text);
+	/** Left-aligned, vertically centered, black background. Use only for "Tutorial" and "Night 1" titles. */
+	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
+	void ShowGameNotificationTutorialTitle(const FText& Text, float DisplayDuration = 5.f);
 	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
 	void ShowGameNotificationOnce(FName Id, const FText& Text);
 	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
