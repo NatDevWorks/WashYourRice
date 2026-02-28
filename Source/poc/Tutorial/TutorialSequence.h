@@ -76,11 +76,10 @@ private:
 	void CompleteServerRackPlaceholder();
 	void ShowPostServerBinaryDialogue();
 	void BeginBedRestPrompt();
-	void BeginBedRestPlaceholder();
-	void CompleteBedRestPlaceholder();
+	void HandleRestingStateChanged(bool bIsResting);
 	void ShowBedRecoveryTip();
 	void ShowNight1Notification();
-	void UnlockAfterEndSequence();
+	void ReturnToMainMenu();
 
 	void ShowTutorialPrompt(const FText& Text, float DisplayDuration = 5.f) const;
 	FVector ResolveTutorialEnemySpawnLocation() const;
@@ -97,7 +96,7 @@ private:
 
 	float TutorialEnemySpawnDistance = 300.f;
 
-	FVector TutorialBinaryEncounterEnemySpawnLocation = FVector(520.f, -50.f, 55.f);
+	FVector TutorialBinaryEncounterEnemySpawnLocation = FVector(555.f, -50.f, 55.f);
 
 	FName CircuitItemId = TEXT("circuit");
 	FName PlasticItemId = TEXT("plastic");

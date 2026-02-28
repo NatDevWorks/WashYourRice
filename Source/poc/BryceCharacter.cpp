@@ -397,13 +397,6 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
 		}
     }
 
-    if (SanityWidgetInstance)
-    {
-        SanityWidgetInstance->SetVisibility(
-            bOpen ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible
-        );
-    }
-
     RefreshCrosshairVisibility();
 }
 
@@ -888,6 +881,7 @@ void ABryceCharacter::InteractPressed()
 
 	if (bIsResting)
 	{
+		if (TutorialSequence && TutorialSequence->IsActive()) return;
 		EndResting();
 		return;
 	}
@@ -1690,19 +1684,7 @@ void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
 		SanityComponent->ApplySanityDelta(Delta);
 	}
 
-	// show the sanity bar temporarily while the computer is open
-	if (SanityWidgetInstance && GetWorld())
-	{
-		SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
-		GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
-		GetWorld()->GetTimerManager().SetTimer(
-			SanityBarTemporaryShowTimerHandle,
-			this,
-			&ABryceCharacter::HideSanityBarAfterPuzzleFeedback,
-			SanityBarDisplayDurationAfterPuzzle,
-			false
-		);
-	}
+	// sanity bar stays visible while on the computer — no hide/show cycling
 }
 
 void ABryceCharacter::HideSanityBarAfterPuzzleFeedback()

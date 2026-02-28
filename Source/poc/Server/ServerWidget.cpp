@@ -15,6 +15,7 @@
 #include "Styling/SlateColor.h"
 #include "Fonts/SlateFontInfo.h"
 #include "../BryceCharacter.h"
+#include "../InventoryComponent.h"
 
 UServerWidget::UServerWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -103,7 +104,16 @@ FReply UServerWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEve
 
 void UServerWidget::OnConnectClickedHandler()
 {
+	if (ABryceCharacter* BC = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
+	{
+		if (UInventoryComponent* Inv = BC->GetInventoryComponent())
+		{
+			Inv->Remove(TEXT("cabled_hard_drive"), 1);
+		}
+	}
+
 	OnConnectClicked.Broadcast();
+	CloseServer();
 }
 
 void UServerWidget::CloseServer()

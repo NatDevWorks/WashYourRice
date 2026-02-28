@@ -106,6 +106,8 @@ private:
 	UPROPERTY() UButton* ResetButton = nullptr;
 	UPROPERTY() UTextBlock* ProgressText = nullptr;
 	UPROPERTY() UTextBlock* MazeRenderText = nullptr;
+	UPROPERTY() UBorder* TutorialOverlayBorder = nullptr;
+	UPROPERTY() UTextBlock* TutorialOverlayText = nullptr;
 	bool bMazeModeActive = false;
 	FMazeGame MazeGame;
 
@@ -125,6 +127,7 @@ private:
 	bool bSumBatteryRewardGranted = false;
 	// Tutorial reward gating for sum.cpp (tutorial reward is Cable)
 	bool bTutorialCircuitRewardGranted = false;
+	bool bIsTutorialMode = false;
     void BuildHomeScreen();
     void BuildEditorScreen();
     void ShowHome();
@@ -134,6 +137,7 @@ private:
 
     // Per-File Build Functions
     void BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildHelloWorldPy(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildSeventeenC(UVerticalBox* CodeVBox, bool bCompleted);
 	void AddCodeLineWithFontSize(UVerticalBox* Parent, const FString& Code, int32 FontSize);
@@ -154,7 +158,8 @@ private:
 
     UFUNCTION() void OnExitClicked();
     UFUNCTION() void OnCheckAnswerClicked();
-	UFUNCTION() void OnSeventeenHintClicked();
+    UFUNCTION() void OnSeventeenHintClicked();
+	UFUNCTION() void OnSeventeenBoxTextChanged(const FText& Text);
 	
 	// Computer Interface
 	void PopulateHomeButtons();
@@ -196,6 +201,8 @@ private:
 	void ShowNightObjectiveCompletionBanner(const FString& Msg);
 	void HideNightObjectiveCompletionBanner();
 	void CompleteNightFromComputerObjective();
+	void ShowTutorialOverlay(const FString& Msg);
+	void HideTutorialOverlay();
 
 	// runtime UI persistence
 	void CacheCurrentEditorInputsToSubsystem();

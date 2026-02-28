@@ -106,6 +106,28 @@ TSharedRef<SWidget> UComputerWidget::RebuildWidget()
     BuildHomeScreen();
     BuildEditorScreen();
 
+    TutorialOverlayBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialOverlayBorder"));
+    TutorialOverlayBorder->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.f));
+    TutorialOverlayBorder->SetPadding(FMargin(30.f, 15.f));
+    TutorialOverlayText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TutorialOverlayText"));
+    {
+        FSlateFontInfo Font = TutorialOverlayText->GetFont();
+        Font.Size = 32;
+        TutorialOverlayText->SetFont(Font);
+        TutorialOverlayText->SetColorAndOpacity(FLinearColor::White);
+        TutorialOverlayText->SetJustification(ETextJustify::Center);
+    }
+    TutorialOverlayBorder->SetContent(TutorialOverlayText);
+    {
+        UCanvasPanelSlot* OverlaySlot = RootCanvas->AddChildToCanvas(TutorialOverlayBorder);
+        OverlaySlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
+        OverlaySlot->SetAlignment(FVector2D(0.5f, 1.f));
+        OverlaySlot->SetPosition(FVector2D(0.f, -5.f));
+        OverlaySlot->SetAutoSize(true);
+        OverlaySlot->SetZOrder(Z_OVERLAY + 1);
+    }
+    TutorialOverlayBorder->SetVisibility(ESlateVisibility::Collapsed);
+
     return Super::RebuildWidget();
 }
 
@@ -156,6 +178,24 @@ void UComputerWidget::NativeConstruct()
 	{
 		ShowHome();
 	}
+
+    if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
+    {
+        bIsTutorialMode = Bryce->IsTutorialActive();
+        if (bIsTutorialMode)
+        {
+            ShowTutorialOverlay(TEXT("Complete the puzzle"));
+
+            if (NightObjectivePrompt)
+                NightObjectivePrompt->SetVisibility(ESlateVisibility::Collapsed);
+            if (NightObjectiveInput)
+                NightObjectiveInput->SetVisibility(ESlateVisibility::Collapsed);
+            if (NightObjectiveFeedback)
+                NightObjectiveFeedback->SetVisibility(ESlateVisibility::Collapsed);
+            if (NightObjectiveCompletionText)
+                NightObjectiveCompletionText->SetVisibility(ESlateVisibility::Collapsed);
+        }
+    }
 
     if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Purple, TEXT("ComputerWidget: constructed"));
 }
@@ -280,9 +320,9 @@ void UComputerWidget::BuildHomeScreen()
 	ShutDownButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ShutDownButton"));
 	UHorizontalBoxSlot* ShutSlot = BottomBar->AddChildToHorizontalBox(ShutDownButton);
 	ShutSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	ShutDownButton->SetBackgroundColor(FLinearColor(0xb1 / 255.f, 0x9b / 255.f, 0x37 / 255.f, 0.45f));
+	ShutDownButton->SetBackgroundColor(FLinearColor(0xb1 / 255.f, 0x9b / 255.f, 0x37 / 255.f, 0.0f));
 	UTextBlock* ShutLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ShutLabel"));
-	ShutLabel->SetText(FText::FromString(TEXT("EXIT")));
+	ShutLabel->SetText(FText::FromString(TEXT(" ")));
 	FSlateFontInfo ShutFont = ShutLabel->GetFont(); ShutFont.Size = 32; ShutLabel->SetFont(ShutFont);
 	ShutLabel->SetColorAndOpacity(FSlateColor(FLinearColor(0x25 / 255.f, 0x25 / 255.f, 0x25 / 255.f, 1.f)));
 	ShutLabel->SetJustification(ETextJustify::Center);
@@ -292,7 +332,7 @@ void UComputerWidget::BuildHomeScreen()
 	// ResetButton - no longer used; kept commented for reference.
 	// ResetButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ResetButton"));
 	// UHorizontalBoxSlot* ResetSlot = BottomBar->AddChildToHorizontalBox(ResetButton);
-	// ResetSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
+	// ResetSlot->SetPadding(fFMargin(10.f, 0.f, 0.f, 0.f));
 	// ResetSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	// ResetButton->SetBackgroundColor(ColorAccent);
 	// UTextBlock* ResetLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ResetLabel"));
@@ -580,6 +620,13 @@ void UComputerWidget::PopulateHomeButtons()
 	}
     
 	int32 NumPuzzles = FMath::Clamp<int32>(FMath::Min(CurrentProgress, MaxPuzzleCount), 1, MaxPuzzleCount);
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
+	{
+		if (Bryce->IsTutorialActive())
+		{
+			NumPuzzles = 1;
+		}
+	}
 	float Spacing = 160.f;
 	float StartY = -((NumPuzzles - 1) * Spacing / 2.f);
     
@@ -613,7 +660,7 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 {
 	switch (File)
 	{
-	case EComputerFile::SumCpp: return TEXT("sum.cpp");
+	case EComputerFile::SumCpp: return bIsTutorialMode ? TEXT("helloworld.py") : TEXT("sum.cpp");
 	case EComputerFile::FibCpp: return TEXT("maze.exe");
 	case EComputerFile::SeventeenC: return TEXT("Seventeen.c");
 	// case EComputerFile::FactCpp: return TEXT("fact.cpp");
@@ -729,7 +776,10 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 	switch (FileToShow)
 	{
 		case EComputerFile::SumCpp:
-			BuildSumCpp(CodeVBox, bFileCompleted);
+			if (bIsTutorialMode)
+				BuildHelloWorldPy(CodeVBox, bFileCompleted);
+			else
+				BuildSumCpp(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::FibCpp:
 			BuildFibCpp(CodeVBox, bFileCompleted);
@@ -975,6 +1025,19 @@ void UComputerWidget::OnSeventeenHintClicked()
 	}
 }
 
+void UComputerWidget::OnSeventeenBoxTextChanged(const FText& Text)
+{
+	for (UEditableTextBox* Box : AnswerBoxes)
+	{
+		if (!Box) continue;
+		FString Current = Box->GetText().ToString();
+		if (Current.Len() > 1)
+		{
+			Box->SetText(FText::FromString(Current.Right(1)));
+		}
+	}
+}
+
 // "BYPASS" puzzle cheat answer
 bool UComputerWidget::CheckBypass() const
 {
@@ -1016,7 +1079,19 @@ bool UComputerWidget::ValidateAnswers()
 		return bSuccess;
 	}
 	
-    if (CurrentFile == EComputerFile::SumCpp)
+    if (CurrentFile == EComputerFile::SumCpp && bIsTutorialMode)
+    {
+        if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
+        {
+            FString UserAnswer = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
+            UserAnswer = UserAnswer.Replace(TEXT(" "), TEXT(""));
+
+            bool bCorrect = UserAnswer.Equals(TEXT("world"), ESearchCase::IgnoreCase);
+            BoxResults.Add(bCorrect);
+            bAllCorrect = bCorrect;
+        }
+    }
+    else if (CurrentFile == EComputerFile::SumCpp)
     {
         if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
         {
@@ -1144,7 +1219,7 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
 							return; // don't advance progress
 						}
 						bTutorialCircuitRewardGranted = true;
-						Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
+						ShowTutorialOverlay(TEXT("Check your Inventory"));
 					}
 				}
 				else
@@ -1401,4 +1476,22 @@ void UComputerWidget::CompleteNightFromComputerObjective()
 	}
 }
 
+void UComputerWidget::ShowTutorialOverlay(const FString& Msg)
+{
+	if (TutorialOverlayText)
+	{
+		TutorialOverlayText->SetText(FText::FromString(Msg));
+	}
+	if (TutorialOverlayBorder)
+	{
+		TutorialOverlayBorder->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+}
 
+void UComputerWidget::HideTutorialOverlay()
+{
+	if (TutorialOverlayBorder)
+	{
+		TutorialOverlayBorder->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
