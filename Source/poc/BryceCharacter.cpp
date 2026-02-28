@@ -456,7 +456,7 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     // Pause menu
     auto& PauseBind =
-        IC->BindKey(EKeys::F9, IE_Pressed, this, &ABryceCharacter::TogglePauseMenu);
+        IC->BindKey(EKeys::Escape, IE_Pressed, this, &ABryceCharacter::TogglePauseMenu);
     PauseBind.bExecuteWhenPaused = true;
     
     IC->BindKey(EKeys::F12, IE_Pressed, this, &ABryceCharacter::ToggleDebugOverlay);
