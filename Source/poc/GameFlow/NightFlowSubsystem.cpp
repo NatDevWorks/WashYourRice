@@ -100,6 +100,43 @@ void UNightFlowSubsystem::QueueStartNightFromTitle(int32 NightNumber, EGameDiffi
 	UE_LOG(LogTemp, Log, TEXT("[NightFlow] Queued start: Night=%d Mode=%d Difficulty=%d"), PendingNightNumber, (int32)PendingStartMode, (int32)PendingDifficulty);
 }
 
+void UNightFlowSubsystem::AbortToTitle(UWorld* World)
+{
+	if (!World)
+	{
+		World = GetWorld();
+	}
+	if (!World)
+	{
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[NightFlow] AbortToTitle"));
+
+	ClearReturnToTitleTimer();
+	ClearLoadingAdvanceTimer();
+
+	// clear pending starts to avoid loops
+	PendingStartMode = ENightStartMode::None;
+	PendingNightNumber = 1;
+	PendingDifficulty = EGameDifficulty::Normal;
+	bStartWithTutorial = false;
+	LoadingAdvanceRecoveryCount = 0;
+	bFastAdvanceNextLoading = false;
+
+	ActiveNightNumber = 0;
+	ActiveDifficulty = EGameDifficulty::Normal;
+	FlowState = ENightFlowState::Transition;
+
+	if (ActiveScenario)
+	{
+		ActiveScenario->ShutdownScenario();
+		ActiveScenario = nullptr;
+	}
+
+	UGameplayStatics::OpenLevel(World, TitleMapName);
+}
+
 bool UNightFlowSubsystem::HasSaveOnDisk() const
 {
 	return UGameplayStatics::DoesSaveGameExist(SaveSlot, SaveUserIndex);
@@ -147,8 +184,8 @@ void UNightFlowSubsystem::HandlePostLoadMapWithWorld(UWorld* LoadedWorld)
 	{
 		ClearReturnToTitleTimer();
 		ClearLoadingAdvanceTimer();
-
-		const bool bReturnedToTitleWithPendingStart = (FlowState == ENightFlowState::Loading && PendingStartMode != ENightStartMode::None);
+		
+		const bool bReturnedToTitleWithPendingStart = (PendingStartMode != ENightStartMode::None);
 
 		FlowState = ENightFlowState::Title;
 		ActiveNightNumber = 0;
@@ -163,6 +200,7 @@ void UNightFlowSubsystem::HandlePostLoadMapWithWorld(UWorld* LoadedWorld)
 		if (bReturnedToTitleWithPendingStart && LoadingAdvanceRecoveryCount < 1)
 		{
 			LoadingAdvanceRecoveryCount++;
+			bFastAdvanceNextLoading = true;
 			UE_LOG(LogTemp, Warning, TEXT("[NightFlow] Returned to TitleScreen while a night start is pending. Retrying travel to LoadingScreen..."));
 
 			const TWeakObjectPtr<UWorld> WeakTitleWorld = LoadedWorld;
@@ -185,7 +223,10 @@ void UNightFlowSubsystem::HandlePostLoadMapWithWorld(UWorld* LoadedWorld)
 
 		FlowState = ENightFlowState::Loading;
 
-		if (PendingStartMode != ENightStartMode::None && LoadingToNightDelaySeconds >= 0.f)
+		const float EffectiveDelaySeconds = bFastAdvanceNextLoading ? RecoveryLoadingToNightDelaySeconds : LoadingToNightDelaySeconds;
+		bFastAdvanceNextLoading = false;
+
+		if (PendingStartMode != ENightStartMode::None && EffectiveDelaySeconds >= 0.f)
 		{
 
 			ClearLoadingAdvanceTimer();
@@ -208,7 +249,7 @@ void UNightFlowSubsystem::HandlePostLoadMapWithWorld(UWorld* LoadedWorld)
 				ClearReturnToTitleTimer();
 				UE_LOG(LogTemp, Log, TEXT("[NightFlow] Auto-advancing Loading -> Night (Map=%s PendingNight=%d Mode=%d)"), *TargetNightMap.ToString(), TargetNightNumber, TargetMode);
 				UGameplayStatics::OpenLevel(W, TargetNightMap);
-			}, LoadingToNightDelaySeconds, false);
+			}, EffectiveDelaySeconds, false);
 		}
 		return;
 	}

@@ -8,6 +8,8 @@
 #include "poc/Notification/GameNotificationWidget.h"
 
 #include "Kismet/GameplayStatics.h"
+
+#include "poc/GameFlow/NightFlowSubsystem.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 
@@ -592,6 +594,14 @@ void UTutorialSequence::ReturnToMainMenu()
 	UWorld* World = Owner->GetWorld();
 	if (World)
 	{
+		if (UGameInstance* GI = World->GetGameInstance())
+		{
+			if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+			{
+				Flow->AbortToTitle(World);
+				return;
+			}
+		}
 		UGameplayStatics::OpenLevel(World, TEXT("TitleScreen"));
 	}
 }
