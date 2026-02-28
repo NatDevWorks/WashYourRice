@@ -29,6 +29,7 @@
 #include "ComputerProgressSubsystem.h"
 #include "poc/GameFlow/NightFlowSubsystem.h"
 #include "Engine/Texture2D.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Styling/SlateBrush.h"
 #include "InputCoreTypes.h"
 
@@ -44,6 +45,23 @@ UComputerWidget::UComputerWidget(const FObjectInitializer& ObjectInitializer)
     ColorLight = Hex(TEXT("f1f1f1"));
     ColorAccent = Hex(TEXT("f0b8b8"));
 	ColorAnswerBoxText = Hex(TEXT("000000")); // The color for the answer input box text
+	
+    if (!BackgroundTexture)
+    {
+        static ConstructorHelpers::FObjectFinder<UTexture2D> DesktopTex(TEXT("/Game/Images/desktop3.desktop3"));
+        if (DesktopTex.Succeeded())
+        {
+            BackgroundTexture = DesktopTex.Object;
+        }
+        else
+        {
+            static ConstructorHelpers::FObjectFinder<UTexture2D> DesktopTexAlt(TEXT("/Game/Images/desktop3"));
+            if (DesktopTexAlt.Succeeded())
+            {
+                BackgroundTexture = DesktopTexAlt.Object;
+            }
+        }
+    }
 }
 
 FLinearColor UComputerWidget::Hex(const FString& HexStr)
@@ -67,18 +85,19 @@ TSharedRef<SWidget> UComputerWidget::RebuildWidget()
         CanvasSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
         CanvasSlot->SetOffsets(FMargin(0.f));
         UTexture2D* ResolvedBg = BackgroundTexture;
-        if (!ResolvedBg)
+        // If a BP didn't set the background texture, use the default one.
+        // BackgroundTexture is a UPROPERTY, so it stays GC-safe while the widget exists.
+        if (!IsValid(ResolvedBg))
         {
-            static TObjectPtr<UTexture2D> DefaultDesktop = nullptr;
-            if (!DefaultDesktop)
+            ResolvedBg = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/desktop3.desktop3"));
+            if (!ResolvedBg)
             {
-                DefaultDesktop = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/desktop3.desktop3"));
-                if (!DefaultDesktop)
-                {
-                    DefaultDesktop = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/desktop3"));
-                }
+                ResolvedBg = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/desktop3"));
             }
-            ResolvedBg = DefaultDesktop;
+            if (ResolvedBg && !BackgroundTexture)
+            {
+                BackgroundTexture = ResolvedBg; // keep a strong reference for this instance
+            }
         }
         if (ResolvedBg)
         {
