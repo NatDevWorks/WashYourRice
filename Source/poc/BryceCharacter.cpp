@@ -1375,13 +1375,10 @@ void ABryceCharacter::Tick(float DT)
     RefreshCrosshairVisibility();
 
     UpdateInteractableZoneHighlight();
-
-	// While the player is at the computer, auto-close it if sanity gets too low.
+	
 	if (ComputerUI.IsOpen() && SanityComponent)
 	{
-		const float Denom = FMath::Max(1e-6f, SanityComponent->MaxSanity);
-		const float SanityFrac = SanityComponent->CurrentSanity / Denom;
-		if (SanityFrac < SanityForceCloseComputerThreshold)
+		if (SanityComponent->CurrentSanity <= 0.f)
 		{
 			OnRequestForceCloseComputer.Broadcast();
 		}

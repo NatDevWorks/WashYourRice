@@ -489,10 +489,9 @@ protected:
 
     UPROPERTY()
     class USanityWidget* SanityWidgetInstance = nullptr;
-
-	/** When sanity fraction drops below this while on the computer, force close it. */
-	UPROPERTY(EditAnywhere, Category="Sanity|Computer", meta=(ClampMin="0", ClampMax="1"))
-	float SanityForceCloseComputerThreshold = 0.15f;
+	
+	UPROPERTY(EditAnywhere, Category="Sanity|Computer", meta=(ClampMin="0.0"))
+	float SanityForceCloseComputerThreshold = 0.0f;
 
 	// natural sanity drain
 	UPROPERTY(EditAnywhere, Category="Sanity|PassiveDrain")	bool bEnableNaturalSanityDrain = true;
