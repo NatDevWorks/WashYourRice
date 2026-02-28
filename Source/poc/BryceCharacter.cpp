@@ -287,7 +287,7 @@ void ABryceCharacter::BeginPlay()
             {
                 SanityWidgetInstance = SanityHUD;
                 SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
-                SanityWidgetInstance->AddToViewport(50);
+                SanityWidgetInstance->AddToViewport(450);
 
                 if (SanityComponent)
                 {
@@ -385,22 +385,11 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     {
         ComputerUI.Open();
         ComputerUI.IncrementCounter();
+        OnPlayerOpenedComputer.Broadcast();
     }
     else
     {
         ComputerUI.Close();
-		// if we were temporarily showing the sanity bar for puzzle feedback then stop timer
-		if (GetWorld())
-		{
-			GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
-		}
-    }
-
-    if (SanityWidgetInstance)
-    {
-        SanityWidgetInstance->SetVisibility(
-            bOpen ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible
-        );
     }
 
     RefreshCrosshairVisibility();
@@ -497,10 +486,10 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     */
 }
 
-void ABryceCharacter::KeyW(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bW=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
-void ABryceCharacter::KeyA(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bA=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
-void ABryceCharacter::KeyS(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bS=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
-void ABryceCharacter::KeyD(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bD=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
+void ABryceCharacter::KeyW(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bW=P; if (P) OnPlayerWASDPressed.Broadcast(); }
+void ABryceCharacter::KeyA(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bA=P; if (P) OnPlayerWASDPressed.Broadcast(); }
+void ABryceCharacter::KeyS(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bS=P; if (P) OnPlayerWASDPressed.Broadcast(); }
+void ABryceCharacter::KeyD(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bD=P; if (P) OnPlayerWASDPressed.Broadcast(); }
 
 void ABryceCharacter::FaceForwardPressed(){ KeyW(true); }
 void ABryceCharacter::FaceForwardReleased(){ if (bRequireKeyRepress) bRequireKeyRepress=false; bW=false; }
@@ -872,7 +861,7 @@ void ABryceCharacter::ClickInteract()
             bMoving            = true;
             bRequireKeyRepress = true;
             bW=bA=bS=bD=false;
-            if (TutorialSequence) TutorialSequence->HandleClickToMove();
+            OnPlayerClickedToMove.Broadcast();
             return;
         }
     }
@@ -887,6 +876,7 @@ void ABryceCharacter::InteractPressed()
 
 	if (bIsResting)
 	{
+		if (TutorialSequence && TutorialSequence->IsActive()) return;
 		EndResting();
 		return;
 	}
@@ -1106,10 +1096,7 @@ void ABryceCharacter::OpenInventoryApp(APlayerController* PC)
     PC->SetInputMode(Mode);
     PC->SetPause(true);
 
-	if (TutorialSequence)
-	{
-		TutorialSequence->HandleInventoryOpened();
-	}
+	OnPlayerOpenedInventory.Broadcast();
 }
 
 
@@ -1143,10 +1130,7 @@ void ABryceCharacter::CloseInventoryApp(APlayerController* PC)
         }
     }
 
-	if (TutorialSequence)
-	{
-		TutorialSequence->HandleInventoryClosed();
-	}
+	OnPlayerClosedInventory.Broadcast();
 }
 
 // Setting up the point to TimeCounter
@@ -1686,10 +1670,7 @@ void ABryceCharacter::TestStopDrain()
 
 void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
 {
-	if (TutorialSequence)
-	{
-		TutorialSequence->HandlePuzzleAnswerValidated(bCorrect);
-	}
+	OnPlayerPuzzleResult.Broadcast(bCorrect);
 
 	// apply sanity changes
 	if (SanityComponent)
@@ -1698,28 +1679,8 @@ void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
 		SanityComponent->ApplySanityDelta(Delta);
 	}
 
-	// show the sanity bar temporarily while the computer is open
-	if (SanityWidgetInstance && GetWorld())
-	{
-		SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
-		GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
-		GetWorld()->GetTimerManager().SetTimer(
-			SanityBarTemporaryShowTimerHandle,
-			this,
-			&ABryceCharacter::HideSanityBarAfterPuzzleFeedback,
-			SanityBarDisplayDurationAfterPuzzle,
-			false
-		);
-	}
 }
 
-void ABryceCharacter::HideSanityBarAfterPuzzleFeedback()
-{
-	if (ComputerUI.IsOpen() && SanityWidgetInstance)
-	{
-		SanityWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
-	}
-}
 
 
 bool ABryceCharacter::GiveItemById(FName ItemId, int32 Count, const FText& DisplayName)
@@ -1918,10 +1879,7 @@ bool ABryceCharacter::HasAnyActiveEnemyActors() const
 
 void ABryceCharacter::HandleInventoryChanged()
 {
-	if (TutorialSequence)
-	{
-		TutorialSequence->HandleInventoryChanged();
-	}
+	OnPlayerInventoryChanged.Broadcast();
 
     const bool bHasFlashlightNow = Inventory && Inventory->Has(FlashlightItemId, 1);
     if (bHasFlashlightNow && !bHadFlashlightItem)
@@ -1937,11 +1895,6 @@ void ABryceCharacter::HandleInventoryChanged()
         }
     }
     bHadFlashlightItem = bHasFlashlightNow;
-
-    if (TutorialSequence && TutorialSequence->IsActive())
-    {
-        TutorialSequence->HandleInventoryChanged();
-    }
 }
 
 void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)

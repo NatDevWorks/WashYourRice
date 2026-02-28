@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "BryceCharacter.h"
 #include "Computer/ComputerWidget.h"
+#include "Server/ServerWidget.h"
 
 
 
@@ -73,8 +74,14 @@ void AInteractableZone::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* 
 				// update prompt based on zone type
 				if (PromptText)
 				{
-					const bool bBedZone = (ZoneType == EInteractableZoneType::BedRest) || (!ComputerWidgetClass);
-					PromptText->SetText(bBedZone ? FText::FromString(TEXT("Press E to Rest.")) : FText::FromString(TEXT("Press E.")));
+					if (ZoneType == EInteractableZoneType::BedRest)
+					{
+						PromptText->SetText(FText::FromString(TEXT("Press E to Rest.")));
+					}
+					else
+					{
+						PromptText->SetText(FText::FromString(TEXT("Press E.")));
+					}
 				}
 
             
@@ -103,16 +110,19 @@ void AInteractableZone::OnOverlapEnd(UPrimitiveComponent* Overlapped, AActor* Ot
 			// cancel resting when moving out of zone
 			if (ABryceCharacter* BC = Cast<ABryceCharacter>(PC->GetPawn()))
 			{
-				const bool bBedZone = (ZoneType == EInteractableZoneType::BedRest) || (!ComputerWidgetClass);
-				if (bBedZone && BC->IsResting())
+				if (ZoneType == EInteractableZoneType::BedRest && BC->IsResting())
 				{
 					BC->EndResting();
 				}
 			}
 
-            if (ActiveWidget)
+			if (ActiveWidget)
             {
                 CloseUI(PC);
+            }
+            if (ActiveServerWidget)
+            {
+                CloseServerUI(PC);
             }
             DisableInput(PC);
             
@@ -169,13 +179,10 @@ void AInteractableZone::OnInteract()
 
     ABryceCharacter* BC = Cast<ABryceCharacter>(PC->GetPawn());
 
-    // treat as bed zone
-    const bool bBedZone = (ZoneType == EInteractableZoneType::BedRest) || (!ComputerWidgetClass);
-
-    if (bBedZone)
+    // Bed zone
+    if (ZoneType == EInteractableZoneType::BedRest)
     {
         if (!BC) return;
-
         if (BC->IsResting())
         {
             BC->EndResting();
@@ -187,7 +194,42 @@ void AInteractableZone::OnInteract()
         return;
     }
 
+    // Server zone: open/close server UI
+    if (ZoneType == EInteractableZoneType::Server)
+    {
+        if (!ActiveServerWidget)
+        {
+            if (BC && BC->IsComputerLockedByTutorial())
+            {
+                return;
+            }
+            if (BC && BC->IsSanityDepleted())
+            {
+                BC->ShowGameNotification(FText::FromString(TEXT("You're too unstable to use this.")));
+                return;
+            }
+            if (!ServerWidgetClass)
+            {
+                SCREEN("Zone: ServerWidgetClass NOT set", FColor::Red);
+                return;
+            }
+            OpenServerUI(PC);
+            SCREEN("Zone: Server UI OPENED", FColor::Green);
+        }
+        else
+        {
+            CloseServerUI(PC);
+            SCREEN("Zone: Server UI CLOSED", FColor::Yellow);
+        }
+        return;
+    }
+
     // Computer zone behavior
+    const bool bComputerZone = ComputerWidgetClass != nullptr;
+    if (!bComputerZone)
+    {
+        return;
+    }
     if (!ActiveWidget)
     {
         if (BC)
@@ -298,6 +340,76 @@ void AInteractableZone::HandleComputerClosed()
     }
 }
 
+void AInteractableZone::OpenServerUI(APlayerController* PC)
+{
+    if (!PC || ActiveServerWidget || !ServerWidgetClass) return;
+
+    if (APawn* P = PC->GetPawn())
+    {
+        if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
+        {
+            BC->CloseInventoryApp(PC);
+            BC->SetComputerUIOpen(true);
+            BC->OnRequestForceCloseComputer.AddUObject(this, &AInteractableZone::HandleForceCloseComputer);
+        }
+    }
+
+    ActiveServerWidget = CreateWidget<UServerWidget>(PC, ServerWidgetClass);
+    if (!ActiveServerWidget) return;
+
+    ActiveServerWidget->OnServerClosed.AddUObject(this, &AInteractableZone::HandleServerClosed);
+
+    ActiveServerWidget->AddToViewport(400);
+
+    PC->bShowMouseCursor = true;
+    FInputModeUIOnly Mode;
+    Mode.SetWidgetToFocus(ActiveServerWidget->TakeWidget());
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    PC->SetInputMode(Mode);
+}
+
+void AInteractableZone::CloseServerUI(APlayerController* PC)
+{
+    if (ActiveServerWidget)
+    {
+        ActiveServerWidget->OnServerClosed.RemoveAll(this);
+        ActiveServerWidget->OnConnectClicked.RemoveAll(this);
+        ActiveServerWidget->RemoveFromParent();
+        ActiveServerWidget = nullptr;
+    }
+
+    if (PC)
+    {
+        if (APawn* P = PC->GetPawn())
+        {
+            if (ABryceCharacter* BC = Cast<ABryceCharacter>(P))
+            {
+                BC->OnRequestForceCloseComputer.RemoveAll(this);
+                BC->SetComputerUIOpen(false);
+            }
+        }
+        PC->bShowMouseCursor = false;
+        PC->SetInputMode(FInputModeGameOnly());
+    }
+}
+
+void AInteractableZone::HandleServerClosed()
+{
+    UWorld* World = GetWorld();
+    APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+    if (PC)
+    {
+        CloseServerUI(PC);
+    }
+    else if (ActiveServerWidget)
+    {
+        ActiveServerWidget->OnServerClosed.RemoveAll(this);
+        ActiveServerWidget->OnConnectClicked.RemoveAll(this);
+        ActiveServerWidget->RemoveFromParent();
+        ActiveServerWidget = nullptr;
+    }
+}
+
 void AInteractableZone::HandleAnswerValidated(bool bCorrect)
 {
     UWorld* World = GetWorld();
@@ -313,11 +425,16 @@ void AInteractableZone::HandleAnswerValidated(bool bCorrect)
 void AInteractableZone::HandleForceCloseComputer()
 {
     UWorld* World = GetWorld();
-    if (!World || !ActiveWidget) return;
+    if (!World) return;
     APlayerController* PC = World->GetFirstPlayerController();
-    if (PC)
+    if (!PC) return;
+    if (ActiveWidget)
     {
         CloseUI(PC);
+    }
+    if (ActiveServerWidget)
+    {
+        CloseServerUI(PC);
     }
 }
 
@@ -345,8 +462,14 @@ void AInteractableZone::BeginPlay()
 
 					if (PromptText)
 					{
-						const bool bBedZone = (ZoneType == EInteractableZoneType::BedRest) || (!ComputerWidgetClass);
-						PromptText->SetText(bBedZone ? FText::FromString(TEXT("Press E to Rest.")) : FText::FromString(TEXT("Press E.")));
+						if (ZoneType == EInteractableZoneType::BedRest)
+						{
+							PromptText->SetText(FText::FromString(TEXT("Press E to Rest.")));
+						}
+						else
+						{
+							PromptText->SetText(FText::FromString(TEXT("Press E.")));
+						}
 					}
 
 

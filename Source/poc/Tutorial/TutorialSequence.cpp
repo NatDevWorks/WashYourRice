@@ -4,21 +4,90 @@
 #include "poc/ElapsedTimeCounter.h"
 #include "poc/InventoryComponent.h"
 #include "poc/RadarEnemy.h"
+#include "poc/SanityComponent.h"
 #include "poc/Notification/GameNotificationWidget.h"
 
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 
+// ---------------------------------------------------------------------
+// Init & lifecycle
+// ---------------------------------------------------------------------
+
 void UTutorialSequence::Init(ABryceCharacter* InOwner)
 {
 	Owner = InOwner;
+	if (!Owner) return;
+
+	Owner->OnPlayerWASDPressed.AddUObject(this, &UTutorialSequence::HandleWASDPressed);
+	Owner->OnPlayerClickedToMove.AddUObject(this, &UTutorialSequence::HandleClickToMove);
+	Owner->OnPlayerOpenedInventory.AddUObject(this, &UTutorialSequence::HandleInventoryOpened);
+	Owner->OnPlayerClosedInventory.AddUObject(this, &UTutorialSequence::HandleInventoryClosed);
+	Owner->OnPlayerOpenedComputer.AddUObject(this, &UTutorialSequence::HandleComputerUIOpened);
+	Owner->OnPlayerPuzzleResult.AddUObject(this, &UTutorialSequence::HandlePuzzleAnswerValidated);
+	Owner->OnPlayerInventoryChanged.AddUObject(this, &UTutorialSequence::HandleInventoryChanged);
+	Owner->OnRestingStateChanged.AddUObject(this, &UTutorialSequence::HandleRestingStateChanged);
 }
 
 void UTutorialSequence::ForceStart()
 {
 	StartSequence();
 }
+
+void UTutorialSequence::BeginDestroy()
+{
+	if (Owner)
+	{
+		if (UWorld* World = Owner->GetWorld())
+		{
+			World->GetTimerManager().ClearTimer(StepTimerHandle);
+		}
+	}
+
+	Super::BeginDestroy();
+}
+
+// ---------------------------------------------------------------------
+// State queries (derived from CurrentStep)
+// ---------------------------------------------------------------------
+
+bool UTutorialSequence::IsActive() const
+{
+	return CurrentStep != ETutorialStep::Inactive
+		&& CurrentStep != ETutorialStep::Completed;
+}
+
+bool UTutorialSequence::HasCompleted() const
+{
+	return CurrentStep == ETutorialStep::Completed;
+}
+
+bool UTutorialSequence::IsFullyLocked() const
+{
+	return CurrentStep == ETutorialStep::Starting
+		|| (CurrentStep >= ETutorialStep::BinaryEncounterIntro
+			&& CurrentStep <= ETutorialStep::BinaryEncounterSanityWarning)
+		|| CurrentStep == ETutorialStep::PostServerDialogue;
+}
+
+bool UTutorialSequence::IsClickToMoveLocked() const
+{
+	return CurrentStep == ETutorialStep::Starting
+		|| CurrentStep == ETutorialStep::WaitingForWASD
+		|| (CurrentStep >= ETutorialStep::BinaryEncounterIntro
+			&& CurrentStep <= ETutorialStep::BinaryEncounterSanityWarning)
+		|| CurrentStep == ETutorialStep::PostServerDialogue;
+}
+
+bool UTutorialSequence::IsComputerLocked() const
+{
+	return IsActive() && CurrentStep < ETutorialStep::WaitingForComputerPuzzle;
+}
+
+// ---------------------------------------------------------------------
+// Game system helpers
+// ---------------------------------------------------------------------
 
 void UTutorialSequence::PauseGameSystems()
 {
@@ -62,12 +131,13 @@ void UTutorialSequence::ShowTutorialPrompt(const FText& Text, float DisplayDurat
 	Owner->ShowGameNotification(Text);
 }
 
+// ---------------------------------------------------------------------
+// Enemy spawn helpers
+// ---------------------------------------------------------------------
+
 FVector UTutorialSequence::ResolveTutorialEnemySpawnLocation() const
 {
-	if (!Owner)
-	{
-		return FVector::ZeroVector;
-	}
+	if (!Owner) return FVector::ZeroVector;
 
 	if (!Owner->TutorialEndPosition.IsNearlyZero())
 	{
@@ -91,10 +161,7 @@ FVector UTutorialSequence::ResolveTutorialEnemySpawnLocation() const
 
 void UTutorialSequence::FaceOwnerTowardTutorialEnemy() const
 {
-	if (!Owner || !TutorialRadarEnemy)
-	{
-		return;
-	}
+	if (!Owner || !TutorialRadarEnemy) return;
 
 	FVector ToEnemy = TutorialRadarEnemy->GetActorLocation() - Owner->GetActorLocation();
 	ToEnemy.Z = 0.f;
@@ -104,343 +171,258 @@ void UTutorialSequence::FaceOwnerTowardTutorialEnemy() const
 	}
 }
 
-void UTutorialSequence::SpawnTutorialRadarEnemy()
+void UTutorialSequence::SpawnTutorialRadarEnemy(bool bUseBinaryEncounterLocation)
 {
-	if (!Owner)
-	{
-		return;
-	}
+	if (!Owner) return;
 
 	UWorld* World = Owner->GetWorld();
-	if (!World)
-	{
-		return;
-	}
+	if (!World) return;
 
 	TSubclassOf<ARadarEnemy> EnemyClass = Owner->GetRadarEnemyNight1Class();
-	if (!EnemyClass)
-	{
-		return;
-	}
+	if (!EnemyClass) return;
 
-	const FVector SpawnLoc = ResolveTutorialEnemySpawnLocation();
+	const FVector SpawnLoc = bUseBinaryEncounterLocation
+		? TutorialBinaryEncounterEnemySpawnLocation
+		: ResolveTutorialEnemySpawnLocation();
+
 	FActorSpawnParameters SpawnParams;
-	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	SpawnParams.SpawnCollisionHandlingOverride =
+		ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
-	TutorialRadarEnemy = World->SpawnActor<ARadarEnemy>(EnemyClass, SpawnLoc, FRotator::ZeroRotator, SpawnParams);
-	if (!TutorialRadarEnemy)
-	{
-		return;
-	}
+	TutorialRadarEnemy = World->SpawnActor<ARadarEnemy>(
+		EnemyClass, SpawnLoc, FRotator::ZeroRotator, SpawnParams);
+	if (!TutorialRadarEnemy) return;
 
 	TutorialRadarEnemy->bCanBeClearedByFlashlight = false;
 	TutorialRadarEnemy->FacePlayerNow();
 	FaceOwnerTowardTutorialEnemy();
 }
 
+// ---------------------------------------------------------------------
+// Sequence start
+// ---------------------------------------------------------------------
+
 void UTutorialSequence::StartSequence()
 {
-	bTutorialActive = true;
-	bTutorialCompleted = false;
-	bClickToMoveLockedByTutorial = true;
-	bComputerLockedByTutorial = true;
-	bFullyLockedByTutorial = true;
-	bWaitingForWASD = false;
-	bWaitingForClickToMove = false;
-	bWaitingForInventoryOpen = false;
-	bWaitingForInventoryClose = false;
-	bWaitingForItemCombine = false;
-	bWaitingForFirstComputerPuzzle = false;
-	bWaitingForCabledDriveCraft = false;
-	bServerRackPlaceholderActive = false;
-	bBedPlaceholderActive = false;
+	CurrentStep = ETutorialStep::Starting;
+	if (!Owner) return;
 
-	if (Owner)
+	Owner->HideSanityBar();
+	PauseGameSystems();
+
+	if (UInventoryComponent* Inventory = Owner->GetInventoryComponent())
 	{
-		Owner->HideSanityBar();
-		PauseGameSystems();
+		Inventory->RegisterDisplayName(CircuitItemId, CircuitDisplayName);
+		Inventory->RegisterDisplayName(PlasticItemId, PlasticDisplayName);
+		Inventory->RegisterDisplayName(HardDriveItemId, HardDriveDisplayName);
+		Inventory->RegisterDisplayName(CabledHardDriveItemId, CabledHardDriveDisplayName);
+		Inventory->RegisterRecipe(CircuitItemId, PlasticItemId, HardDriveItemId);
+		Inventory->RegisterRecipe(HardDriveItemId, CableItemId, CabledHardDriveItemId);
+
+		if (!Inventory->Has(CircuitItemId, 1))
+			Inventory->Add(CircuitItemId, 1);
+		if (!Inventory->Has(PlasticItemId, 1))
+			Inventory->Add(PlasticItemId, 1);
 	}
 
-	if (Owner)
-	{
-		UInventoryComponent* Inventory = Owner->GetInventoryComponent();
-		if (Inventory)
-		{
-			Inventory->RegisterDisplayName(CircuitItemId, CircuitDisplayName);
-			Inventory->RegisterDisplayName(PlasticItemId, PlasticDisplayName);
-			Inventory->RegisterDisplayName(HardDriveItemId, HardDriveDisplayName);
-			Inventory->RegisterDisplayName(CabledHardDriveItemId, CabledHardDriveDisplayName);
-			Inventory->RegisterRecipe(CircuitItemId, PlasticItemId, HardDriveItemId);
-			Inventory->RegisterRecipe(HardDriveItemId, CableItemId, CabledHardDriveItemId);
+	Owner->ShowGameNotificationTutorialTitle(FText::FromString(TEXT("Tutorial")), 3.f);
 
-			if (!Inventory->Has(CircuitItemId, 1))
-			{
-				Inventory->Add(CircuitItemId, 1);
-			}
-			if (!Inventory->Has(PlasticItemId, 1))
-			{
-				Inventory->Add(PlasticItemId, 1);
-			}
-		}
-	}
-
-	if (Owner)
+	UWorld* World = Owner->GetWorld();
+	if (World)
 	{
-		Owner->ShowGameNotificationTutorialTitle(FText::FromString(TEXT("Tutorial")));
-	}
-
-	if (Owner && Owner->GetWorld())
-	{
-		Owner->GetWorld()->GetTimerManager().SetTimer(
-			StepTimerHandle,
-			this,
-			&UTutorialSequence::StartStepWASDPrompt,
-			1.f,
-			false
-		);
+		World->GetTimerManager().SetTimer(
+			StepTimerHandle, this,
+			&UTutorialSequence::StartStepWASDPrompt, 1.f, false);
 	}
 }
 
+// ---------------------------------------------------------------------
+// Phase 1 : Movement
+// ---------------------------------------------------------------------
+
 void UTutorialSequence::StartStepWASDPrompt()
 {
-	bFullyLockedByTutorial = false;
-	bWaitingForWASD = true;
-	ShowTutorialPrompt(FText::FromString(TEXT("To look around use WASD.")));
+	HideGameNotification();
+	ShowTutorialPrompt(FText::FromString(TEXT("To look around use WASD.")), 0.f);
+
+	UWorld* World = Owner ? Owner->GetWorld() : nullptr;
+	if (World)
+	{
+		World->GetTimerManager().SetTimer(
+			StepTimerHandle,
+			FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				CurrentStep = ETutorialStep::WaitingForWASD;
+			}),
+			0.5f, false);
+	}
 }
 
 void UTutorialSequence::HandleWASDPressed()
 {
-	if (!bTutorialActive || !bWaitingForWASD) return;
+	if (CurrentStep != ETutorialStep::WaitingForWASD) return;
 
-	bWaitingForWASD = false;
 	HideGameNotification();
 	StartStepUnlockClickMove();
 }
 
 void UTutorialSequence::StartStepUnlockClickMove()
 {
-	bClickToMoveLockedByTutorial = false;
-	bWaitingForClickToMove = true;
-	ShowTutorialPrompt(FText::FromString(TEXT("To move, use your mouse to click a green movement box.")));
+	CurrentStep = ETutorialStep::WaitingForClickToMove;
+	ShowTutorialPrompt(
+		FText::FromString(TEXT("To move, use your mouse to click a green movement box.")), 0.f);
 }
 
 void UTutorialSequence::HandleClickToMove()
 {
-	if (!bTutorialActive || !bWaitingForClickToMove) return;
+	if (CurrentStep != ETutorialStep::WaitingForClickToMove) return;
 
-	bWaitingForClickToMove = false;
 	HideGameNotification();
 	StartStepInventoryPrompt();
 }
 
+// ---------------------------------------------------------------------
+// Phase 2 : Inventory
+// ---------------------------------------------------------------------
+
 void UTutorialSequence::StartStepInventoryPrompt()
 {
-	ShowTutorialPrompt(FText::FromString(
-		TEXT("To use your inventory press I.")
-	));
-
-	bWaitingForInventoryOpen = true;
+	CurrentStep = ETutorialStep::WaitingForInventoryOpen;
+	ShowTutorialPrompt(FText::FromString(TEXT("To use your inventory press I.")), 0.f);
 }
 
 void UTutorialSequence::HandleInventoryOpened()
 {
-	if (!bTutorialActive || !bWaitingForInventoryOpen)
-	{
-		return;
-	}
+	if (CurrentStep != ETutorialStep::WaitingForInventoryOpen) return;
 
-	bWaitingForInventoryOpen = false;
-	bWaitingForItemCombine = true;
-
+	CurrentStep = ETutorialStep::WaitingForItemCombine;
 	HideGameNotification();
-
 	ShowTutorialPrompt(FText::FromString(
-		TEXT("You can combine items, combine the plastic and the circuit.\n(1 circuit + 1 plastic = 1 hard-drive)")
-	));
+		TEXT("You can combine items, combine the plastic and the circuit.\n"
+			 "(1 circuit + 1 plastic = 1 hard drive)")), 0.f);
 }
 
-void UTutorialSequence::HandleItemCombined()
+void UTutorialSequence::HandleInventoryChanged()
 {
-	if (!bTutorialActive || !bWaitingForItemCombine)
+	if (!IsActive() || !Owner) return;
+
+	if (CurrentStep == ETutorialStep::WaitingForItemCombine
+		&& Owner->HasItem(HardDriveItemId, 1))
 	{
+		CurrentStep = ETutorialStep::WaitingForInventoryClose;
+		HideGameNotification();
 		return;
 	}
 
-	bWaitingForItemCombine = false;
-	bWaitingForInventoryClose = true;
+	if (CurrentStep == ETutorialStep::WaitingForCabledDriveCraft
+		&& Owner->HasItem(CabledHardDriveItemId, 1))
+	{
+		BeginServerRackPlaceholder();
+		return;
+	}
 
-	HideGameNotification();
+	if (CurrentStep == ETutorialStep::ServerRackPlaceholder
+		&& !Owner->HasItem(CabledHardDriveItemId, 1))
+	{
+		CompleteServerRackPlaceholder();
+	}
 }
 
 void UTutorialSequence::HandleInventoryClosed()
 {
-	if (!bTutorialActive || !bWaitingForInventoryClose)
-	{
-		return;
-	}
+	if (CurrentStep != ETutorialStep::WaitingForInventoryClose) return;
 
-	bWaitingForInventoryClose = false;
-	if (Owner)
-	{
-		Owner->ShowDialogue(FText::FromString(TEXT("Everything seems normal, but I feel weird.")), 5.f, FLinearColor::White);
-	}
+	CurrentStep = ETutorialStep::TransitionToBinary;
+	if (!Owner) return;
 
-	if (Owner && Owner->GetWorld())
+	Owner->ShowDialogue(
+		FText::FromString(TEXT("Everything seems normal, but I feel weird.")),
+		2.75f, FLinearColor::White);
+
+	UWorld* World = Owner->GetWorld();
+	if (World)
 	{
-		Owner->GetWorld()->GetTimerManager().SetTimer(
-			StepTimerHandle,
-			this,
-			&UTutorialSequence::StartBinaryEncounter,
-			5.5f,
-			false
-		);
+		World->GetTimerManager().SetTimer(
+			StepTimerHandle, this,
+			&UTutorialSequence::StartBinaryEncounter, 3.0f, false);
 	}
 }
 
+// ---------------------------------------------------------------------
+// Phase 3 : Binary encounter (cinematic, timer-driven)
+// ---------------------------------------------------------------------
+
 void UTutorialSequence::StartBinaryEncounter()
 {
+	CurrentStep = ETutorialStep::BinaryEncounterIntro;
 	if (!Owner) return;
 
 	Owner->DimWorldLights(0.05f);
-	bClickToMoveLockedByTutorial = true;
-	bFullyLockedByTutorial = true;
+	SpawnTutorialRadarEnemy(true);
 
 	UWorld* World = Owner->GetWorld();
-	if (!World) return;
-
-	SpawnTutorialRadarEnemy();
-
-	World->GetTimerManager().SetTimer(
-		StepTimerHandle,
-		this,
-		&UTutorialSequence::ShowRadarEnemyDialogue,
-		1.25f,
-		false
-	);
+	if (World)
+	{
+		World->GetTimerManager().SetTimer(
+			StepTimerHandle, this,
+			&UTutorialSequence::ShowRadarEnemyDialogue, 0.7f, false);
+	}
 }
 
 void UTutorialSequence::ShowRadarEnemyDialogue()
 {
-	if (Owner)
-	{
-		Owner->ShowDialogue(
-			FText::FromString(TEXT("Our algorithm has selected you for our assessment. You have until 6 AM to complete each puzzle.")),
-			8.5f,
-			FLinearColor::Red
-		);
-	}
+	CurrentStep = ETutorialStep::BinaryEncounterDialogue;
+	if (!Owner) return;
 
-	if (Owner && Owner->GetWorld())
+	Owner->ShowDialogue(
+		FText::FromString(TEXT("Our algorithm selected you for our assessment. "
+			"You have until 6 AM to complete each puzzle.")),
+		4.7f, FLinearColor::Red);
+
+	UWorld* World = Owner->GetWorld();
+	if (World)
 	{
-		Owner->GetWorld()->GetTimerManager().SetTimer(
-			StepTimerHandle,
-			this,
-			&UTutorialSequence::ShowSanityWarning,
-			9.0f,
-			false
-		);
+		World->GetTimerManager().SetTimer(
+			StepTimerHandle, this,
+			&UTutorialSequence::ShowSanityWarning, 5.0f, false);
 	}
 }
-
-// void UTutorialSequence::ShowCrypticMessagePrompt()
-// {
-// 	ShowTutorialPrompt(FText::FromString(TEXT("01010100 01001000 01000101 00100000 01001011 01000101 01011001")));
-//
-// 	if (Owner && Owner->GetWorld())
-// 	{
-// 		Owner->GetWorld()->GetTimerManager().SetTimer(
-// 			StepTimerHandle,
-// 			this,
-// 			&UTutorialSequence::ShowSanityWarning,
-// 			4.0f,
-// 			false
-// 		);
-// 	}
-// }
 
 void UTutorialSequence::ShowSanityWarning()
 {
-	if (Owner)
-	{
-		Owner->ShowSanityBar();
-		Owner->ShowDialogue(
-			FText::FromString(TEXT("If you fail, you lose your sanity.")),
-			6.f,
-			FLinearColor::Red
-		);
+	CurrentStep = ETutorialStep::BinaryEncounterSanityWarning;
+	if (!Owner) return;
 
-		if (Owner->GetWorld())
-		{
-			FTimerHandle DelayedSanityDeltaHandle;
-			Owner->GetWorld()->GetTimerManager().SetTimer(
-				DelayedSanityDeltaHandle,
-				FTimerDelegate::CreateWeakLambda(this, [this]()
-				{
-					if (Owner)
-					{
-						Owner->ApplySanityDelta(-25.f);
-					}
-				}),
-				1.0f,
-				false
-			);
-		}
-	}
+	Owner->ShowSanityBar();
+	Owner->ShowDialogue(
+		FText::FromString(TEXT("If you fail, you lose your sanity.")),
+		3.3f, FLinearColor::Red);
 
-	if (Owner && Owner->GetWorld())
+	UWorld* World = Owner->GetWorld();
+	if (World)
 	{
-		Owner->GetWorld()->GetTimerManager().SetTimer(
-			StepTimerHandle,
-			this,
-			&UTutorialSequence::EndBinaryEncounterAndPromptComputer,
-			7.0f,
-			false
-		);
+		FTimerHandle DelayedSanityDeltaHandle;
+		World->GetTimerManager().SetTimer(
+			DelayedSanityDeltaHandle,
+			FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				if (Owner) Owner->ApplySanityDelta(-25.f);
+			}),
+			0.55f, false);
+
+		World->GetTimerManager().SetTimer(
+			StepTimerHandle, this,
+			&UTutorialSequence::EndBinaryEncounterAndPromptComputer, 3.85f, false);
 	}
 }
 
-// void UTutorialSequence::ShowBinaryTryItPrompt()
-// {
-// 	if (Owner)
-// 	{
-// 		Owner->ShowSanityBar();
-// 		Owner->ShowDialogue(FText::FromString(TEXT("Give it a try.")), 3.0f, FLinearColor::Red);
-// 		Owner->ApplySanityDelta(-25.f);
-// 	}
-//
-// 	if (Owner && Owner->GetWorld())
-// 	{
-// 		Owner->GetWorld()->GetTimerManager().SetTimer(
-// 			StepTimerHandle,
-// 			this,
-// 			&UTutorialSequence::ShowBinaryFigureItOut,
-// 			4.0f,
-// 			false
-// 		);
-// 	}
-// }
-
-// void UTutorialSequence::ShowBinaryFigureItOut()
-// {
-// 	if (Owner)
-// 	{
-// 		Owner->ShowDialogue(FText::FromString(TEXT("Figure it out.")), 3.0f, FLinearColor::Red);
-// 	}
-//
-// 	if (Owner && Owner->GetWorld())
-// 	{
-// 		Owner->GetWorld()->GetTimerManager().SetTimer(
-// 			StepTimerHandle,
-// 			this,
-// 			&UTutorialSequence::EndBinaryEncounterAndPromptComputer,
-// 			3.5f,
-// 			false
-// 		);
-// 	}
-// }
+// ---------------------------------------------------------------------
+// Phase 4 : Computer puzzle
+// ---------------------------------------------------------------------
 
 void UTutorialSequence::EndBinaryEncounterAndPromptComputer()
 {
+	CurrentStep = ETutorialStep::WaitingForComputerPuzzle;
 	if (!Owner) return;
 
 	if (TutorialRadarEnemy && IsValid(TutorialRadarEnemy))
@@ -448,151 +430,94 @@ void UTutorialSequence::EndBinaryEncounterAndPromptComputer()
 		TutorialRadarEnemy->Destroy();
 	}
 	TutorialRadarEnemy = nullptr;
-	bFullyLockedByTutorial = false;
-	bComputerLockedByTutorial = false;
+
 	Owner->DimWorldLights(6.6666665f);
-	bClickToMoveLockedByTutorial = false;
-	bWaitingForFirstComputerPuzzle = true;
-
-	ShowTutorialPrompt(FText::FromString(TEXT("Go to the computer and press E.")));
+	ShowTutorialPrompt(FText::FromString(TEXT("Go to the computer and press E.")), 0.f);
 }
 
-void UTutorialSequence::ShowNight1Notification()
+void UTutorialSequence::HandleComputerUIOpened()
 {
-	if (Owner)
-	{
-		Owner->ShowGameNotificationTutorialTitle(FText::FromString(TEXT("Night 1")));
-	}
+	if (CurrentStep != ETutorialStep::WaitingForComputerPuzzle) return;
 
-	if (Owner && Owner->GetWorld())
-	{
-		Owner->GetWorld()->GetTimerManager().SetTimer(
-			StepTimerHandle,
-			this,
-			&UTutorialSequence::UnlockAfterEndSequence,
-			4.5f,
-			false
-		);
-	}
-}
-
-void UTutorialSequence::UnlockAfterEndSequence()
-{
-	bTutorialActive = false;
-	bTutorialCompleted = true;
-	bClickToMoveLockedByTutorial = false;
-	bFullyLockedByTutorial = false;
-	bComputerLockedByTutorial = false;
-	bWaitingForWASD = false;
-	bWaitingForClickToMove = false;
-	bWaitingForInventoryOpen = false;
-	bWaitingForInventoryClose = false;
-	bWaitingForItemCombine = false;
-	bWaitingForFirstComputerPuzzle = false;
-	bWaitingForCabledDriveCraft = false;
-	bServerRackPlaceholderActive = false;
-	bBedPlaceholderActive = false;
-
-	ResumeGameSystems();
-	if (Owner)
-	{
-		if (UElapsedTimeCounter* Counter = Owner->TimeCounter())
-		{
-			Counter->StartCounter();
-		}
-	}
+	HideGameNotification();
 }
 
 void UTutorialSequence::HandlePuzzleAnswerValidated(bool bCorrect)
 {
-	if (!bTutorialActive || !bWaitingForFirstComputerPuzzle || !bCorrect || !Owner)
-	{
+	if (CurrentStep != ETutorialStep::WaitingForComputerPuzzle || !bCorrect || !Owner)
 		return;
-	}
 
 	if (!Owner->HasItem(CableItemId, 1))
-	{
 		return;
-	}
 
-	bWaitingForFirstComputerPuzzle = false;
-	bWaitingForCabledDriveCraft = true;
-	ShowTutorialPrompt(FText::FromString(TEXT("Combine the hard-drive and cable. Then connect it to the server-rack.")));
+	CurrentStep = ETutorialStep::WaitingForCabledDriveCraft;
+	HideGameNotification();
+	ShowTutorialPrompt(FText::FromString(
+		TEXT("In your inventory combine the hard drive and cable. Then connect it to the server rack.")), 0.f);
 }
 
-void UTutorialSequence::HandleInventoryChanged()
-{
-	if (!bTutorialActive || !Owner) return;
-
-	if (bWaitingForItemCombine && Owner->HasItem(HardDriveItemId, 1))
-	{
-		HandleItemCombined();
-		return;
-	}
-
-	if (bWaitingForCabledDriveCraft && !bServerRackPlaceholderActive && Owner->HasItem(CabledHardDriveItemId, 1))
-	{
-		BeginServerRackPlaceholder();
-	}
-}
+// ---------------------------------------------------------------------
+// Phase 5 : Server rack + bed rest + completion
+// ---------------------------------------------------------------------
 
 void UTutorialSequence::BeginServerRackPlaceholder()
 {
-	if (!Owner || !Owner->GetWorld())
-	{
-		return;
-	}
+	CurrentStep = ETutorialStep::ServerRackPlaceholder;
+	if (!Owner) return;
 
-	bWaitingForCabledDriveCraft = false;
-	bServerRackPlaceholderActive = true;
-	ShowTutorialPrompt(FText::FromString(TEXT("...Connecting cabled hard-drive to server-rack...")));
-
-	Owner->GetWorld()->GetTimerManager().SetTimer(
-		StepTimerHandle,
-		this,
-		&UTutorialSequence::CompleteServerRackPlaceholder,
-		3.0f,
-		false
-	);
+	HideGameNotification();
+	ShowTutorialPrompt(
+		FText::FromString(TEXT("Go to the server rack and press Connect.")), 0.f);
 }
 
 void UTutorialSequence::CompleteServerRackPlaceholder()
 {
-	bServerRackPlaceholderActive = false;
+	HideGameNotification();
 	ShowPostServerBinaryDialogue();
 }
 
 void UTutorialSequence::ShowPostServerBinaryDialogue()
 {
-	if (!Owner || !Owner->GetWorld())
-	{
-		return;
-	}
+	CurrentStep = ETutorialStep::PostServerDialogue;
+	if (!Owner || !Owner->GetWorld()) return;
 
-	SpawnTutorialRadarEnemy();
+	SpawnTutorialRadarEnemy(true);
 
 	Owner->ShowDialogue(
-		FText::FromString(TEXT("Good, you've passed the first test... the remainder will not be easy....")),
-		8.0f,
-		FLinearColor::Red
-	);
+		FText::FromString(TEXT("Good, you've passed the first test... "
+			"the remainder will not be easy....")),
+		4.4f, FLinearColor::Red);
 	Owner->ApplySanityDelta(-50.f);
 
 	Owner->GetWorld()->GetTimerManager().SetTimer(
 		StepTimerHandle,
-		this,
-		&UTutorialSequence::BeginBedRestPrompt,
-		8.5f,
-		false
-	);
+		FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			if (!Owner) return;
+
+			Owner->ShowDialogue(
+				FText::FromString(TEXT("At low sanity levels you will begin to hallucinate.")),
+				3.3f, FLinearColor::Red);
+
+			if (USanityComponent* Sanity = Owner->FindComponentByClass<USanityComponent>())
+			{
+				Sanity->ForceVisualHallucination(2.0f);
+			}
+
+			if (Owner->GetWorld())
+			{
+				Owner->GetWorld()->GetTimerManager().SetTimer(
+					StepTimerHandle, this,
+					&UTutorialSequence::BeginBedRestPrompt, 3.85f, false);
+			}
+		}),
+		4.7f, false);
 }
 
 void UTutorialSequence::BeginBedRestPrompt()
 {
-	if (!Owner || !Owner->GetWorld())
-	{
-		return;
-	}
+	CurrentStep = ETutorialStep::BedRestPrompt;
+	if (!Owner) return;
 
 	if (TutorialRadarEnemy && IsValid(TutorialRadarEnemy))
 	{
@@ -600,70 +525,73 @@ void UTutorialSequence::BeginBedRestPrompt()
 	}
 	TutorialRadarEnemy = nullptr;
 
-	ShowTutorialPrompt(FText::FromString(TEXT("Rest in bed to recover sanity.")));
-	bBedPlaceholderActive = true;
-
-	Owner->GetWorld()->GetTimerManager().SetTimer(
-		StepTimerHandle,
-		this,
-		&UTutorialSequence::BeginBedRestPlaceholder,
-		3.0f,
-		false
-	);
+	ShowTutorialPrompt(FText::FromString(TEXT("Rest in bed to recover sanity.")), 0.f);
 }
 
-void UTutorialSequence::BeginBedRestPlaceholder()
+void UTutorialSequence::HandleRestingStateChanged(bool bIsResting)
 {
-	if (!Owner || !Owner->GetWorld())
+	if (CurrentStep == ETutorialStep::BedRestPrompt && bIsResting)
 	{
+		CurrentStep = ETutorialStep::BedRestPlaceholder;
+		HideGameNotification();
+		ShowBedRecoveryTip();
 		return;
 	}
 
-	ShowTutorialPrompt(FText::FromString(TEXT("Resting...")));
-	Owner->GetWorld()->GetTimerManager().SetTimer(
-		StepTimerHandle,
-		this,
-		&UTutorialSequence::CompleteBedRestPlaceholder,
-		2.5f,
-		false
-	);
-}
-
-void UTutorialSequence::CompleteBedRestPlaceholder()
-{
-	bBedPlaceholderActive = false;
-	ShowBedRecoveryTip();
+	if (CurrentStep == ETutorialStep::BedRestPlaceholder && !bIsResting)
+	{
+		ShowNight1Notification();
+	}
 }
 
 void UTutorialSequence::ShowBedRecoveryTip()
 {
-	if (!Owner || !Owner->GetWorld())
-	{
-		return;
-	}
+	CurrentStep = ETutorialStep::BedRecoveryTip;
+	if (!Owner || !Owner->GetWorld()) return;
 
-	ShowTutorialPrompt(
-		FText::FromString(TEXT("You can always recover your sanity by resting in bed, but that will cost you time. Goodluck"))
-	);
+	ShowTutorialPrompt(FText::FromString(
+		TEXT("You can always recover your sanity by resting in bed, "
+			 "but that will cost you time. Goodluck")));
 
 	Owner->GetWorld()->GetTimerManager().SetTimer(
 		StepTimerHandle,
-		this,
-		&UTutorialSequence::ShowNight1Notification,
-		4.5f,
-		false
-	);
+		FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			if (Owner && Owner->IsResting())
+			{
+				Owner->EndResting();
+			}
+			HideGameNotification();
+			ShowNight1Notification();
+		}),
+		4.5f, false);
 }
 
-void UTutorialSequence::BeginDestroy()
+void UTutorialSequence::ShowNight1Notification()
 {
-	if (Owner)
-	{
-		if (UWorld* World = Owner->GetWorld())
-		{
-			World->GetTimerManager().ClearTimer(StepTimerHandle);
-		}
-	}
+	CurrentStep = ETutorialStep::Night1Notification;
+	if (!Owner) return;
 
-	Super::BeginDestroy();
+	Owner->ShowGameNotificationTutorialTitle(FText::FromString(TEXT("End of Tutorial")));
+
+	UWorld* World = Owner->GetWorld();
+	if (World)
+	{
+		World->GetTimerManager().SetTimer(
+			StepTimerHandle, this,
+			&UTutorialSequence::ReturnToMainMenu, 5.0f, false);
+	}
+}
+
+void UTutorialSequence::ReturnToMainMenu()
+{
+	CurrentStep = ETutorialStep::Completed;
+
+	if (!Owner) return;
+
+	UWorld* World = Owner->GetWorld();
+	if (World)
+	{
+		UGameplayStatics::OpenLevel(World, TEXT("TitleScreen"));
+	}
 }

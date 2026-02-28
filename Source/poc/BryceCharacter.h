@@ -28,6 +28,9 @@ class UElapsedTimeCounter;
 class UTutorialSequence;
 class UJumpscareWidget;
 
+DECLARE_MULTICAST_DELEGATE(FOnPlayerAction);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnPlayerPuzzleResult, bool /*bCorrect*/);
+
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
 {
@@ -154,6 +157,14 @@ public:
 	/** Force close the computer UI when sanity is too low. */
 	DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
 	FOnRequestForceCloseComputer OnRequestForceCloseComputer;
+
+	FOnPlayerAction OnPlayerWASDPressed;
+	FOnPlayerAction OnPlayerClickedToMove;
+	FOnPlayerAction OnPlayerOpenedInventory;
+	FOnPlayerAction OnPlayerClosedInventory;
+	FOnPlayerAction OnPlayerOpenedComputer;
+	FOnPlayerAction OnPlayerInventoryChanged;
+	FOnPlayerPuzzleResult OnPlayerPuzzleResult;
 
 	bool IsTutorialActive() const;
 	bool IsComputerLockedByTutorial() const;
@@ -479,10 +490,6 @@ protected:
     UPROPERTY()
     class USanityWidget* SanityWidgetInstance = nullptr;
 
-	/** How long to show the sanity bar after answer feedback while on the computer. */
-	UPROPERTY(EditAnywhere, Category="Sanity|Computer")
-	float SanityBarDisplayDurationAfterPuzzle = 3.0f;
-
 	/** When sanity fraction drops below this while on the computer, force close it. */
 	UPROPERTY(EditAnywhere, Category="Sanity|Computer", meta=(ClampMin="0", ClampMax="1"))
 	float SanityForceCloseComputerThreshold = 0.15f;
@@ -495,16 +502,12 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Sanity|PassiveDrain", meta=(ClampMin="0.1"))	float NaturalSanityDrainUpdateIntervalSeconds = 4.0f;
 
 
-	FTimerHandle SanityBarTemporaryShowTimerHandle;
-
 	// runtime state for natural drain
 	bool bSanityNightActive = false;
 	float NaturalDrainUpdateAccumSeconds = 0.f;
 
 	// bed resting state
 	bool bIsResting = false;
-
-	void HideSanityBarAfterPuzzleFeedback();
 
 	void UpdateNaturalSanityDrain(float DeltaSeconds);
 	FString GetInteractKeyName() const;

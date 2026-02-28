@@ -422,3 +422,54 @@ APlayerController* USanityComponent::GetOwningPlayerController() const
 
 	return nullptr;
 }
+
+void USanityComponent::ForceVisualHallucination(float DurationSeconds)
+{
+	APlayerController* PC = GetOwningPlayerController();
+	if (!PC) return;
+
+	UClass* WidgetClass = HallucinationWidgetClass;
+	if (!WidgetClass && HallucinationTiers.Num() > 0)
+	{
+		for (const FHallucinationTier& Tier : HallucinationTiers)
+		{
+			for (const FHallucinationVisualEntry& V : Tier.Visual)
+			{
+				if (V.WidgetClass) { WidgetClass = V.WidgetClass; break; }
+			}
+			if (WidgetClass) break;
+		}
+	}
+	if (!WidgetClass) return;
+
+	ClearActiveVisual();
+
+	UUserWidget* Widget = CreateWidget<UUserWidget>(PC, WidgetClass);
+	if (!Widget) return;
+
+	ActiveVisualWidget = Widget;
+
+	if (UHallucinationWidget* HW = Cast<UHallucinationWidget>(Widget))
+	{
+		HW->ShowForDuration(DurationSeconds);
+		UWorld* World = GetWorld();
+		if (World && DurationSeconds > 0.f)
+		{
+			World->GetTimerManager().SetTimer(
+				ActiveVisualRemoveTimerHandle, this,
+				&USanityComponent::ClearActiveVisual,
+				DurationSeconds + 0.05f, false);
+		}
+		return;
+	}
+
+	Widget->AddToViewport(200);
+	UWorld* World = GetWorld();
+	if (World && DurationSeconds > 0.f)
+	{
+		World->GetTimerManager().SetTimer(
+			ActiveVisualRemoveTimerHandle, this,
+			&USanityComponent::ClearActiveVisual,
+			DurationSeconds, false);
+	}
+}

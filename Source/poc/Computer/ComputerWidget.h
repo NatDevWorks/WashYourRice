@@ -82,7 +82,11 @@ private:
     FLinearColor ColorAccent;    // #f0b8b8
 	FLinearColor ColorAnswerBoxText;
 
-    UPROPERTY() UCanvasPanel* RootCanvas = nullptr;
+	/** If set, used as the computer background; otherwise solid ColorBg. Defaults to /Game/Images/desktop when not set. */
+	UPROPERTY(EditDefaultsOnly, Category = "Computer|Appearance")
+	TObjectPtr<UTexture2D> BackgroundTexture = nullptr;
+
+	UPROPERTY() UCanvasPanel* RootCanvas = nullptr;
     UPROPERTY() UImage* BackgroundImage = nullptr;
     UPROPERTY() UWidgetSwitcher* ScreenSwitcher = nullptr;
     UPROPERTY() UCanvasPanel* HomeScreen = nullptr;
@@ -102,6 +106,8 @@ private:
 	UPROPERTY() UButton* ResetButton = nullptr;
 	UPROPERTY() UTextBlock* ProgressText = nullptr;
 	UPROPERTY() UTextBlock* MazeRenderText = nullptr;
+	UPROPERTY() UBorder* TutorialOverlayBorder = nullptr;
+	UPROPERTY() UTextBlock* TutorialOverlayText = nullptr;
 	bool bMazeModeActive = false;
 	FMazeGame MazeGame;
 
@@ -121,6 +127,7 @@ private:
 	bool bSumBatteryRewardGranted = false;
 	// Tutorial reward gating for sum.cpp (tutorial reward is Cable)
 	bool bTutorialCircuitRewardGranted = false;
+	bool bIsTutorialMode = false;
     void BuildHomeScreen();
     void BuildEditorScreen();
     void ShowHome();
@@ -130,8 +137,10 @@ private:
 
     // Per-File Build Functions
     void BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildHelloWorldPy(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted);
-	void BuildFactCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildSeventeenC(UVerticalBox* CodeVBox, bool bCompleted);
+	void AddCodeLineWithFontSize(UVerticalBox* Parent, const FString& Code, int32 FontSize);
 	void BuildPrimeCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildSlideCpp(UVerticalBox* CodeVBox, bool bCompleted);
 
@@ -149,6 +158,8 @@ private:
 
     UFUNCTION() void OnExitClicked();
     UFUNCTION() void OnCheckAnswerClicked();
+    UFUNCTION() void OnSeventeenHintClicked();
+	UFUNCTION() void OnSeventeenBoxTextChanged(const FText& Text);
 	
 	// Computer Interface
 	void PopulateHomeButtons();
@@ -190,6 +201,8 @@ private:
 	void ShowNightObjectiveCompletionBanner(const FString& Msg);
 	void HideNightObjectiveCompletionBanner();
 	void CompleteNightFromComputerObjective();
+	void ShowTutorialOverlay(const FString& Msg);
+	void HideTutorialOverlay();
 
 	// runtime UI persistence
 	void CacheCurrentEditorInputsToSubsystem();

@@ -24,7 +24,7 @@ public:
     {
         bIsOpen = true;
         bCrosshairVisible = false;
-        bSanityHudVisible = false;
+        bSanityHudVisible = true;
     }
 
     void Close()
@@ -52,11 +52,6 @@ public:
 
     void SetSanityHudVisible(bool bVisible)
     {
-        if (bIsOpen)
-        {
-            bSanityHudVisible = false;
-            return;
-        }
         bSanityHudVisible = bVisible;
     }
 

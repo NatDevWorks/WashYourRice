@@ -181,6 +181,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	float GetSanityFraction() const { return MaxSanity > 0.f ? (CurrentSanity / MaxSanity) : 0.f; }
 
+	UFUNCTION(BlueprintCallable, Category="Sanity|Hallucinations")
+	void ForceVisualHallucination(float DurationSeconds = 1.5f);
+
 protected:
 	// current state
 	UPROPERTY(BlueprintReadOnly, Category="Sanity")

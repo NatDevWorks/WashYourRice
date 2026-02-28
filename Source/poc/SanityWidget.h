@@ -23,8 +23,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void PlayRevealEffect();
 
+	/** Temporarily flash the bar red to indicate damage, then revert. */
+	UFUNCTION(BlueprintCallable, Category="Sanity")
+	void FlashDamageColor();
+
+	/** Temporarily flash the bar green to indicate healing, then revert. */
+	UFUNCTION(BlueprintCallable, Category="Sanity")
+	void FlashHealColor();
+
 protected:
-	//UI elements
 	UPROPERTY(meta=(BindWidget))
 	UProgressBar* SanityProgressBar;
 
@@ -41,8 +48,27 @@ protected:
 	void HandleSanityStateChanged(ESanityState NewState);
 
 	void EndRevealEffect();
+	void EndDamageFlash();
+	void EndHealFlash();
 
 	FTimerHandle RevealEffectTimerHandle;
+	FTimerHandle DamageFlashTimerHandle;
+	FTimerHandle HealFlashTimerHandle;
+
+	FLinearColor DefaultBarColor = FLinearColor(0.f, 0.8f, 0.2f, 1.f);
+	float PreviousSanity = -1.f;
+
+	UPROPERTY(EditAnywhere, Category="Sanity|DamageFlash")
+	FLinearColor DamageFlashColor = FLinearColor(1.f, 0.f, 0.f, 1.f);
+
+	UPROPERTY(EditAnywhere, Category="Sanity|DamageFlash", meta=(ClampMin="0.05"))
+	float DamageFlashDurationSeconds = 0.5f;
+
+	UPROPERTY(EditAnywhere, Category="Sanity|HealFlash")
+	FLinearColor HealFlashColor = FLinearColor(0.f, 1.f, 0.f, 1.f);
+
+	UPROPERTY(EditAnywhere, Category="Sanity|HealFlash", meta=(ClampMin="0.05"))
+	float HealFlashDurationSeconds = 0.5f;
 
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
