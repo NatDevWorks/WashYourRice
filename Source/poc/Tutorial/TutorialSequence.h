@@ -6,6 +6,31 @@
 class ABryceCharacter;
 class ARadarEnemy;
 
+UENUM()
+enum class ETutorialStep : uint8
+{
+	Inactive = 0,
+	Starting,
+	WaitingForWASD,
+	WaitingForClickToMove,
+	WaitingForInventoryOpen,
+	WaitingForItemCombine,
+	WaitingForInventoryClose,
+	TransitionToBinary,
+	BinaryEncounterIntro,
+	BinaryEncounterDialogue,
+	BinaryEncounterSanityWarning,
+	WaitingForComputerPuzzle,
+	WaitingForCabledDriveCraft,
+	ServerRackPlaceholder,
+	PostServerDialogue,
+	BedRestPrompt,
+	BedRestPlaceholder,
+	BedRecoveryTip,
+	Night1Notification,
+	Completed
+};
+
 UCLASS()
 class POC_API UTutorialSequence : public UObject
 {
@@ -15,19 +40,14 @@ public:
 	void Init(ABryceCharacter* InOwner);
 
 	void ForceStart();
-	void HandleWASDPressed();
-	void HandleClickToMove();
-	void HandleInventoryOpened();
-	void HandleInventoryClosed();
-	void HandlePuzzleAnswerValidated(bool bCorrect);
-	void HandleInventoryChanged();
-	void HandleItemCombined();
 
-	bool IsActive() const { return bTutorialActive; }
-	bool IsClickToMoveLocked() const { return bClickToMoveLockedByTutorial; }
-	bool IsFullyLocked() const { return bFullyLockedByTutorial; }
-	bool IsComputerLocked() const { return bComputerLockedByTutorial; }
-	bool HasCompleted() const { return bTutorialCompleted; }
+	bool IsActive() const;
+	bool IsClickToMoveLocked() const;
+	bool IsFullyLocked() const;
+	bool IsComputerLocked() const;
+	bool HasCompleted() const;
+
+	ETutorialStep GetCurrentStep() const { return CurrentStep; }
 
 	void PauseGameSystems();
 	void ResumeGameSystems();
@@ -36,16 +56,21 @@ public:
 	virtual void BeginDestroy() override;
 
 private:
+	void HandleWASDPressed();
+	void HandleClickToMove();
+	void HandleInventoryOpened();
+	void HandleInventoryClosed();
+	void HandleComputerUIOpened();
+	void HandlePuzzleAnswerValidated(bool bCorrect);
+	void HandleInventoryChanged();
+
 	void StartSequence();
 	void StartStepWASDPrompt();
 	void StartStepUnlockClickMove();
 	void StartStepInventoryPrompt();
 	void StartBinaryEncounter();
 	void ShowRadarEnemyDialogue();
-	// void ShowCrypticMessagePrompt();
 	void ShowSanityWarning();
-	// void ShowBinaryTryItPrompt();
-	// void ShowBinaryFigureItOut();
 	void EndBinaryEncounterAndPromptComputer();
 	void BeginServerRackPlaceholder();
 	void CompleteServerRackPlaceholder();
@@ -56,33 +81,23 @@ private:
 	void ShowBedRecoveryTip();
 	void ShowNight1Notification();
 	void UnlockAfterEndSequence();
+
 	void ShowTutorialPrompt(const FText& Text, float DisplayDuration = 5.f) const;
 	FVector ResolveTutorialEnemySpawnLocation() const;
 	void FaceOwnerTowardTutorialEnemy() const;
-	void SpawnTutorialRadarEnemy();
+	void SpawnTutorialRadarEnemy(bool bUseBinaryEncounterLocation = false);
 
 	UPROPERTY()
 	ABryceCharacter* Owner = nullptr;
 
-	bool bClickToMoveLockedByTutorial = false;
-	bool bFullyLockedByTutorial = false;
-	bool bComputerLockedByTutorial = false;
-	bool bTutorialActive = false;
-	bool bTutorialCompleted = false;
-	bool bWaitingForWASD = false;
-	bool bWaitingForClickToMove = false;
-	bool bWaitingForInventoryOpen = false;
-	bool bWaitingForInventoryClose = false;
-	bool bWaitingForItemCombine = false;
-	bool bWaitingForFirstComputerPuzzle = false;
-	bool bWaitingForCabledDriveCraft = false;
-	bool bServerRackPlaceholderActive = false;
-	bool bBedPlaceholderActive = false;
+	ETutorialStep CurrentStep = ETutorialStep::Inactive;
 
 	UPROPERTY()
 	ARadarEnemy* TutorialRadarEnemy = nullptr;
 
 	float TutorialEnemySpawnDistance = 300.f;
+
+	FVector TutorialBinaryEncounterEnemySpawnLocation = FVector(520.f, -50.f, 55.f);
 
 	FName CircuitItemId = TEXT("circuit");
 	FName PlasticItemId = TEXT("plastic");

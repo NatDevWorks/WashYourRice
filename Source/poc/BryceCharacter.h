@@ -28,6 +28,9 @@ class UElapsedTimeCounter;
 class UTutorialSequence;
 class UJumpscareWidget;
 
+DECLARE_MULTICAST_DELEGATE(FOnPlayerAction);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnPlayerPuzzleResult, bool /*bCorrect*/);
+
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
 {
@@ -154,6 +157,14 @@ public:
 	/** Force close the computer UI when sanity is too low. */
 	DECLARE_MULTICAST_DELEGATE(FOnRequestForceCloseComputer);
 	FOnRequestForceCloseComputer OnRequestForceCloseComputer;
+
+	FOnPlayerAction OnPlayerWASDPressed;
+	FOnPlayerAction OnPlayerClickedToMove;
+	FOnPlayerAction OnPlayerOpenedInventory;
+	FOnPlayerAction OnPlayerClosedInventory;
+	FOnPlayerAction OnPlayerOpenedComputer;
+	FOnPlayerAction OnPlayerInventoryChanged;
+	FOnPlayerPuzzleResult OnPlayerPuzzleResult;
 
 	bool IsTutorialActive() const;
 	bool IsComputerLockedByTutorial() const;

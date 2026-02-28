@@ -72,10 +72,10 @@ TSharedRef<SWidget> UComputerWidget::RebuildWidget()
             static TObjectPtr<UTexture2D> DefaultDesktop = nullptr;
             if (!DefaultDesktop)
             {
-                DefaultDesktop = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/desktop2.desktop2"));
+                DefaultDesktop = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/desktop3.desktop3"));
                 if (!DefaultDesktop)
                 {
-                    DefaultDesktop = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/desktop2"));
+                    DefaultDesktop = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/desktop3"));
                 }
             }
             ResolvedBg = DefaultDesktop;
@@ -616,7 +616,7 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 	case EComputerFile::SumCpp: return TEXT("sum.cpp");
 	case EComputerFile::FibCpp: return TEXT("maze.exe");
 	case EComputerFile::SeventeenC: return TEXT("Seventeen.c");
-	case EComputerFile::FactCpp: return TEXT("fact.cpp");
+	// case EComputerFile::FactCpp: return TEXT("fact.cpp");
 	case EComputerFile::PrimeCpp: return TEXT("prime.cpp");
 	case EComputerFile::SlideCpp: return TEXT("slide.cpp");
 	default: return TEXT("");
