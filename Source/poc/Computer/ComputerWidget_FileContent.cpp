@@ -40,6 +40,39 @@ void UComputerWidget::BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted)
     AddCodeLine(CodeVBox, TEXT("}"));
 }
 
+/* helloworld.py layout (tutorial only) */
+void UComputerWidget::BuildHelloWorldPy(UVerticalBox* CodeVBox, bool bCompleted)
+{
+    if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("helloworld.py")));
+
+    AddCodeLine(CodeVBox, TEXT("# helloworld.py"));
+    AddCodeLine(CodeVBox, TEXT(""));
+
+    UHorizontalBox* PrintLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+    CodeVBox->AddChildToVerticalBox(PrintLine);
+    AddCodeSegment(PrintLine, TEXT("print(\"hello "));
+    if (bCompleted)
+    {
+        AddCorrectAnswerSegment(PrintLine, TEXT("world"));
+    }
+    else
+    {
+        UEditableTextBox* AnswerBox = AddAnswerBox(PrintLine);
+        AnswerBoxes.Add(AnswerBox);
+    }
+    AddCodeSegment(PrintLine, TEXT("\")"));
+
+    AddCodeLine(CodeVBox, TEXT(""));
+
+    UTextBlock* HintText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    HintText->SetText(FText::FromString(TEXT("Hint: check the file name")));
+    FSlateFontInfo HintFont = HintText->GetFont();
+    HintFont.Size = 20;
+    HintText->SetFont(HintFont);
+    HintText->SetColorAndOpacity(FLinearColor(0.9f, 0.9f, 0.5f, 1.f));
+    CodeVBox->AddChildToVerticalBox(HintText);
+}
+
 /* fib.cpp layout */
 void UComputerWidget::BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted)
 {

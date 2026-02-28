@@ -490,10 +490,6 @@ protected:
     UPROPERTY()
     class USanityWidget* SanityWidgetInstance = nullptr;
 
-	/** How long to show the sanity bar after answer feedback while on the computer. */
-	UPROPERTY(EditAnywhere, Category="Sanity|Computer")
-	float SanityBarDisplayDurationAfterPuzzle = 3.0f;
-
 	/** When sanity fraction drops below this while on the computer, force close it. */
 	UPROPERTY(EditAnywhere, Category="Sanity|Computer", meta=(ClampMin="0", ClampMax="1"))
 	float SanityForceCloseComputerThreshold = 0.15f;
@@ -506,16 +502,12 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Sanity|PassiveDrain", meta=(ClampMin="0.1"))	float NaturalSanityDrainUpdateIntervalSeconds = 4.0f;
 
 
-	FTimerHandle SanityBarTemporaryShowTimerHandle;
-
 	// runtime state for natural drain
 	bool bSanityNightActive = false;
 	float NaturalDrainUpdateAccumSeconds = 0.f;
 
 	// bed resting state
 	bool bIsResting = false;
-
-	void HideSanityBarAfterPuzzleFeedback();
 
 	void UpdateNaturalSanityDrain(float DeltaSeconds);
 	FString GetInteractKeyName() const;

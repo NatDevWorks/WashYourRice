@@ -390,11 +390,6 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     else
     {
         ComputerUI.Close();
-		// if we were temporarily showing the sanity bar for puzzle feedback then stop timer
-		if (GetWorld())
-		{
-			GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
-		}
     }
 
     RefreshCrosshairVisibility();
@@ -1684,16 +1679,8 @@ void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
 		SanityComponent->ApplySanityDelta(Delta);
 	}
 
-	// sanity bar stays visible while on the computer — no hide/show cycling
 }
 
-void ABryceCharacter::HideSanityBarAfterPuzzleFeedback()
-{
-	if (ComputerUI.IsOpen() && SanityWidgetInstance)
-	{
-		SanityWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
-	}
-}
 
 
 bool ABryceCharacter::GiveItemById(FName ItemId, int32 Count, const FText& DisplayName)
