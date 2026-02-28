@@ -70,6 +70,12 @@ public:
 	void BeginContinueFlow();
 	void QueueStartNightFromTitle(int32 NightNumber, EGameDifficulty Difficulty);
 
+	/**
+	 * Force-return to the title screen from anywhere (tutorial, pause menu, etc.).
+	 * This is a "hard" abort: it clears pending starts and cancels flow timers.
+	 */
+	void AbortToTitle(UWorld* World);
+
 	ENightFlowState GetFlowState() const { return FlowState; }
 	int32 GetActiveNightNumber() const { return ActiveNightNumber; }
 
@@ -101,7 +107,9 @@ private:
 	FName LoadingMapName = "LoadingScreen";
 	
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
-	float LoadingToNightDelaySeconds = 3.0f;
+	float LoadingToNightDelaySeconds = 2.9f;
+	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
+	float RecoveryLoadingToNightDelaySeconds = 0.1f;
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Nights")
 	TArray<FNightScenarioEntry> ImplementedNights;
 	ENightFlowState FlowState = ENightFlowState::Title;
@@ -132,6 +140,7 @@ private:
 	FTimerHandle LoadingAdvanceTimer;
 	TWeakObjectPtr<UWorld> LoadingAdvanceWorld;
 	int32 LoadingAdvanceRecoveryCount = 0;
+	bool bFastAdvanceNextLoading = false;
 	
 	TWeakObjectPtr<UWorld> ReturnToTitleWorld;
 
