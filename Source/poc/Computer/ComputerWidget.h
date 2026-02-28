@@ -108,6 +108,11 @@ private:
 	UPROPERTY() UTextBlock* MazeRenderText = nullptr;
 	UPROPERTY() UBorder* TutorialOverlayBorder = nullptr;
 	UPROPERTY() UTextBlock* TutorialOverlayText = nullptr;
+	
+	UPROPERTY() USizeBox* NotepadSizeBox = nullptr;
+	UPROPERTY() UBorder* NotepadBorder = nullptr;
+	UPROPERTY() UTextBlock* NotepadTitleText = nullptr;
+	UPROPERTY() UTextBlock* NotepadBodyText = nullptr;
 	bool bMazeModeActive = false;
 	FMazeGame MazeGame;
 
@@ -130,6 +135,7 @@ private:
 	bool bIsTutorialMode = false;
     void BuildHomeScreen();
     void BuildEditorScreen();
+	void BuildNotepadPanel();
     void ShowHome();
     void LoadFile(EComputerFile FileToShow);
 

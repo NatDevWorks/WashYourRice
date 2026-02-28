@@ -105,6 +105,7 @@ TSharedRef<SWidget> UComputerWidget::RebuildWidget()
 
     BuildHomeScreen();
     BuildEditorScreen();
+	BuildNotepadPanel();
 
     TutorialOverlayBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialOverlayBorder"));
     TutorialOverlayBorder->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.f));
@@ -129,6 +130,72 @@ TSharedRef<SWidget> UComputerWidget::RebuildWidget()
     TutorialOverlayBorder->SetVisibility(ESlateVisibility::Collapsed);
 
     return Super::RebuildWidget();
+}
+
+void UComputerWidget::BuildNotepadPanel()
+{
+
+	NotepadSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("NotepadSizeBox"));
+	NotepadSizeBox->SetWidthOverride(430.f);
+	NotepadSizeBox->SetHeightOverride(420.f);
+
+	NotepadBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("NotepadBorder"));
+	NotepadBorder->SetBrushColor(FLinearColor(0.65f, 0.65f, 0.65f, 0.88f));
+	NotepadBorder->SetPadding(FMargin(16.f));
+	NotepadBorder->SetVisibility(ESlateVisibility::Visible);
+	NotepadSizeBox->AddChild(NotepadBorder);
+
+	UVerticalBox* VBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("NotepadVBox"));
+	NotepadBorder->SetContent(VBox);
+
+	NotepadTitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NotepadTitle"));
+	NotepadTitleText->SetText(FText::FromString(TEXT("Notepad")));
+	{
+		FSlateFontInfo Font = NotepadTitleText->GetFont();
+		Font.Size = 28;
+		NotepadTitleText->SetFont(Font);
+	}
+	NotepadTitleText->SetColorAndOpacity(FLinearColor(0.1f, 0.1f, 0.1f, 1.f));
+	NotepadTitleText->SetJustification(ETextJustify::Left);
+	{
+		UVerticalBoxSlot* TitleSlot = VBox->AddChildToVerticalBox(NotepadTitleText);
+		TitleSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
+		TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+	}
+
+	NotepadBodyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NotepadBody"));
+	NotepadBodyText->SetText(FText::FromString(
+		TEXT("If you're seeing this, that means you were caught up in these stupid tests too... "
+			"You have to be careful if you want to get through the night. "
+			"Enemies will start to come after you eventually. "
+			"I heard they're scared of having lights held at them... "
+			"Maybe one of these puzzles will give you something for a flashlight? "
+			"If you get a working one, try pressing F to toggle it.")));
+	NotepadBodyText->SetAutoWrapText(true);
+	NotepadBodyText->SetWrapTextAt(380.f);
+	{
+		FSlateFontInfo Font = NotepadBodyText->GetFont();
+		Font.Size = 18;
+		NotepadBodyText->SetFont(Font);
+	}
+	NotepadBodyText->SetColorAndOpacity(FLinearColor(0.1f, 0.1f, 0.1f, 1.f));
+	NotepadBodyText->SetJustification(ETextJustify::Left);
+	{
+		UVerticalBoxSlot* BodySlot  = VBox->AddChildToVerticalBox(NotepadBodyText);
+		BodySlot->SetPadding(FMargin(0.f));
+		BodySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+
+	// Add to root canvas, anchored to the right side.
+	if (RootCanvas)
+	{
+		UCanvasPanelSlot* CanvasSlot = RootCanvas->AddChildToCanvas(NotepadSizeBox);
+		CanvasSlot->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
+		CanvasSlot->SetAlignment(FVector2D(1.f, 0.f));
+		CanvasSlot->SetPosition(FVector2D(-20.f, 80.f));
+		CanvasSlot->SetSize(FVector2D(430.f, 420.f));
+		CanvasSlot->SetZOrder(5);
+	}
 }
 
 void UComputerWidget::NativeConstruct()
