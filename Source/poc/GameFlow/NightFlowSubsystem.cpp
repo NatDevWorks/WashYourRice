@@ -481,7 +481,7 @@ void UNightFlowSubsystem::HandleNightCompleted()
 	
 	if (ABryceCharacter* Player = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
 	{
-		Player->ShowDialogue(FText::FromString(TEXT("6:00 AM")), 2.0f, FLinearColor::Yellow);
+		Player->ShowDialogue(FText::FromString(TEXT("Game Over -- You didn't complete the puzzles in time...")), 3.0f, FLinearColor::Yellow);
 	}
 
 	ReturnToTitleWorld = World;
