@@ -30,6 +30,7 @@
 #include "poc/GameFlow/NightFlowSubsystem.h"
 #include "Engine/Texture2D.h"
 #include "Styling/SlateBrush.h"
+#include "InputCoreTypes.h"
 
 static const int32 Z_OVERLAY = 100;
 
@@ -45,7 +46,6 @@ UComputerWidget::UComputerWidget(const FObjectInitializer& ObjectInitializer)
 	ColorAnswerBoxText = Hex(TEXT("000000")); // The color for the answer input box text
 }
 
-// Converts hex string to FLinearColor from UE5 API
 FLinearColor UComputerWidget::Hex(const FString& HexStr)
 {
     FColor SRGB = FColor::FromHex(HexStr);
@@ -160,6 +160,19 @@ void UComputerWidget::NativeConstruct()
     if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Purple, TEXT("ComputerWidget: constructed"));
 }
 
+void UComputerWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	if (!bMazeModeActive || !MazeRenderText)
+	{
+		return;
+	}
+
+	MazeGame.Tick(InDeltaTime);
+	UpdateMazeRender();
+}
+
 void UComputerWidget::EnsureBinaryCodeArrayInitialized()
 {
 	if (UGameInstance* GI = GetGameInstance())
@@ -187,6 +200,19 @@ FReply UComputerWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyE
         CloseComputer();
         return FReply::Handled();
     }
+	if (bMazeModeActive && InKeyEvent.GetKey() == EKeys::C)
+	{
+		MazeGame.ForceComplete();
+		UpdateMazeRender();
+		return FReply::Handled();
+	}
+	
+	if (bMazeModeActive && MazeGame.HandleKey(InKeyEvent.GetKey()))
+	{
+		UpdateMazeRender();
+		return FReply::Handled();
+	}
+	
     return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
@@ -355,10 +381,11 @@ void UComputerWidget::BuildHomeScreen()
 
 	{
 		UCanvasPanelSlot* BannerSlot = HomeScreen->AddChildToCanvas(NightObjectiveCompletionText);
-		BannerSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		BannerSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		BannerSlot->SetPosition(FVector2D(0.f, -120.f));
-		BannerSlot->SetSize(FVector2D(800.f, 80.f));
+		BannerSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+		BannerSlot->SetAlignment(FVector2D(0.5f, 0.f));
+		BannerSlot->SetPosition(FVector2D(0.f, 45.f));
+		BannerSlot->SetSize(FVector2D(900.f, 90.f));
+		BannerSlot->SetZOrder(9999);
 	}
 
 	
@@ -587,8 +614,9 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 	switch (File)
 	{
 	case EComputerFile::SumCpp: return TEXT("sum.cpp");
-	case EComputerFile::FibCpp: return TEXT("fib.cpp");
+	case EComputerFile::FibCpp: return TEXT("maze.exe");
 	case EComputerFile::SeventeenC: return TEXT("Seventeen.c");
+	case EComputerFile::FactCpp: return TEXT("fact.cpp");
 	case EComputerFile::PrimeCpp: return TEXT("prime.cpp");
 	case EComputerFile::SlideCpp: return TEXT("slide.cpp");
 	default: return TEXT("");
@@ -601,6 +629,7 @@ void UComputerWidget::ShowHome()
 	SetLastScreenHomeInSubsystem();
 	ScreenSwitcher->SetActiveWidget(HomeScreen);
 	PopulateHomeButtons();
+	ExitMazeMode();
 }
 
 // Displays file editor
@@ -608,12 +637,19 @@ void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 {
 	CacheCurrentEditorInputsToSubsystem();
 	SetLastScreenEditorInSubsystem(FileToShow);
+	if (FileToShow == EComputerFile::FibCpp)
+	{
+		EnterMazeMode();
+		return;
+	}
+	ExitMazeMode();
 	CurrentFile = FileToShow;
 	ScreenSwitcher->SetActiveWidget(EditorScreen);
 	LoadFile(FileToShow);
 	if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
 	UpdateSubmitButtonVisibility();
 }
+
 
 #if WITH_DEV_AUTOMATION_TESTS
 void UComputerWidget::InitTest()
@@ -803,6 +839,108 @@ UEditableTextBox* UComputerWidget::AddAnswerBox(UHorizontalBox* Parent)
     FeedbackIcons.Add(FeedbackIcon);
 
     return AnswerBox;
+}
+
+void UComputerWidget::EnterMazeMode()
+{
+	CurrentFile = EComputerFile::FibCpp;
+	bMazeModeActive = true;
+	UpdateSubmitButtonVisibility();
+
+	if (ScreenSwitcher)
+	{
+		ScreenSwitcher->SetActiveWidget(EditorScreen);
+	}
+
+	if (FileTitleText)
+	{
+		FileTitleText->SetText(FText::FromString(TEXT("maze.exe")));
+	}
+
+	MazeRenderText = nullptr;
+
+	if (CodeScroll)
+	{
+		CodeScroll->ClearChildren();
+		CodeScroll->SetScrollBarVisibility(ESlateVisibility::Collapsed);
+
+		MazeRenderText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MazeRenderText"));
+
+		FSlateFontInfo MazeFont = FCoreStyle::GetDefaultFontStyle("Mono", 10);
+		MazeRenderText->SetFont(MazeFont);
+		
+		MazeRenderText->SetAutoWrapText(false);
+		MazeRenderText->SetLineHeightPercentage(1.0f);
+		MazeRenderText->SetJustification(ETextJustify::Left);
+		MazeRenderText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+
+		CodeScroll->AddChild(MazeRenderText);
+	}
+
+	MazeGame.Reset();
+	UpdateMazeRender();
+
+	SetKeyboardFocus();
+}
+
+void UComputerWidget::ExitMazeMode()
+{
+	bMazeModeActive = false;
+	MazeRenderText = nullptr;
+
+	if (CodeScroll)
+	{
+		CodeScroll->SetScrollBarVisibility(ESlateVisibility::Visible);
+	}
+}
+
+void UComputerWidget::UpdateMazeRender()
+{
+	if (!bMazeModeActive || !MazeRenderText)
+	{
+		return;
+	}
+
+	MazeRenderText->SetText(FText::FromString(MazeGame.BuildGridText()));
+
+	if (FeedbackText)
+	{
+		FString HudText = FString::Printf(
+			TEXT("%s\nNext remap in: %.1f s"),
+			*MazeGame.BuildControlsText(),
+			MazeGame.GetSecondsUntilRemap());
+
+		if (MazeGame.IsCompleted())
+		{
+			HudText += TEXT("\nMaze complete.");
+			FeedbackText->SetColorAndOpacity(FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+			
+			if (CurrentProgress == static_cast<int32>(EComputerFile::FibCpp))
+			{
+				EnsureBinaryCodeForFile(EComputerFile::FibCpp);
+				OnPuzzleCompleted.Broadcast(EComputerFile::FibCpp);
+
+				if (CurrentProgress <= MaxPuzzleCount)
+				{
+					CurrentProgress++;
+					if (CurrentProgress == AllPuzzlesCompleteProgressValue)
+					{
+						OnAllPuzzlesCompleted.Broadcast();
+					}
+				}
+
+				SaveProgress();
+				PopulateHomeButtons();
+				UpdateSubmitButtonVisibility();
+			}
+		}
+		else
+		{
+			FeedbackText->SetColorAndOpacity(ColorLight);
+		}
+
+		FeedbackText->SetText(FText::FromString(HudText));
+	}
 }
 
 void UComputerWidget::OnExitClicked()
@@ -1055,7 +1193,7 @@ void UComputerWidget::UpdateSubmitButtonVisibility()
 		// Only show submit when this file is the current puzzle to solve (not yet completed).
 		// Sliding puzzle is interactive and auto-completes when solved.
 		const bool bIsAllDone = (CurrentProgress >= AllPuzzlesCompleteProgressValue);
-		const bool bShowSubmit = (!bIsAllDone && CurrentFile != EComputerFile::None && CurrentFile != EComputerFile::SlideCpp
+		const bool bShowSubmit = (!bIsAllDone && CurrentFile != EComputerFile::None && CurrentFile != EComputerFile::SlideCpp && !bMazeModeActive
 			&& static_cast<int32>(CurrentFile) == CurrentProgress);
 		CheckAnswerButton->SetVisibility(bShowSubmit ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}

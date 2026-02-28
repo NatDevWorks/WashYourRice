@@ -4,6 +4,9 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Sound/SoundBase.h"
+#include "Kismet/GameplayStatics.h"
+
 #include "PauseMenuWidget.generated.h"
 
 class UButton;
@@ -41,8 +44,19 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional)) USlider* VolumeSlider = nullptr;
 	UPROPERTY(meta = (BindWidgetOptional)) UButton* Btn_ResetDefault = nullptr;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio")
+	USoundBase* BtnClickSound = nullptr;
+
 private:
 	FName MainMenuLevelName;
+
+	void PlayBtnClick()
+	{
+		if (BtnClickSound)
+		{
+			UGameplayStatics::PlaySound2D(GetWorld(), BtnClickSound);
+		}
+	}
 
 	UFUNCTION() void OnResumeClicked();
 	UFUNCTION() void OnRestartClicked();

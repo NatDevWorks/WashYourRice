@@ -1,9 +1,11 @@
 #pragma once
 
+#include "Sound/SoundBase.h"
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/Widget.h"
 #include "TitleWidget.generated.h"
+
 
 class UButton;
 class UWidget;
@@ -35,6 +37,8 @@ public:
 	UFUNCTION() void OnDifficultyEasy();
 	UFUNCTION() void OnDifficultyNormal();
 	UFUNCTION() void OnDifficultyHard();
+
+	void PlayBtnClick();
 	
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	UWidget* DifficultyOverlay = nullptr;
@@ -81,6 +85,9 @@ public:
 
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	UButton* Btn_ResetDefault = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	USoundBase* BtnClickSound = nullptr;
 
 private:
 	void EnsureNoticeUI();

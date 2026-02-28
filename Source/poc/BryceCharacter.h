@@ -263,6 +263,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category="UI|Jumpscare")
 	void ShowJumpscare(const FText& Text, float DisplayDurationSeconds = -1.f);
 
+	// Keyboard click SFX (AnyKey)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|UI")
+	USoundBase* KeyboardClickSound = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category="Audio|UI", meta=(ClampMin="0.0"))
+	float KeyboardClickCooldownSeconds = 0.05f;
+
+	double LastKeyboardClickTimeSeconds = -1.0;
+
+	void OnAnyKeyPressed(FKey Key);
+
 protected:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
