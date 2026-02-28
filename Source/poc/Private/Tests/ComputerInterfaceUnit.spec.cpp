@@ -71,21 +71,18 @@ void FComputerInterfaceUnitSpec::Define()
 		TestEqual("Increment while open", Controller.GetCounter(), 2);
 	});
 
-	It("Sanity HUD hides while open and restores when closed", [this]()
+	It("Sanity HUD stays visible while open", [this]()
 	{
 		TestTrue("Sanity HUD starts visible", Controller.IsSanityHudVisible());
 
 		Controller.Open();
-		TestFalse("Sanity HUD hidden while open", Controller.IsSanityHudVisible());
-
-		Controller.SetSanityHudVisible(true);
-		TestFalse("Sanity HUD stays hidden while open", Controller.IsSanityHudVisible());
+		TestTrue("Sanity HUD visible while open", Controller.IsSanityHudVisible());
 
 		Controller.Close();
 		TestTrue("Sanity HUD visible after close", Controller.IsSanityHudVisible());
 
 		Controller.SetSanityHudVisible(false);
-		TestFalse("Sanity HUD can be hidden while closed", Controller.IsSanityHudVisible());
+		TestFalse("Sanity HUD can be hidden explicitly", Controller.IsSanityHudVisible());
 	});
 
 	It("Shutdown button closes the interface", [this]()

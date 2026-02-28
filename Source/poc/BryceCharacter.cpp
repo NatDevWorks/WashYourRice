@@ -287,7 +287,7 @@ void ABryceCharacter::BeginPlay()
             {
                 SanityWidgetInstance = SanityHUD;
                 SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
-                SanityWidgetInstance->AddToViewport(50);
+                SanityWidgetInstance->AddToViewport(450);
 
                 if (SanityComponent)
                 {

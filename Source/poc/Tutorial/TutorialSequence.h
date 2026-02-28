@@ -96,7 +96,7 @@ private:
 
 	float TutorialEnemySpawnDistance = 300.f;
 
-	FVector TutorialBinaryEncounterEnemySpawnLocation = FVector(555.f, -50.f, 55.f);
+	FVector TutorialBinaryEncounterEnemySpawnLocation = FVector(575.f, -50.f, 55.f);
 
 	FName CircuitItemId = TEXT("circuit");
 	FName PlasticItemId = TEXT("plastic");
