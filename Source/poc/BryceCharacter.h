@@ -125,6 +125,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void ApplySanityDelta(float Delta);
 
+	UFUNCTION(BlueprintPure, Category="Sanity")
+	float GetCurrentSanity() const;
+
+	UFUNCTION(BlueprintPure, Category="Sanity")
+	float GetMaxSanity() const;
+
+	UFUNCTION(BlueprintPure, Category="Sanity")
+	float GetSanityFraction() const;
+
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	bool IsSanityDepleted() const;
 
@@ -418,9 +427,10 @@ protected:
 
     void RefreshCrosshairVisibility();
 
-    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookYawOffsetDeg   = 35.f;
-    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookPitchUpDeg     = 20.f;
-    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookPitchDownDeg   = 15.f;
+    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookYawOffsetDeg   = 55.f;
+    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookPitchUpDeg     = 28.f;
+    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookPitchDownDeg   = 22.f;
+    UPROPERTY(EditAnywhere, Category="Camera|FreeLook", meta=(ClampMin="60.0", ClampMax="120.0")) float CameraFieldOfView = 100.f;
     UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float LookSensitivityYaw    = 1.0f;
     UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float LookSensitivityPitch  = 1.0f;
     UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float LookInterpSpeed       = 10.f;

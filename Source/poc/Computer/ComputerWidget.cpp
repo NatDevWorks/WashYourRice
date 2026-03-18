@@ -28,6 +28,7 @@
 #include "poc/BryceCharacter.h"
 #include "ComputerProgressSubsystem.h"
 #include "poc/GameFlow/NightFlowSubsystem.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Engine/Texture2D.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Styling/SlateBrush.h"
@@ -208,12 +209,104 @@ void UComputerWidget::BuildNotepadPanel()
 	// Add to root canvas, anchored to the right side.
 	if (RootCanvas)
 	{
-		UCanvasPanelSlot* CanvasSlot = RootCanvas->AddChildToCanvas(NotepadSizeBox);
-		CanvasSlot->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
-		CanvasSlot->SetAlignment(FVector2D(1.f, 0.f));
-		CanvasSlot->SetPosition(FVector2D(-20.f, 80.f));
-		CanvasSlot->SetSize(FVector2D(430.f, 420.f));
-		CanvasSlot->SetZOrder(5);
+		NotepadCanvasSlot = RootCanvas->AddChildToCanvas(NotepadSizeBox);
+		NotepadCanvasSlot->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
+		NotepadCanvasSlot->SetAlignment(FVector2D(1.f, 0.f));
+		NotepadCanvasSlot->SetPosition(FVector2D(-20.f, 80.f));
+		NotepadCanvasSlot->SetSize(FVector2D(430.f, 420.f));
+		NotepadCanvasSlot->SetZOrder(5);
+	}
+}
+
+void UComputerWidget::UpdateResponsiveLayout(bool bForce)
+{
+	if (!EditorSizeBox || !EditorCanvasSlot || !NotepadSizeBox || !NotepadCanvasSlot)
+	{
+		return;
+	}
+
+	const FVector2D ViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
+	if (!bForce && ViewportSize.Equals(LastViewportSize, 1.0f))
+	{
+		return;
+	}
+
+	LastViewportSize = ViewportSize;
+
+	const float ViewW = FMath::Max(1.0f, ViewportSize.X);
+	const float ViewH = FMath::Max(1.0f, ViewportSize.Y);
+	const bool bEditorActive = ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == EditorScreen;
+	const bool bUseWideLayout = ViewW >= 1500.0f;
+
+	const float Gap = FMath::Clamp(ViewW * 0.018f, 12.0f, 28.0f);
+	const float Pad = FMath::Clamp(ViewW * 0.015f, 10.0f, 24.0f);
+
+	float EditorWidth = 1000.0f;
+	float EditorHeight = 700.0f;
+	float NotepadWidth = 430.0f;
+	float NotepadHeight = 420.0f;
+
+	if (!bEditorActive)
+	{
+		EditorWidth = FMath::Clamp(ViewW * 0.60f, 700.0f, 1000.0f);
+		EditorHeight = FMath::Clamp(ViewH * 0.72f, 500.0f, 720.0f);
+		NotepadWidth = FMath::Clamp(ViewW * 0.25f, 260.0f, 430.0f);
+		NotepadHeight = FMath::Clamp(ViewH * 0.42f, 200.0f, 420.0f);
+
+		EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		EditorCanvasSlot->SetPosition(FVector2D(0.0f, 0.0f));
+		EditorCanvasSlot->SetSize(FVector2D(EditorWidth, EditorHeight));
+
+		NotepadCanvasSlot->SetAnchors(FAnchors(1.0f, 0.0f, 1.0f, 0.0f));
+		NotepadCanvasSlot->SetAlignment(FVector2D(1.0f, 0.0f));
+		NotepadCanvasSlot->SetPosition(FVector2D(-Pad, Pad + 40.0f));
+		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
+	}
+	else if (bUseWideLayout)
+	{
+		EditorWidth = FMath::Clamp(ViewW * 0.58f, 760.0f, 1000.0f);
+		EditorHeight = FMath::Clamp(ViewH * 0.72f, 500.0f, 720.0f);
+		NotepadWidth = FMath::Clamp(ViewW * 0.24f, 300.0f, 430.0f);
+		NotepadHeight = FMath::Clamp(ViewH * 0.52f, 260.0f, 420.0f);
+
+		EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		EditorCanvasSlot->SetPosition(FVector2D(-(NotepadWidth + Gap) * 0.5f, 0.0f));
+		EditorCanvasSlot->SetSize(FVector2D(EditorWidth, EditorHeight));
+
+		NotepadCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		NotepadCanvasSlot->SetAlignment(FVector2D(0.0f, 0.5f));
+		NotepadCanvasSlot->SetPosition(FVector2D((EditorWidth * 0.5f) + (Gap * 0.5f), 0.0f));
+		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
+	}
+	else
+	{
+		EditorWidth = FMath::Clamp(ViewW - (Pad * 2.0f), 620.0f, 980.0f);
+		NotepadWidth = FMath::Clamp(ViewW - (Pad * 2.0f), 320.0f, 620.0f);
+		NotepadHeight = FMath::Clamp(ViewH * 0.20f, 150.0f, 220.0f);
+		const float MaxEditorHeightFromViewport = ViewH - NotepadHeight - Gap - (Pad * 2.0f);
+		EditorHeight = FMath::Clamp(MaxEditorHeightFromViewport, 320.0f, 620.0f);
+
+		EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		EditorCanvasSlot->SetPosition(FVector2D(0.0f, -((NotepadHeight + Gap) * 0.5f)));
+		EditorCanvasSlot->SetSize(FVector2D(EditorWidth, EditorHeight));
+
+		NotepadCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		NotepadCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		NotepadCanvasSlot->SetPosition(FVector2D(0.0f, (EditorHeight + Gap) * 0.5f));
+		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
+	}
+
+	EditorSizeBox->SetWidthOverride(EditorWidth);
+	EditorSizeBox->SetHeightOverride(EditorHeight);
+	NotepadSizeBox->SetWidthOverride(NotepadWidth);
+	NotepadSizeBox->SetHeightOverride(NotepadHeight);
+
+	if (NotepadBodyText)
+	{
+		NotepadBodyText->SetWrapTextAt(FMath::Max(180.0f, NotepadWidth - 48.0f));
 	}
 }
 
@@ -284,11 +377,13 @@ void UComputerWidget::NativeConstruct()
     }
 
     if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Purple, TEXT("ComputerWidget: constructed"));
+	UpdateResponsiveLayout(true);
 }
 
 void UComputerWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	UpdateResponsiveLayout();
 
 	if (!bMazeModeActive || !MazeRenderText)
 	{
@@ -594,11 +689,11 @@ void UComputerWidget::BuildEditorScreen()
     ScreenSwitcher->AddChild(EditorScreen);
     EditorSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("EditorSizeBox"));
     {
-        UCanvasPanelSlot* CanvasSlot = EditorScreen->AddChildToCanvas(EditorSizeBox);
-        CanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-        CanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-        CanvasSlot->SetPosition(FVector2D(0.f, 0.f));
-        CanvasSlot->SetSize(FVector2D(1000.f, 700.f));
+        EditorCanvasSlot = EditorScreen->AddChildToCanvas(EditorSizeBox);
+        EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+        EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+        EditorCanvasSlot->SetPosition(FVector2D(0.f, 0.f));
+        EditorCanvasSlot->SetSize(FVector2D(1000.f, 700.f));
 
         EditorSizeBox->SetWidthOverride(1000.f);
         EditorSizeBox->SetHeightOverride(700.f);
@@ -772,6 +867,7 @@ void UComputerWidget::ShowHome()
 	ScreenSwitcher->SetActiveWidget(HomeScreen);
 	PopulateHomeButtons();
 	ExitMazeMode();
+	UpdateResponsiveLayout(true);
 }
 
 // Displays file editor
@@ -790,6 +886,7 @@ void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 	LoadFile(FileToShow);
 	if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
 	UpdateSubmitButtonVisibility();
+	UpdateResponsiveLayout(true);
 }
 
 

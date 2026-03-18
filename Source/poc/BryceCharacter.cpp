@@ -79,6 +79,7 @@ ABryceCharacter::ABryceCharacter()
     if (Camera)
     {
         Camera->SetupAttachment(SpringArm);
+        Camera->SetFieldOfView(CameraFieldOfView);
         // keep bUsePawnControlRotation = true as set in APlayerCharacter 
     }
 
@@ -247,6 +248,11 @@ void ABryceCharacter::BeginPlay()
 
     BaseYawDeg = 0.f;
     CurrentBasePitch = IdlePitch;
+
+	if (Camera)
+	{
+		Camera->SetFieldOfView(CameraFieldOfView);
+	}
 
     if (AController* C = GetController())
         C->SetControlRotation(FRotator(IdlePitch, BaseYawDeg, 0.f));
@@ -2015,6 +2021,21 @@ void ABryceCharacter::ApplySanityDelta(float Delta)
     {
         SanityComponent->ApplySanityDelta(Delta);
     }
+}
+
+float ABryceCharacter::GetCurrentSanity() const
+{
+	return SanityComponent ? SanityComponent->CurrentSanity : 0.0f;
+}
+
+float ABryceCharacter::GetMaxSanity() const
+{
+	return SanityComponent ? SanityComponent->MaxSanity : 0.0f;
+}
+
+float ABryceCharacter::GetSanityFraction() const
+{
+	return SanityComponent ? SanityComponent->GetSanityFraction() : 0.0f;
 }
 
 bool ABryceCharacter::IsSanityDepleted() const

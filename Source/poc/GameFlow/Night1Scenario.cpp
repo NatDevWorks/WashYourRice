@@ -382,27 +382,72 @@ void UNight1Scenario::SpawnJumpscareEnemy()
 	const float MaxDist = LocalPlayer->GetJumpscareSpawnMaxDistanceForNight(GetScenarioNightNumber());
 	const float CollisionRadius = LocalPlayer->GetJumpscareSpawnCollisionRadiusForNight(GetScenarioNightNumber());
 	const int32 MaxAttempts = LocalPlayer->GetJumpscareSpawnMaxAttemptsForNight(GetScenarioNightNumber());
+	const AJumpscareEnemy* EnemyCDO = EnemyClass ? Cast<AJumpscareEnemy>(EnemyClass->GetDefaultObject()) : nullptr;
+	const float SpawnClearanceRadius = FMath::Max(CollisionRadius, EnemyCDO ? EnemyCDO->GetSpawnClearanceRadius() : 0.0f);
+	const float SpawnClearanceHalfHeight = FMath::Max(SpawnClearanceRadius, EnemyCDO ? EnemyCDO->GetSpawnClearanceHalfHeight() : SpawnClearanceRadius);
+
+	FCollisionObjectQueryParams SpawnObjectTypes;
+	SpawnObjectTypes.AddObjectTypesToQuery(ECC_WorldStatic);
+	SpawnObjectTypes.AddObjectTypesToQuery(ECC_WorldDynamic);
+
+	FCollisionQueryParams SpawnQueryParams(SCENE_QUERY_STAT(JumpscareSpawn), false, LocalPlayer);
 
 	FVector SpawnLocation = Origin;
 	bool bFound = false;
 
 	for (int32 Attempt = 0; Attempt < MaxAttempts; ++Attempt)
 	{
-		const FVector Dir = FMath::VRand();
+		const float AngleRadians = FMath::FRandRange(0.0f, 2.0f * PI);
+		const FVector Dir(FMath::Cos(AngleRadians), FMath::Sin(AngleRadians), 0.0f);
 		const float Dist = FMath::FRandRange(FMath::Max(0.f, MinDist), FMath::Max(MinDist, MaxDist));
 		const FVector Candidate = Origin + Dir * Dist;
-		const FVector Center(Candidate.X, Candidate.Y, Origin.Z);
+		const FVector TraceStart(Candidate.X, Candidate.Y, Origin.Z + 250.0f);
+		const FVector TraceEnd(Candidate.X, Candidate.Y, Origin.Z - 900.0f);
 
-		const bool bOverlaps = LocalWorld->OverlapAnyTestByChannel(
-			Center,
-			FQuat::Identity,
-			ECC_WorldStatic,
-			FCollisionShape::MakeSphere(CollisionRadius)
+		FHitResult FloorHit;
+		const bool bFoundFloor = LocalWorld->LineTraceSingleByObjectType(
+			FloorHit,
+			TraceStart,
+			TraceEnd,
+			SpawnObjectTypes,
+			SpawnQueryParams
 		);
 
-		if (!bOverlaps)
+		if (!bFoundFloor || !FloorHit.bBlockingHit)
 		{
-			SpawnLocation = Center;
+			continue;
+		}
+
+		const FVector SpawnFloorPoint = FloorHit.ImpactPoint;
+		const FVector Center = SpawnFloorPoint + FVector(0.0f, 0.0f, SpawnClearanceHalfHeight + 2.0f);
+
+		FHitResult CeilingHit;
+		const bool bHasCeiling = LocalWorld->LineTraceSingleByObjectType(
+			CeilingHit,
+			Center,
+			Center + FVector(0.0f, 0.0f, 800.0f),
+			SpawnObjectTypes,
+			SpawnQueryParams
+		);
+
+		if (!bHasCeiling || !CeilingHit.bBlockingHit)
+		{
+			continue;
+		}
+
+		const bool bOverlaps = LocalWorld->OverlapAnyTestByObjectType(
+			Center,
+			FQuat::Identity,
+			SpawnObjectTypes,
+			FCollisionShape::MakeCapsule(SpawnClearanceRadius, SpawnClearanceHalfHeight),
+			SpawnQueryParams
+		);
+
+		const float Dist2D = FVector::Dist2D(Origin, SpawnFloorPoint);
+
+		if (!bOverlaps && Dist2D >= MinDist && Dist2D <= MaxDist)
+		{
+			SpawnLocation = SpawnFloorPoint;
 			bFound = true;
 			break;
 		}

@@ -70,12 +70,27 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Jumpscare", meta=(ClampMin="0.0"))
 	float JumpscareDisplaySeconds = 1.0f;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Jumpscare", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float JumpscareSanityDrainFraction = 0.2f;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Spawn", meta=(ClampMin="0.0"))
+	float SpawnClearanceRadius = 140.0f;
+	
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Spawn", meta=(ClampMin="0.0"))
+	float SpawnClearanceHalfHeight = 110.0f;
 
 	UFUNCTION(BlueprintCallable, Category="Approach")
 	void BeginApproach();
 
 	UFUNCTION(BlueprintCallable, Category="Approach")
 	bool IsApproaching() const { return bApproaching; }
+
+	UFUNCTION(BlueprintPure, Category="Spawn")
+	float GetSpawnClearanceRadius() const { return SpawnClearanceRadius; }
+
+	UFUNCTION(BlueprintPure, Category="Spawn")
+	float GetSpawnClearanceHalfHeight() const { return SpawnClearanceHalfHeight; }
 
 	// audio
 	/** spawn sound */
