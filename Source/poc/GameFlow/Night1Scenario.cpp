@@ -18,7 +18,7 @@ void UNight1Scenario::StartScenario()
 
 	if (!LocalWorld || !LocalPlayer || !Counter)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Night1Scenario] Missing World/Player/Counter; cannot start."));
+		UE_LOG(LogTemp, Warning, TEXT("[NightScenario] Missing World/Player/Counter; cannot start for Night %d."), GetScenarioNightNumber());
 		return;
 	}
 	
@@ -36,7 +36,7 @@ void UNight1Scenario::StartScenario()
 	BindClock();
 	BindResting();
 
-	UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Started"));
+	UE_LOG(LogTemp, Log, TEXT("[NightScenario] Started generic scenario logic for Night %d"), GetScenarioNightNumber());
 }
 
 void UNight1Scenario::ShutdownScenario()
@@ -67,7 +67,7 @@ void UNight1Scenario::ShutdownScenario()
 	ActiveJumpscareEnemy = nullptr;
 	bJumpscareFirstSpawnScheduled = false;
 
-	UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Shutdown"));
+	UE_LOG(LogTemp, Log, TEXT("[NightScenario] Shutdown for Night %d"), GetScenarioNightNumber());
 
 	Super::ShutdownScenario();
 }
@@ -142,13 +142,13 @@ void UNight1Scenario::HandleNightTimeUpdated(float /*ElapsedSeconds*/, float /*P
 		return;
 	}
 
-	if (LocalPlayer->IsRadarNight1Enabled() && !bFirstSpawnScheduled && HasReachedStartTime(Hour24, Minute, LocalPlayer->GetRadarNight1StartHour(), LocalPlayer->GetRadarNight1StartMinute()))
+	if (LocalPlayer->IsRadarNightEnabled(GetScenarioNightNumber()) && !bFirstSpawnScheduled && HasReachedStartTime(Hour24, Minute, LocalPlayer->GetRadarStartHourForNight(GetScenarioNightNumber()), LocalPlayer->GetRadarStartMinuteForNight(GetScenarioNightNumber())))
 	{
 		bFirstSpawnScheduled = true;
 		ScheduleNextRadarSpawn(true);
 	}
 
-	if (LocalPlayer->IsJumpscareNight1Enabled() && !bJumpscareFirstSpawnScheduled && HasReachedStartTime(Hour24, Minute, LocalPlayer->GetJumpscareNight1StartHour(), LocalPlayer->GetJumpscareNight1StartMinute()))
+	if (LocalPlayer->IsJumpscareNightEnabled(GetScenarioNightNumber()) && !bJumpscareFirstSpawnScheduled && HasReachedStartTime(Hour24, Minute, LocalPlayer->GetJumpscareStartHourForNight(GetScenarioNightNumber()), LocalPlayer->GetJumpscareStartMinuteForNight(GetScenarioNightNumber())))
 	{
 		bJumpscareFirstSpawnScheduled = true;
 		ScheduleNextJumpscareSpawn(true);
@@ -170,13 +170,13 @@ void UNight1Scenario::ScheduleNextRadarSpawn(bool bFirst)
 	{
 		return;
 	}
-	if (!LocalPlayer->IsRadarNight1Enabled())
+	if (!LocalPlayer->IsRadarNightEnabled(GetScenarioNightNumber()))
 	{
 		return;
 	}
 
-	const float MinMinutes = bFirst ? LocalPlayer->GetRadarNight1FirstSpawnDelayMinMinutes() : LocalPlayer->GetRadarNight1SpawnIntervalMinMinutes();
-	const float MaxMinutes = bFirst ? LocalPlayer->GetRadarNight1FirstSpawnDelayMaxMinutes() : LocalPlayer->GetRadarNight1SpawnIntervalMaxMinutes();
+	const float MinMinutes = bFirst ? LocalPlayer->GetRadarFirstSpawnDelayMinMinutesForNight(GetScenarioNightNumber()) : LocalPlayer->GetRadarSpawnIntervalMinMinutesForNight(GetScenarioNightNumber());
+	const float MaxMinutes = bFirst ? LocalPlayer->GetRadarFirstSpawnDelayMaxMinutesForNight(GetScenarioNightNumber()) : LocalPlayer->GetRadarSpawnIntervalMaxMinutesForNight(GetScenarioNightNumber());
 	const float DelayMinutes = FMath::FRandRange(FMath::Max(0.f, MinMinutes), FMath::Max(MinMinutes, MaxMinutes));
 
 	float DelaySeconds = DelayMinutes * 60.f;
@@ -188,7 +188,7 @@ void UNight1Scenario::ScheduleNextRadarSpawn(bool bFirst)
 	LocalWorld->GetTimerManager().ClearTimer(RadarSpawnTimerHandle);
 	LocalWorld->GetTimerManager().SetTimer(RadarSpawnTimerHandle, this, &UNight1Scenario::SpawnRadarEnemy, DelaySeconds, false);
 
-	UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Next Radar spawn in %.2f in-game minutes (%.2f seconds)"), DelayMinutes, DelaySeconds);
+	UE_LOG(LogTemp, Log, TEXT("[NightScenario] Night %d next Radar spawn in %.2f in-game minutes (%.2f seconds)"), GetScenarioNightNumber(), DelayMinutes, DelaySeconds);
 }
 
 void UNight1Scenario::ScheduleNextJumpscareSpawn(bool bFirst)
@@ -202,7 +202,7 @@ void UNight1Scenario::ScheduleNextJumpscareSpawn(bool bFirst)
 		return;
 	}
 
-	if (!LocalPlayer->IsJumpscareNight1Enabled())
+	if (!LocalPlayer->IsJumpscareNightEnabled(GetScenarioNightNumber()))
 	{
 		return;
 	}
@@ -212,8 +212,8 @@ void UNight1Scenario::ScheduleNextJumpscareSpawn(bool bFirst)
 		return;
 	}
 
-	const float MinMinutes = bFirst ? LocalPlayer->GetJumpscareNight1FirstSpawnDelayMinMinutes() : LocalPlayer->GetJumpscareNight1SpawnIntervalMinMinutes();
-	const float MaxMinutes = bFirst ? LocalPlayer->GetJumpscareNight1FirstSpawnDelayMaxMinutes() : LocalPlayer->GetJumpscareNight1SpawnIntervalMaxMinutes();
+	const float MinMinutes = bFirst ? LocalPlayer->GetJumpscareFirstSpawnDelayMinMinutesForNight(GetScenarioNightNumber()) : LocalPlayer->GetJumpscareSpawnIntervalMinMinutesForNight(GetScenarioNightNumber());
+	const float MaxMinutes = bFirst ? LocalPlayer->GetJumpscareFirstSpawnDelayMaxMinutesForNight(GetScenarioNightNumber()) : LocalPlayer->GetJumpscareSpawnIntervalMaxMinutesForNight(GetScenarioNightNumber());
 	const float DelayMinutes = FMath::FRandRange(FMath::Max(0.f, MinMinutes), FMath::Max(MinMinutes, MaxMinutes));
 
 	float DelaySeconds = DelayMinutes * 60.f;
@@ -225,7 +225,7 @@ void UNight1Scenario::ScheduleNextJumpscareSpawn(bool bFirst)
 	LocalWorld->GetTimerManager().ClearTimer(JumpscareSpawnTimerHandle);
 	LocalWorld->GetTimerManager().SetTimer(JumpscareSpawnTimerHandle, this, &UNight1Scenario::SpawnJumpscareEnemy, DelaySeconds, false);
 
-	UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Next Jumpscare spawn in %.2f in-game minutes (%.2f seconds)"), DelayMinutes, DelaySeconds);
+	UE_LOG(LogTemp, Log, TEXT("[NightScenario] Night %d next Jumpscare spawn in %.2f in-game minutes (%.2f seconds)"), GetScenarioNightNumber(), DelayMinutes, DelaySeconds);
 }
 
 void UNight1Scenario::SpawnRadarEnemy()
@@ -244,7 +244,7 @@ void UNight1Scenario::SpawnRadarEnemy()
 	if (LocalPlayer && LocalPlayer->IsResting())
 	{
 		bRadarSpawnQueued = true;
-		UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Radar spawn queued (player resting)."));
+		UE_LOG(LogTemp, Log, TEXT("[NightScenario] Night %d radar spawn queued (player resting)."), GetScenarioNightNumber());
 		return;
 	}
 
@@ -253,7 +253,7 @@ void UNight1Scenario::SpawnRadarEnemy()
 	{
 		return;
 	}
-	if (!LocalPlayer->IsRadarNight1Enabled())
+	if (!LocalPlayer->IsRadarNightEnabled(GetScenarioNightNumber()))
 	{
 		return;
 	}
@@ -262,19 +262,19 @@ void UNight1Scenario::SpawnRadarEnemy()
 	{
 		return;
 	}
-	TSubclassOf<ARadarEnemy> EnemyClass = LocalPlayer->GetRadarEnemyNight1Class();
+	TSubclassOf<ARadarEnemy> EnemyClass = LocalPlayer->GetRadarEnemyClassForNight(GetScenarioNightNumber());
 	if (!EnemyClass)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Night1Scenario] RadarEnemyClass is not set on BryceCharacter."));
+		UE_LOG(LogTemp, Warning, TEXT("[NightScenario] RadarEnemyClass is not set on BryceCharacter for Night %d."), GetScenarioNightNumber());
 		ScheduleNextRadarSpawn(false);
 		return;
 	}
 
 	const FVector Origin = LocalPlayer->GetActorLocation();
-	const float MinDist = LocalPlayer->GetRadarSpawnMinDistance();
-	const float MaxDist = LocalPlayer->GetRadarSpawnMaxDistance();
-	const float CollisionRadius = LocalPlayer->GetRadarSpawnCollisionRadius();
-	const int32 MaxAttempts = LocalPlayer->GetRadarSpawnMaxAttempts();
+	const float MinDist = LocalPlayer->GetRadarSpawnMinDistanceForNight(GetScenarioNightNumber());
+	const float MaxDist = LocalPlayer->GetRadarSpawnMaxDistanceForNight(GetScenarioNightNumber());
+	const float CollisionRadius = LocalPlayer->GetRadarSpawnCollisionRadiusForNight(GetScenarioNightNumber());
+	const int32 MaxAttempts = LocalPlayer->GetRadarSpawnMaxAttemptsForNight(GetScenarioNightNumber());
 
 	FVector SpawnLocation = Origin;
 	bool bFound = false;
@@ -304,7 +304,7 @@ void UNight1Scenario::SpawnRadarEnemy()
 
 	if (!bFound)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Night1Scenario] Failed to find valid Radar spawn location; retrying later."));
+		UE_LOG(LogTemp, Warning, TEXT("[NightScenario] Failed to find valid Radar spawn location for Night %d; retrying later."), GetScenarioNightNumber());
 		ScheduleNextRadarSpawn(false);
 		return;
 	}
@@ -315,7 +315,7 @@ void UNight1Scenario::SpawnRadarEnemy()
 	ARadarEnemy* Enemy = LocalWorld->SpawnActor<ARadarEnemy>(EnemyClass, SpawnLocation, FRotator::ZeroRotator, Params);
 	if (!Enemy)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Night1Scenario] Failed to spawn Radar enemy."));
+		UE_LOG(LogTemp, Warning, TEXT("[NightScenario] Failed to spawn Radar enemy for Night %d."), GetScenarioNightNumber());
 		ScheduleNextRadarSpawn(false);
 		return;
 	}
@@ -328,11 +328,11 @@ void UNight1Scenario::SpawnRadarEnemy()
 		RadarForcePuzzleTimerHandle,
 		this,
 		&UNight1Scenario::ForceOpenRadarPuzzle,
-		FMath::Max(0.f, LocalPlayer->GetRadarNight1ForcePuzzleAfterSeconds()),
+		FMath::Max(0.f, LocalPlayer->GetRadarForcePuzzleAfterSecondsForNight(GetScenarioNightNumber())),
 		false
 	);
 
-	UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Radar enemy spawned at %s"), *SpawnLocation.ToString());
+	UE_LOG(LogTemp, Log, TEXT("[NightScenario] Night %d radar enemy spawned at %s"), GetScenarioNightNumber(), *SpawnLocation.ToString());
 }
 
 void UNight1Scenario::SpawnJumpscareEnemy()
@@ -350,7 +350,7 @@ void UNight1Scenario::SpawnJumpscareEnemy()
 	if (LocalPlayer && LocalPlayer->IsResting())
 	{
 		bJumpscareSpawnQueued = true;
-		UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Jumpscare spawn queued (player resting)."));
+		UE_LOG(LogTemp, Log, TEXT("[NightScenario] Night %d jumpscare spawn queued (player resting)."), GetScenarioNightNumber());
 		return;
 	}
 
@@ -359,7 +359,7 @@ void UNight1Scenario::SpawnJumpscareEnemy()
 		return;
 	}
 
-	if (!LocalPlayer->IsJumpscareNight1Enabled())
+	if (!LocalPlayer->IsJumpscareNightEnabled(GetScenarioNightNumber()))
 	{
 		return;
 	}
@@ -369,19 +369,19 @@ void UNight1Scenario::SpawnJumpscareEnemy()
 		return;
 	}
 
-	TSubclassOf<AJumpscareEnemy> EnemyClass = LocalPlayer->GetJumpscareEnemyNight1Class();
+	TSubclassOf<AJumpscareEnemy> EnemyClass = LocalPlayer->GetJumpscareEnemyClassForNight(GetScenarioNightNumber());
 	if (!EnemyClass)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Night1Scenario] JumpscareEnemyClass is not set on BryceCharacter."));
+		UE_LOG(LogTemp, Warning, TEXT("[NightScenario] JumpscareEnemyClass is not set on BryceCharacter for Night %d."), GetScenarioNightNumber());
 		ScheduleNextJumpscareSpawn(false);
 		return;
 	}
 
 	const FVector Origin = LocalPlayer->GetActorLocation();
-	const float MinDist = LocalPlayer->GetJumpscareSpawnMinDistance();
-	const float MaxDist = LocalPlayer->GetJumpscareSpawnMaxDistance();
-	const float CollisionRadius = LocalPlayer->GetJumpscareSpawnCollisionRadius();
-	const int32 MaxAttempts = LocalPlayer->GetJumpscareSpawnMaxAttempts();
+	const float MinDist = LocalPlayer->GetJumpscareSpawnMinDistanceForNight(GetScenarioNightNumber());
+	const float MaxDist = LocalPlayer->GetJumpscareSpawnMaxDistanceForNight(GetScenarioNightNumber());
+	const float CollisionRadius = LocalPlayer->GetJumpscareSpawnCollisionRadiusForNight(GetScenarioNightNumber());
+	const int32 MaxAttempts = LocalPlayer->GetJumpscareSpawnMaxAttemptsForNight(GetScenarioNightNumber());
 
 	FVector SpawnLocation = Origin;
 	bool bFound = false;
@@ -410,7 +410,7 @@ void UNight1Scenario::SpawnJumpscareEnemy()
 
 	if (!bFound)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Night1Scenario] Failed to find valid Jumpscare spawn location; retrying later."));
+		UE_LOG(LogTemp, Warning, TEXT("[NightScenario] Failed to find valid Jumpscare spawn location for Night %d; retrying later."), GetScenarioNightNumber());
 		ScheduleNextJumpscareSpawn(false);
 		return;
 	}
@@ -421,7 +421,7 @@ void UNight1Scenario::SpawnJumpscareEnemy()
 	AJumpscareEnemy* Enemy = LocalWorld->SpawnActor<AJumpscareEnemy>(EnemyClass, SpawnLocation, FRotator::ZeroRotator, Params);
 	if (!Enemy)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Night1Scenario] Failed to spawn Jumpscare enemy."));
+		UE_LOG(LogTemp, Warning, TEXT("[NightScenario] Failed to spawn Jumpscare enemy for Night %d."), GetScenarioNightNumber());
 		ScheduleNextJumpscareSpawn(false);
 		return;
 	}
@@ -434,11 +434,11 @@ void UNight1Scenario::SpawnJumpscareEnemy()
 		JumpscareApproachTimerHandle,
 		this,
 		&UNight1Scenario::BeginJumpscareApproach,
-		FMath::Max(0.f, LocalPlayer->GetJumpscareNight1BeginApproachAfterSeconds()),
+		FMath::Max(0.f, LocalPlayer->GetJumpscareBeginApproachAfterSecondsForNight(GetScenarioNightNumber())),
 		false
 	);
 
-	UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Jumpscare enemy spawned at %s"), *SpawnLocation.ToString());
+	UE_LOG(LogTemp, Log, TEXT("[NightScenario] Night %d jumpscare enemy spawned at %s"), GetScenarioNightNumber(), *SpawnLocation.ToString());
 }
 
 void UNight1Scenario::BeginJumpscareApproach()

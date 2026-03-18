@@ -524,6 +524,15 @@ void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::
 		return;
 	}
 
+	int32 ActiveNightNumber = 1;
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			ActiveNightNumber = FMath::Max(1, Flow->GetActiveNightNumber());
+		}
+	}
+
 	FString Input = Text.ToString();
 	Input = Input.TrimStartAndEnd();
 	Input.ReplaceInline(TEXT(" "), TEXT(""));
@@ -540,8 +549,8 @@ void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::
 
 	if (Input.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
 	{
-		UpdateNightObjectiveFeedback(TEXT("BYPASS accepted. Night 1 completed! Returning to title..."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
-		ShowNightObjectiveCompletionBanner(TEXT("NIGHT 1 COMPLETE"));
+		UpdateNightObjectiveFeedback(FString::Printf(TEXT("BYPASS accepted. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+		ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
 		CompleteNightFromComputerObjective();
 		return;
 	}
@@ -567,8 +576,8 @@ void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::
 
 	if (Input.Equals(Expected, ESearchCase::CaseSensitive))
 	{
-		UpdateNightObjectiveFeedback(TEXT("Correct. Night 1 completed! Returning to title..."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
-		ShowNightObjectiveCompletionBanner(TEXT("NIGHT 1 COMPLETE"));
+		UpdateNightObjectiveFeedback(FString::Printf(TEXT("Correct. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+		ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
 		CompleteNightFromComputerObjective();
 	}
 	else
