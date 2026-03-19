@@ -27,6 +27,7 @@ class UDialogueWidget;
 class UElapsedTimeCounter;
 class UTutorialSequence;
 class UJumpscareWidget;
+class UDevMenuWidget;
 
 DECLARE_MULTICAST_DELEGATE(FOnPlayerAction);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnPlayerPuzzleResult, bool /*bCorrect*/);
@@ -63,9 +64,46 @@ public:
     // Dev mode toggle
     UFUNCTION()
     void ToggleDebugOverlay();
-    
+	// Dev mode gui
     UFUNCTION(BlueprintCallable, Category="Dev")
     void DevMode();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void ToggleDevMenu();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void OpenDevMenu();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void CloseDevMenu();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevToggleNoclip();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevPauseTimer();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevResumeTimer();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevSetTimerToZero();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevTriggerGameOver();
+	
+	// Dev Menu
+	UPROPERTY(EditDefaultsOnly, Category="DevMode")
+	TSubclassOf<UDevMenuWidget> DevMenuWidgetClass;
+
+	UPROPERTY()
+	UDevMenuWidget* DevMenuWidgetInstance = nullptr;
+
+	UPROPERTY(VisibleAnywhere, Category="DevMode")
+	bool bIsDevMenuOpen = false;
+
+	bool bDevMenuWasTimerRunning = false;
+	
 	// Inventory helpers
 	UFUNCTION(BlueprintCallable, Category="Inventory")
 	bool GiveItemById(FName ItemId, int32 Count = 1, const FText& DisplayName = FText());
@@ -535,7 +573,6 @@ protected:
 	UTutorialSequence* TutorialSequence = nullptr;
 
 	// Developer mode
-    // Developer mode
     UPROPERTY(VisibleAnywhere, Category="Debug")
     UDebugOverlay* DebugOverlay = nullptr;
     
@@ -683,7 +720,4 @@ protected:
 
 	UFUNCTION()
 	void EndGameAndShowGameOver();
-
-	UFUNCTION()
-	void DevTriggerGameOver();
 };
