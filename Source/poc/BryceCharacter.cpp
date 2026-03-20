@@ -1595,16 +1595,18 @@ void ABryceCharacter::DevMode()
         bMoving = false;
         bW = bA = bS = bD = false;
 
-        if (APlayerController* PC = Cast<APlayerController>(GetController()))
-        {
-            bPrevCursorVisible  = PC->bShowMouseCursor;
-            PC->bShowMouseCursor = false;
-            PC->SetInputMode(FInputModeGameOnly());
-            PC->SetIgnoreLookInput(false);
-            PC->SetIgnoreMoveInput(false);
-            PC->bShowMouseCursor = false;
-            PC->SetInputMode(FInputModeGameOnly());
-        }
+    	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    	{
+    		bPrevCursorVisible = PC->bShowMouseCursor;
+
+    		if (!bIsDevMenuOpen)
+    		{
+    			PC->bShowMouseCursor = false;
+    			PC->SetInputMode(FInputModeGameOnly());
+    			PC->SetIgnoreLookInput(false);
+    			PC->SetIgnoreMoveInput(false);
+    		}
+    	}
         
         if (CrosshairInstance)
         {
@@ -1626,11 +1628,14 @@ void ABryceCharacter::DevMode()
         GetCapsuleComponent()->SetCollisionEnabled(PrevCollision);
         GetCharacterMovement()->SetMovementMode(PrevMoveMode);
 
-        if (APlayerController* PC = Cast<APlayerController>(GetController()))
-        {
-            PC->bShowMouseCursor = bPrevCursorVisible;
-            PC->SetInputMode(FInputModeGameOnly());
-        }
+    	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    	{
+    		if (!bIsDevMenuOpen)
+    		{
+    			PC->bShowMouseCursor = bPrevCursorVisible;
+    			PC->SetInputMode(FInputModeGameOnly());
+    		}
+    	}
         
         RefreshCrosshairVisibility();
 
@@ -2281,13 +2286,20 @@ void ABryceCharacter::OnAnyKeyPressed(FKey Key)
 		UGameplayStatics::PlaySound2D(this, KeyboardClickSound);
 	}
 }
-
+bool ABryceCharacter::IsDevModeEnabled() const
+{
+	return bDevModeEnabled;
+}
 void ABryceCharacter::ToggleDevMenu()
 {
 	UE_LOG(LogTemp, Warning, TEXT("ToggleDevMenu called"));
 
 	if (bIsGameOver)
 	{
+		if (!bIsDevMenuOpen)
+		{
+			OpenDevMenu();
+		}
 		return;
 	}
 	
@@ -2402,7 +2414,14 @@ void ABryceCharacter::CloseDevMenu()
 
 void ABryceCharacter::DevToggleNoclip()
 {
+	const bool bWasEnabled = bDevModeEnabled;
+
 	DevMode();
+
+	if (!bWasEnabled && bDevModeEnabled && bIsDevMenuOpen)
+	{
+		CloseDevMenu();
+	}
 }
 
 void ABryceCharacter::DevPauseTimer()

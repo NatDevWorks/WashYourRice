@@ -41,6 +41,51 @@ bool UDevMenuWidget::Initialize()
 		Btn_ToggleNoclip->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleToggleNoclipClicked);
 	}
 
+	if (Btn_ToggleInventory)
+	{
+		Btn_ToggleInventory->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleToggleInventoryClicked);
+	}
+
+	if (Btn_TogglePhone)
+	{
+		Btn_TogglePhone->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleTogglePhoneClicked);
+	}
+
+	if (Btn_ToggleFlashlight)
+	{
+		Btn_ToggleFlashlight->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleToggleFlashlightClicked);
+	}
+
+	if (Btn_TestSanityDamage)
+	{
+		Btn_TestSanityDamage->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleTestSanityDamageClicked);
+	}
+
+	if (Btn_TestSanityHeal)
+	{
+		Btn_TestSanityHeal->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleTestSanityHealClicked);
+	}
+
+	if (Btn_TestStartDrain)
+	{
+		Btn_TestStartDrain->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleTestStartDrainClicked);
+	}
+
+	if (Btn_TestStopDrain)
+	{
+		Btn_TestStopDrain->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleTestStopDrainClicked);
+	}
+	/*
+	if (Btn_TogglePauseMenu)
+	{
+		Btn_TogglePauseMenu->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleTogglePauseMenuClicked);
+	}
+
+	if (Btn_ToggleDebugOverlay)
+	{
+		Btn_ToggleDebugOverlay->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleToggleDebugOverlayClicked);
+	}
+	*/
 	return bResult;
 }
 
@@ -112,5 +157,89 @@ void UDevMenuWidget::HandleToggleNoclipClicked()
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
 		Bryce->DevToggleNoclip();
+		UpdateNoclipButtonText(Bryce->IsDevModeEnabled());
+	}
+}
+
+void UDevMenuWidget::HandleToggleInventoryClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->ToggleInventory();
+	}
+}
+
+void UDevMenuWidget::HandleTogglePhoneClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->TogglePhone();
+	}
+}
+
+void UDevMenuWidget::HandleToggleFlashlightClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->ToggleFlashlight();
+	}
+}
+
+void UDevMenuWidget::HandleTestSanityDamageClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->TestSanityDamage();
+	}
+}
+
+void UDevMenuWidget::HandleTestSanityHealClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->TestSanityHeal();
+	}
+}
+
+void UDevMenuWidget::HandleTestStartDrainClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->TestStartDrain();
+	}
+}
+
+void UDevMenuWidget::HandleTestStopDrainClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->TestStopDrain();
+	}
+}
+/*
+void UDevMenuWidget::HandleTogglePauseMenuClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->TogglePauseMenu();
+	}
+}
+
+void UDevMenuWidget::HandleToggleDebugOverlayClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->ToggleDebugOverlay();
+	}
+}
+*/
+
+void UDevMenuWidget::UpdateNoclipButtonText(bool bIsNoclipEnabled)
+{
+	if (Txt_ToggleNoclip)
+	{
+		Txt_ToggleNoclip->SetText(bIsNoclipEnabled
+			? FText::FromString(TEXT("Reset"))
+			: FText::FromString(TEXT("Noclip")));
 	}
 }

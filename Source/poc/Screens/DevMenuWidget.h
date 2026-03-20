@@ -37,9 +37,40 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	UButton* Btn_ToggleNoclip = nullptr;
 
+	UPROPERTY(meta = (BindWidget))
+	UTextBlock* Txt_ToggleNoclip = nullptr;
+
 	UPROPERTY(meta = (BindWidgetOptional))
 	UTextBlock* Txt_Status = nullptr;
 
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_ToggleInventory = nullptr;
+
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_TogglePhone = nullptr;
+
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_ToggleFlashlight = nullptr;
+
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_TestSanityDamage = nullptr;
+
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_TestSanityHeal = nullptr;
+
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_TestStartDrain = nullptr;
+
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_TestStopDrain = nullptr;
+	/*
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_TogglePauseMenu = nullptr;
+
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_ToggleDebugOverlay = nullptr;
+	*/
+	
 	UFUNCTION()
 	void HandleCloseClicked();
 
@@ -57,4 +88,34 @@ protected:
 
 	UFUNCTION()
 	void HandleToggleNoclipClicked();
+
+	void UpdateNoclipButtonText(bool bIsNoclipEnabled);
+
+	UFUNCTION()
+	void HandleToggleInventoryClicked();
+
+	UFUNCTION()
+	void HandleTogglePhoneClicked();
+
+	UFUNCTION()
+	void HandleToggleFlashlightClicked();
+
+	UFUNCTION()
+	void HandleTestSanityDamageClicked();
+
+	UFUNCTION()
+	void HandleTestSanityHealClicked();
+
+	UFUNCTION()
+	void HandleTestStartDrainClicked();
+
+	UFUNCTION()
+	void HandleTestStopDrainClicked();
+	/*
+	UFUNCTION()
+	void HandleTogglePauseMenuClicked();
+
+	UFUNCTION()
+	void HandleToggleDebugOverlayClicked();
+	*/
 };

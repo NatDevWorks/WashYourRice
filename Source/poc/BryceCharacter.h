@@ -322,6 +322,9 @@ public:
 	double LastKeyboardClickTimeSeconds = -1.0;
 
 	void OnAnyKeyPressed(FKey Key);
+	// Enable Dev mode
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	bool IsDevModeEnabled() const;
 
 protected:
     virtual void BeginPlay() override;
