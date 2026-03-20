@@ -41,6 +41,7 @@
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Screens/PauseMenuWidget.h"
+#include "Screens/DevMenuWidget.h"
 #include "DebugOverlay.h"
 #include "ElapsedTimeCounter.h"
 #include "TimerManager.h"
@@ -68,7 +69,16 @@ ABryceCharacter::ABryceCharacter()
     {
         PauseMenuClass = PauseFind.Class;
     }
-    
+
+	static ConstructorHelpers::FClassFinder<UDevMenuWidget> DevMenuBP(
+		TEXT("/Game/Ui/UserInterface/WBP_DevMenu")
+	);
+
+	if (DevMenuBP.Succeeded())
+	{
+		DevMenuWidgetClass = DevMenuBP.Class;
+	}
+	
     // spring arm for camera stuff
     SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
     SpringArm->SetupAttachment(GetCapsuleComponent());
@@ -452,7 +462,8 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     }
 
 
-    IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
+	FInputKeyBinding& DevMenuBind = IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::ToggleDevMenu);
+	DevMenuBind.bExecuteWhenPaused = true;
 
     IC->BindKey(EKeys::K, IE_Pressed, this, &ABryceCharacter::TestSanityDamage);
     IC->BindKey(EKeys::L, IE_Pressed, this, &ABryceCharacter::TestSanityHeal);
@@ -1879,16 +1890,18 @@ void ABryceCharacter::DevMode()
         bMoving = false;
         bW = bA = bS = bD = false;
 
-        if (APlayerController* PC = Cast<APlayerController>(GetController()))
-        {
-            bPrevCursorVisible  = PC->bShowMouseCursor;
-            PC->bShowMouseCursor = false;
-            PC->SetInputMode(FInputModeGameOnly());
-            PC->SetIgnoreLookInput(false);
-            PC->SetIgnoreMoveInput(false);
-            PC->bShowMouseCursor = false;
-            PC->SetInputMode(FInputModeGameOnly());
-        }
+    	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    	{
+    		bPrevCursorVisible = PC->bShowMouseCursor;
+
+    		if (!bIsDevMenuOpen)
+    		{
+    			PC->bShowMouseCursor = false;
+    			PC->SetInputMode(FInputModeGameOnly());
+    			PC->SetIgnoreLookInput(false);
+    			PC->SetIgnoreMoveInput(false);
+    		}
+    	}
         
         if (CrosshairInstance)
         {
@@ -1910,11 +1923,14 @@ void ABryceCharacter::DevMode()
         GetCapsuleComponent()->SetCollisionEnabled(PrevCollision);
         GetCharacterMovement()->SetMovementMode(PrevMoveMode);
 
-        if (APlayerController* PC = Cast<APlayerController>(GetController()))
-        {
-            PC->bShowMouseCursor = bPrevCursorVisible;
-            PC->SetInputMode(FInputModeGameOnly());
-        }
+    	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    	{
+    		if (!bIsDevMenuOpen)
+    		{
+    			PC->bShowMouseCursor = bPrevCursorVisible;
+    			PC->SetInputMode(FInputModeGameOnly());
+    		}
+    	}
         
         RefreshCrosshairVisibility();
 
@@ -2561,26 +2577,185 @@ void ABryceCharacter::DimWorldLights(float Factor)
 
 void ABryceCharacter::OnAnyKeyPressed(FKey Key)
 {
+	UE_LOG(LogTemp, Warning, TEXT("OnAnyKeyPressed: %s  DevMenuOpen=%s"),
+		*Key.ToString(),
+		bIsDevMenuOpen ? TEXT("true") : TEXT("false"));
+	
+	if (Key == EKeys::N)
+	{
+		return;
+	}
+
 	UE_LOG(LogTemp, Warning, TEXT("OnAnyKeyPressed: Key is pressed"));
-	if (!KeyboardClickSound)
+
+	const double NowSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+
+	if (KeyboardClickSound && (LastKeyboardClickTimeSeconds < 0.0 || (NowSeconds - LastKeyboardClickTimeSeconds) >= KeyboardClickCooldownSeconds))
 	{
+		LastKeyboardClickTimeSeconds = NowSeconds;
+		UGameplayStatics::PlaySound2D(this, KeyboardClickSound);
+	}
+}
+bool ABryceCharacter::IsDevModeEnabled() const
+{
+	return bDevModeEnabled;
+}
+void ABryceCharacter::ToggleDevMenu()
+{
+	UE_LOG(LogTemp, Warning, TEXT("ToggleDevMenu called"));
+
+	if (bIsGameOver)
+	{
+		if (!bIsDevMenuOpen)
+		{
+			OpenDevMenu();
+		}
 		return;
 	}
-	// Ignore mouse/gamepad/modifiers
-	if (Key.IsMouseButton() || Key.IsGamepadKey() || Key.IsModifierKey())
+	
+	if (bIsDevMenuOpen)
+	{
+		CloseDevMenu();
+	}
+	else
+	{
+		OpenDevMenu();
+	}
+}
+
+void ABryceCharacter::OpenDevMenu()
+{
+	UE_LOG(LogTemp, Warning, TEXT("OpenDevMenu called"));
+	UE_LOG(LogTemp, Warning, TEXT("DevMenuWidgetClass valid: %s"), DevMenuWidgetClass ? TEXT("Yes") : TEXT("No"));
+
+	if (bIsDevMenuOpen || bIsGameOver)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("OpenDevMenu blocked"));
+		return;
+	}
+
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No PlayerController"));
+		return;
+	}
+
+	if (!DevMenuWidgetInstance && DevMenuWidgetClass)
+	{
+		DevMenuWidgetInstance = CreateWidget<UDevMenuWidget>(PC, DevMenuWidgetClass);
+		UE_LOG(LogTemp, Warning, TEXT("CreateWidget attempted"));
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("DevMenuWidgetInstance valid: %s"), DevMenuWidgetInstance ? TEXT("Yes") : TEXT("No"));
+
+	if (!DevMenuWidgetInstance)
 	{
 		return;
 	}
 
-	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-	if (LastKeyboardClickTimeSeconds >= 0.0
-		&& (Now - LastKeyboardClickTimeSeconds) < KeyboardClickCooldownSeconds)
+	bIsDevMenuOpen = true;
+	bIsInvulnerable = true;
+
+	if (!DevMenuWidgetInstance->IsInViewport())
 	{
+		DevMenuWidgetInstance->AddToViewport(9000);
+		UE_LOG(LogTemp, Warning, TEXT("DevMenu added to viewport"));
+	}
+
+	DevMenuWidgetInstance->SetIsFocusable(true);
+	DevMenuWidgetInstance->SetKeyboardFocus();
+
+	PC->bShowMouseCursor = true;
+
+	FInputModeGameAndUI InputMode;
+	InputMode.SetWidgetToFocus(DevMenuWidgetInstance->TakeWidget());
+	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	PC->SetInputMode(InputMode);
+
+	PC->SetIgnoreLookInput(true);
+	PC->SetIgnoreMoveInput(true);
+
+	RefreshCrosshairVisibility();
+}
+
+void ABryceCharacter::CloseDevMenu()
+{
+	UE_LOG(LogTemp, Warning, TEXT("CloseDevMenu called"));
+
+	if (!bIsDevMenuOpen)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("CloseDevMenu early return"));
 		return;
 	}
 
-	LastKeyboardClickTimeSeconds = Now;
-	UGameplayStatics::PlaySound2D(GetWorld(), KeyboardClickSound);
+	APlayerController* PC = Cast<APlayerController>(GetController());
+
+	bIsDevMenuOpen = false;
+	bIsInvulnerable = false;
+
+	if (DevMenuWidgetInstance && DevMenuWidgetInstance->IsInViewport())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Removing DevMenu from viewport"));
+		DevMenuWidgetInstance->RemoveFromParent();
+	}
+
+	if (UElapsedTimeCounter* Counter = TimeCounter())
+	{
+		if (bDevMenuWasTimerRunning)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Resuming timer"));
+			Counter->ResumeCounter();
+		}
+	}
+
+	if (PC)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Restoring game input mode"));
+		PC->bShowMouseCursor = false;
+		PC->SetIgnoreLookInput(false);
+		PC->SetIgnoreMoveInput(false);
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+
+	RefreshCrosshairVisibility();
+}
+
+void ABryceCharacter::DevToggleNoclip()
+{
+	const bool bWasEnabled = bDevModeEnabled;
+
+	DevMode();
+
+	if (!bWasEnabled && bDevModeEnabled && bIsDevMenuOpen)
+	{
+		CloseDevMenu();
+	}
+}
+
+void ABryceCharacter::DevPauseTimer()
+{
+	if (UElapsedTimeCounter* Counter = TimeCounter())
+	{
+		Counter->PauseCounter();
+	}
+}
+
+void ABryceCharacter::DevResumeTimer()
+{
+	if (UElapsedTimeCounter* Counter = TimeCounter())
+	{
+		Counter->ResumeCounter();
+	}
+}
+
+void ABryceCharacter::DevSetTimerToZero()
+{
+	if (UElapsedTimeCounter* Counter = TimeCounter())
+	{
+		Counter->AddElapsedSeconds(Counter->GetRemainingSeconds());
+	}
 }
 // NIGHT 1 STUFF
 

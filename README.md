@@ -54,14 +54,20 @@ git add .gitattributes
 # How to Play
 ### Basic Controls
 - Camera Movement: WASD to turn your view in any cardinal direction. Use the mouse to look around in a fixed cone FOV.
-- Player Movement: Click on an interactable zone to run to it. Currently, this encompasses anything on the map such as a cube, sphere, etc.
+- Player Movement: Click on an interactable zone to run to it. These zones are highlighted with green wireframe cubes. Click inside that cube to move to it.
+- Inventory: Press I -- you can combine items from a list to craft other ones.
+- Pause: Press ESC
+- Debug: TBD
+- Flashlight: Press F -- you can only use this once you have combined a Broken Flashlight and a Battery (which is obtained from the first puzzle of Night 1)
 
-### Puzzles
-- Computer: Once you are at the computer, which is currently the cube, press E to open it and you can navigate the files to get to a .cpp puzzle in which you must fill in the correct code / answer. Press exit to leave the computer UI. To skip a puzzle, enter BYPASS
-- RADAR (Enemy 1): This enemy's placeholder model is a stretched elliptical sphere. Press E to interact with it and start the puzzle. It'll play a sound, and will showcase randomly generated / garbling binary strings and you must adjust the frequency by pulling the slider left and right to slow down the garbling string until it's frozen, where you will then see a short binary string in red that you must enter. To skip, enter BYPASS
+### Game Loop
+On the title screen, press New Game to then be prompted to select either the Tutorial, or a difficulty. Difficulties will affect enemy spawn rates and how harshly they punish you. Each night is roughly 6 minutes long, and you must figure out how to survive the night. Upon loading in, you will notice a timer counting the time from 12 AM to 6 AM. You have a sanity bar which will drain slowly over time. If it reaches 0, you must rest at the bed in order to regain sanity. You need sanity to avoid hallucinations as well as to have the ability to interact with the computer, which is where you will solve puzzles to pass the night. Each puzzle on the computer will give you a 4 bit binary string once you complete it. Incorrect answers will drain your sanity. Combine all the strings in order on the homescreen of the computer to complete the night. If you hit 6 AM without solving the code, you fail.
 
-### Items
-- To get an item, run up to any sphere you see and press E on it. From there, you can see what it is by pressing I and opening the inventory. Depending on the item, you can combine different items to make new ones.
+### Puzzles and Enemies
+- Computer: Once you are at the computer, press E to open it and you can navigate the files to get to puzzle files which have different solutions. You can press the BYPASS button to auto complete the puzzle if you are a tester.
+- RADAR (Enemy 1): This enemy will spawn at different times depending on the night. It spawns earlier than the Jumpscare enemy. It'll play a sound when it spawns, which sounds like a robotic crackle. To avoid this enemy's attack, you must shine your flashlight at it for 2-3 seconds and it will run away. If you do not do this within 10 seconds of it spawning, it will attack you and will showcase randomly generated / garbling binary strings and you must adjust the frequency by pulling the slider left and right to slow down the garbling string until it's frozen, where you will then see a short binary string in red that you must enter. To skip, enter BYPASS
+- JUMPSCARE (Enemy 2): This enemy spawns later than the RADAR enemy. Similarly, it will play a sound when it spawns to notify you of its arrival. It is also despawned the same way, by holding the flashlight over it for 2-3 seconds. After a few seconds of spawning, it will slowly move towards you. If this enemy reaches you before you despawn it, it will play a jumpscare and drain 20% sanity.
+- Bed: Once at the bed, simply press E and you will regenerate sanity. Enemies cannot attack you when you are sleeping but if they randomly try to spawn during your rest, they will queue to spawn immediately after you wake up.
 
 # Authors
 - Bryce Klein: biklein@email.sc.edu
