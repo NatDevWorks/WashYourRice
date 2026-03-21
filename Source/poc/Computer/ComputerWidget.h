@@ -11,6 +11,7 @@
 
 
 class UCanvasPanel;
+class UCanvasPanelSlot;
 class UWidgetSwitcher;
 class UButton;
 class UTextBlock;
@@ -91,6 +92,8 @@ private:
     UPROPERTY() UWidgetSwitcher* ScreenSwitcher = nullptr;
     UPROPERTY() UCanvasPanel* HomeScreen = nullptr;
     UPROPERTY() UCanvasPanel* EditorScreen = nullptr;
+	UPROPERTY(Transient) UCanvasPanelSlot* EditorCanvasSlot = nullptr;
+	UPROPERTY(Transient) UCanvasPanelSlot* NotepadCanvasSlot = nullptr;
     UPROPERTY() USizeBox* EditorSizeBox = nullptr;
     UPROPERTY() UBorder* EditorPanelBorder = nullptr;
     UPROPERTY() UHorizontalBox* TitleBar = nullptr;
@@ -136,6 +139,7 @@ private:
     void BuildHomeScreen();
     void BuildEditorScreen();
 	void BuildNotepadPanel();
+	void UpdateResponsiveLayout(bool bForce = false);
     void ShowHome();
     void LoadFile(EComputerFile FileToShow);
 
@@ -207,6 +211,8 @@ private:
 	void ShowNightObjectiveCompletionBanner(const FString& Msg);
 	void HideNightObjectiveCompletionBanner();
 	void CompleteNightFromComputerObjective();
+
+	FVector2D LastViewportSize = FVector2D::ZeroVector;
 	void ShowTutorialOverlay(const FString& Msg);
 	void HideTutorialOverlay();
 

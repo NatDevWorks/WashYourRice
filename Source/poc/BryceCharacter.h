@@ -163,6 +163,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	void ApplySanityDelta(float Delta);
 
+	UFUNCTION(BlueprintPure, Category="Sanity")
+	float GetCurrentSanity() const;
+
+	UFUNCTION(BlueprintPure, Category="Sanity")
+	float GetMaxSanity() const;
+
+	UFUNCTION(BlueprintPure, Category="Sanity")
+	float GetSanityFraction() const;
+
 	UFUNCTION(BlueprintCallable, Category="Sanity")
 	bool IsSanityDepleted() const;
 
@@ -279,34 +288,64 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sanity|Radar", meta=(ClampMin="0.01"))
 	float RadarPuzzleSanityDrainTickInterval = 1.0f;
 	
-	bool IsRadarNight1Enabled() const { return bEnableRadarNight1; }
-	TSubclassOf<ARadarEnemy> GetRadarEnemyNight1Class() const { return RadarEnemyClass; }
-	int32 GetRadarNight1StartHour() const { return RadarNight1StartHour24; }
-	int32 GetRadarNight1StartMinute() const { return RadarNight1StartMinute; }
-	float GetRadarNight1ForcePuzzleAfterSeconds() const { return RadarNight1ForcePuzzleAfterSeconds; }
-	float GetRadarNight1FirstSpawnDelayMinMinutes() const { return RadarNight1FirstSpawnDelayMinMinutes; }
-	float GetRadarNight1FirstSpawnDelayMaxMinutes() const { return RadarNight1FirstSpawnDelayMaxMinutes; }
-	float GetRadarNight1SpawnIntervalMinMinutes() const { return RadarNight1SpawnIntervalMinMinutes; }
-	float GetRadarNight1SpawnIntervalMaxMinutes() const { return RadarNight1SpawnIntervalMaxMinutes; }
-	float GetRadarSpawnMinDistance() const { return RadarSpawnMinDistance; }
-	float GetRadarSpawnMaxDistance() const { return RadarSpawnMaxDistance; }
-	float GetRadarSpawnCollisionRadius() const { return RadarSpawnCollisionRadius; }
-	int32 GetRadarSpawnMaxAttempts() const { return RadarSpawnMaxAttempts; }
+	int32 GetCurrentNightNumber() const { return CurrentNightNumber; }
+
+	bool IsRadarNightEnabled(int32 NightNumber) const;
+	TSubclassOf<ARadarEnemy> GetRadarEnemyClassForNight(int32 NightNumber) const;
+	int32 GetRadarStartHourForNight(int32 NightNumber) const;
+	int32 GetRadarStartMinuteForNight(int32 NightNumber) const;
+	float GetRadarForcePuzzleAfterSecondsForNight(int32 NightNumber) const;
+	float GetRadarFirstSpawnDelayMinMinutesForNight(int32 NightNumber) const;
+	float GetRadarFirstSpawnDelayMaxMinutesForNight(int32 NightNumber) const;
+	float GetRadarSpawnIntervalMinMinutesForNight(int32 NightNumber) const;
+	float GetRadarSpawnIntervalMaxMinutesForNight(int32 NightNumber) const;
+	float GetRadarSpawnMinDistanceForNight(int32 NightNumber) const;
+	float GetRadarSpawnMaxDistanceForNight(int32 NightNumber) const;
+	float GetRadarSpawnCollisionRadiusForNight(int32 NightNumber) const;
+	int32 GetRadarSpawnMaxAttemptsForNight(int32 NightNumber) const;
+
+	bool IsRadarNight1Enabled() const { return IsRadarNightEnabled(1); }
+	TSubclassOf<ARadarEnemy> GetRadarEnemyNight1Class() const { return GetRadarEnemyClassForNight(1); }
+	int32 GetRadarNight1StartHour() const { return GetRadarStartHourForNight(1); }
+	int32 GetRadarNight1StartMinute() const { return GetRadarStartMinuteForNight(1); }
+	float GetRadarNight1ForcePuzzleAfterSeconds() const { return GetRadarForcePuzzleAfterSecondsForNight(1); }
+	float GetRadarNight1FirstSpawnDelayMinMinutes() const { return GetRadarFirstSpawnDelayMinMinutesForNight(1); }
+	float GetRadarNight1FirstSpawnDelayMaxMinutes() const { return GetRadarFirstSpawnDelayMaxMinutesForNight(1); }
+	float GetRadarNight1SpawnIntervalMinMinutes() const { return GetRadarSpawnIntervalMinMinutesForNight(1); }
+	float GetRadarNight1SpawnIntervalMaxMinutes() const { return GetRadarSpawnIntervalMaxMinutesForNight(1); }
+	float GetRadarSpawnMinDistance() const { return GetRadarSpawnMinDistanceForNight(1); }
+	float GetRadarSpawnMaxDistance() const { return GetRadarSpawnMaxDistanceForNight(1); }
+	float GetRadarSpawnCollisionRadius() const { return GetRadarSpawnCollisionRadiusForNight(1); }
+	int32 GetRadarSpawnMaxAttempts() const { return GetRadarSpawnMaxAttemptsForNight(1); }
 
 	// Jumpscare enemy tuning accessors
-	bool IsJumpscareNight1Enabled() const { return bEnableJumpscareNight1; }
-	TSubclassOf<AJumpscareEnemy> GetJumpscareEnemyNight1Class() const { return JumpscareEnemyClass; }
-	int32 GetJumpscareNight1StartHour() const { return JumpscareNight1StartHour24; }
-	int32 GetJumpscareNight1StartMinute() const { return JumpscareNight1StartMinute; }
-	float GetJumpscareNight1BeginApproachAfterSeconds() const { return JumpscareNight1BeginApproachAfterSeconds; }
-	float GetJumpscareNight1FirstSpawnDelayMinMinutes() const { return JumpscareNight1FirstSpawnDelayMinMinutes; }
-	float GetJumpscareNight1FirstSpawnDelayMaxMinutes() const { return JumpscareNight1FirstSpawnDelayMaxMinutes; }
-	float GetJumpscareNight1SpawnIntervalMinMinutes() const { return JumpscareNight1SpawnIntervalMinMinutes; }
-	float GetJumpscareNight1SpawnIntervalMaxMinutes() const { return JumpscareNight1SpawnIntervalMaxMinutes; }
-	float GetJumpscareSpawnMinDistance() const { return JumpscareSpawnMinDistance; }
-	float GetJumpscareSpawnMaxDistance() const { return JumpscareSpawnMaxDistance; }
-	float GetJumpscareSpawnCollisionRadius() const { return JumpscareSpawnCollisionRadius; }
-	int32 GetJumpscareSpawnMaxAttempts() const { return JumpscareSpawnMaxAttempts; }
+	bool IsJumpscareNightEnabled(int32 NightNumber) const;
+	TSubclassOf<AJumpscareEnemy> GetJumpscareEnemyClassForNight(int32 NightNumber) const;
+	int32 GetJumpscareStartHourForNight(int32 NightNumber) const;
+	int32 GetJumpscareStartMinuteForNight(int32 NightNumber) const;
+	float GetJumpscareBeginApproachAfterSecondsForNight(int32 NightNumber) const;
+	float GetJumpscareFirstSpawnDelayMinMinutesForNight(int32 NightNumber) const;
+	float GetJumpscareFirstSpawnDelayMaxMinutesForNight(int32 NightNumber) const;
+	float GetJumpscareSpawnIntervalMinMinutesForNight(int32 NightNumber) const;
+	float GetJumpscareSpawnIntervalMaxMinutesForNight(int32 NightNumber) const;
+	float GetJumpscareSpawnMinDistanceForNight(int32 NightNumber) const;
+	float GetJumpscareSpawnMaxDistanceForNight(int32 NightNumber) const;
+	float GetJumpscareSpawnCollisionRadiusForNight(int32 NightNumber) const;
+	int32 GetJumpscareSpawnMaxAttemptsForNight(int32 NightNumber) const;
+
+	bool IsJumpscareNight1Enabled() const { return IsJumpscareNightEnabled(1); }
+	TSubclassOf<AJumpscareEnemy> GetJumpscareEnemyNight1Class() const { return GetJumpscareEnemyClassForNight(1); }
+	int32 GetJumpscareNight1StartHour() const { return GetJumpscareStartHourForNight(1); }
+	int32 GetJumpscareNight1StartMinute() const { return GetJumpscareStartMinuteForNight(1); }
+	float GetJumpscareNight1BeginApproachAfterSeconds() const { return GetJumpscareBeginApproachAfterSecondsForNight(1); }
+	float GetJumpscareNight1FirstSpawnDelayMinMinutes() const { return GetJumpscareFirstSpawnDelayMinMinutesForNight(1); }
+	float GetJumpscareNight1FirstSpawnDelayMaxMinutes() const { return GetJumpscareFirstSpawnDelayMaxMinutesForNight(1); }
+	float GetJumpscareNight1SpawnIntervalMinMinutes() const { return GetJumpscareSpawnIntervalMinMinutesForNight(1); }
+	float GetJumpscareNight1SpawnIntervalMaxMinutes() const { return GetJumpscareSpawnIntervalMaxMinutesForNight(1); }
+	float GetJumpscareSpawnMinDistance() const { return GetJumpscareSpawnMinDistanceForNight(1); }
+	float GetJumpscareSpawnMaxDistance() const { return GetJumpscareSpawnMaxDistanceForNight(1); }
+	float GetJumpscareSpawnCollisionRadius() const { return GetJumpscareSpawnCollisionRadiusForNight(1); }
+	int32 GetJumpscareSpawnMaxAttempts() const { return GetJumpscareSpawnMaxAttemptsForNight(1); }
 
 	// Jumpscare UI
 	UFUNCTION(BlueprintCallable, Category="UI|Jumpscare")
@@ -429,9 +468,10 @@ protected:
 
     void RefreshCrosshairVisibility();
 
-    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookYawOffsetDeg   = 35.f;
-    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookPitchUpDeg     = 20.f;
-    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookPitchDownDeg   = 15.f;
+    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookYawOffsetDeg   = 55.f;
+    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookPitchUpDeg     = 28.f;
+    UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float MaxLookPitchDownDeg   = 22.f;
+    UPROPERTY(EditAnywhere, Category="Camera|FreeLook", meta=(ClampMin="60.0", ClampMax="120.0")) float CameraFieldOfView = 100.f;
     UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float LookSensitivityYaw    = 1.0f;
     UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float LookSensitivityPitch  = 1.0f;
     UPROPERTY(EditAnywhere, Category="Camera|FreeLook") float LookInterpSpeed       = 10.f;
@@ -594,6 +634,9 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     FName MainMenuLevelName = "TitleScreen";
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Night")
+	int32 CurrentNightNumber = 1;
     
     UPROPERTY()
     bool bIsPauseMenuOpen = false;
@@ -645,6 +688,87 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night1", meta=(ClampMin="1"))
 	int32 RadarSpawnMaxAttempts = 16;
 	
+
+	// NIGHT 2 - RADAR ENEMY
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2")
+	bool bEnableRadarNight2 = true;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2")
+	TSubclassOf<ARadarEnemy> RadarEnemyNight2Class;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2")
+	int32 RadarNight2StartHour24 = 1;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2")
+	int32 RadarNight2StartMinute = 30;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2", meta=(ClampMin="0.1"))
+	float RadarNight2ForcePuzzleAfterSeconds = 10.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2", meta=(ClampMin="0"))
+	float RadarNight2FirstSpawnDelayMinMinutes = 15.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2", meta=(ClampMin="0"))
+	float RadarNight2FirstSpawnDelayMaxMinutes = 45.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2", meta=(ClampMin="0"))
+	float RadarNight2SpawnIntervalMinMinutes = 120.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2", meta=(ClampMin="0"))
+	float RadarNight2SpawnIntervalMaxMinutes = 180.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2", meta=(ClampMin="0"))
+	float RadarNight2SpawnMinDistance = 180.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2", meta=(ClampMin="0"))
+	float RadarNight2SpawnMaxDistance = 420.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2", meta=(ClampMin="0"))
+	float RadarNight2SpawnCollisionRadius = 90.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night2", meta=(ClampMin="1"))
+	int32 RadarNight2SpawnMaxAttempts = 16;
+
+	// NIGHT 3 - RADAR ENEMY
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3")
+	bool bEnableRadarNight3 = true;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3")
+	TSubclassOf<ARadarEnemy> RadarEnemyNight3Class;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3")
+	int32 RadarNight3StartHour24 = 1;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3")
+	int32 RadarNight3StartMinute = 30;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3", meta=(ClampMin="0.1"))
+	float RadarNight3ForcePuzzleAfterSeconds = 10.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3", meta=(ClampMin="0"))
+	float RadarNight3FirstSpawnDelayMinMinutes = 15.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3", meta=(ClampMin="0"))
+	float RadarNight3FirstSpawnDelayMaxMinutes = 45.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3", meta=(ClampMin="0"))
+	float RadarNight3SpawnIntervalMinMinutes = 120.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3", meta=(ClampMin="0"))
+	float RadarNight3SpawnIntervalMaxMinutes = 180.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3", meta=(ClampMin="0"))
+	float RadarNight3SpawnMinDistance = 180.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3", meta=(ClampMin="0"))
+	float RadarNight3SpawnMaxDistance = 420.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3", meta=(ClampMin="0"))
+	float RadarNight3SpawnCollisionRadius = 90.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Radar|Night3", meta=(ClampMin="1"))
+	int32 RadarNight3SpawnMaxAttempts = 16;
+
 	UPROPERTY()
 	TWeakObjectPtr<ARadarEnemy> RadarEnemyForWidget;
 
@@ -693,6 +817,87 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night1", meta=(ClampMin="1"))
 	int32 JumpscareSpawnMaxAttempts = 16;
+
+
+	// NIGHT 2 - JUMPSCARE ENEMY
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2")
+	bool bEnableJumpscareNight2 = true;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2")
+	TSubclassOf<AJumpscareEnemy> JumpscareEnemyNight2Class;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2")
+	int32 JumpscareNight2StartHour24 = 2;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2")
+	int32 JumpscareNight2StartMinute = 0;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2", meta=(ClampMin="0.1"))
+	float JumpscareNight2BeginApproachAfterSeconds = 10.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2", meta=(ClampMin="0"))
+	float JumpscareNight2FirstSpawnDelayMinMinutes = 20.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2", meta=(ClampMin="0"))
+	float JumpscareNight2FirstSpawnDelayMaxMinutes = 60.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2", meta=(ClampMin="0"))
+	float JumpscareNight2SpawnIntervalMinMinutes = 160.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2", meta=(ClampMin="0"))
+	float JumpscareNight2SpawnIntervalMaxMinutes = 220.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2", meta=(ClampMin="0"))
+	float JumpscareNight2SpawnMinDistance = 200.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2", meta=(ClampMin="0"))
+	float JumpscareNight2SpawnMaxDistance = 460.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2", meta=(ClampMin="0"))
+	float JumpscareNight2SpawnCollisionRadius = 90.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night2", meta=(ClampMin="1"))
+	int32 JumpscareNight2SpawnMaxAttempts = 16;
+
+	// NIGHT 3 - JUMPSCARE ENEMY
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3")
+	bool bEnableJumpscareNight3 = true;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3")
+	TSubclassOf<AJumpscareEnemy> JumpscareEnemyNight3Class;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3")
+	int32 JumpscareNight3StartHour24 = 2;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3")
+	int32 JumpscareNight3StartMinute = 0;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3", meta=(ClampMin="0.1"))
+	float JumpscareNight3BeginApproachAfterSeconds = 10.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3", meta=(ClampMin="0"))
+	float JumpscareNight3FirstSpawnDelayMinMinutes = 20.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3", meta=(ClampMin="0"))
+	float JumpscareNight3FirstSpawnDelayMaxMinutes = 60.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3", meta=(ClampMin="0"))
+	float JumpscareNight3SpawnIntervalMinMinutes = 160.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3", meta=(ClampMin="0"))
+	float JumpscareNight3SpawnIntervalMaxMinutes = 220.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3", meta=(ClampMin="0"))
+	float JumpscareNight3SpawnMinDistance = 200.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3", meta=(ClampMin="0"))
+	float JumpscareNight3SpawnMaxDistance = 460.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3", meta=(ClampMin="0"))
+	float JumpscareNight3SpawnCollisionRadius = 90.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3", meta=(ClampMin="1"))
+	int32 JumpscareNight3SpawnMaxAttempts = 16;
 
 	// Jumpscare UI classes
 	UPROPERTY(EditDefaultsOnly, Category="UI|Jumpscare")

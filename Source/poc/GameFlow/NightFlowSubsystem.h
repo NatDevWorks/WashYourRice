@@ -45,6 +45,9 @@ struct FNightScenarioEntry
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Night")
 	TSubclassOf<UNightScenarioBase> ScenarioClass;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Night")
+	FName MapName = NAME_None;
 };
 
 /**
@@ -54,7 +57,7 @@ struct FNightScenarioEntry
  *  - TitleScreen: new game resets save; difficulty selects queue a night start.
  *  - LoadingScreen: sits while delay happens.
  *  - Night map: starts the night clock, spins up the active night scenario.
- *  - Night completion: saves progress and returns to TitleScreen.
+ *  - Night completion: saves progress and advances to the next implemented night.
  */
 UCLASS()
 class POC_API UNightFlowSubsystem : public UGameInstanceSubsystem
@@ -101,7 +104,7 @@ private:
 	FName TitleMapName = "TitleScreen";
 
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
-	FName NightMapName = "MainMap";
+	FName NightMapName = "MainMap"; // legacy Night 1 fallback
 
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
 	FName LoadingMapName = "LoadingScreen";
@@ -160,6 +163,10 @@ private:
 	void WriteSaveToDisk();
 	void ApplySaveToRuntime(UWorld* World, ABryceCharacter* Player);
 	void CaptureRuntimeToSave(ABryceCharacter* Player);
+	void MarkNightCompletedInSave(int32 NightNumber);
+	void CompleteAndAdvanceActiveNight(float DelayBeforeTravelSeconds);
+	FName ResolveNightMapName(int32 NightNumber) const;
+	int32 ResolveNightNumberFromMap(const FString& MapName) const;
 
 	// Scenario helpers
 	void EnsureDefaultNightEntries();

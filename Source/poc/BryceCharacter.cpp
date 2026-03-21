@@ -89,6 +89,7 @@ ABryceCharacter::ABryceCharacter()
     if (Camera)
     {
         Camera->SetupAttachment(SpringArm);
+        Camera->SetFieldOfView(CameraFieldOfView);
         // keep bUsePawnControlRotation = true as set in APlayerCharacter 
     }
 
@@ -257,6 +258,11 @@ void ABryceCharacter::BeginPlay()
 
     BaseYawDeg = 0.f;
     CurrentBasePitch = IdlePitch;
+
+	if (Camera)
+	{
+		Camera->SetFieldOfView(CameraFieldOfView);
+	}
 
     if (AController* C = GetController())
         C->SetControlRotation(FRotator(IdlePitch, BaseYawDeg, 0.f));
@@ -1155,8 +1161,297 @@ UElapsedTimeCounter* ABryceCharacter::TimeCounter() const
 }
 
 
+bool ABryceCharacter::IsRadarNightEnabled(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return bEnableRadarNight2;
+	case 3: return bEnableRadarNight3;
+	case 1:
+	default: return bEnableRadarNight1;
+	}
+}
+
+TSubclassOf<ARadarEnemy> ABryceCharacter::GetRadarEnemyClassForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarEnemyNight2Class ? RadarEnemyNight2Class : RadarEnemyClass;
+	case 3: return RadarEnemyNight3Class ? RadarEnemyNight3Class : RadarEnemyClass;
+	case 1:
+	default: return RadarEnemyClass;
+	}
+}
+
+int32 ABryceCharacter::GetRadarStartHourForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2StartHour24;
+	case 3: return RadarNight3StartHour24;
+	case 1:
+	default: return RadarNight1StartHour24;
+	}
+}
+
+int32 ABryceCharacter::GetRadarStartMinuteForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2StartMinute;
+	case 3: return RadarNight3StartMinute;
+	case 1:
+	default: return RadarNight1StartMinute;
+	}
+}
+
+float ABryceCharacter::GetRadarForcePuzzleAfterSecondsForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2ForcePuzzleAfterSeconds;
+	case 3: return RadarNight3ForcePuzzleAfterSeconds;
+	case 1:
+	default: return RadarNight1ForcePuzzleAfterSeconds;
+	}
+}
+
+float ABryceCharacter::GetRadarFirstSpawnDelayMinMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2FirstSpawnDelayMinMinutes;
+	case 3: return RadarNight3FirstSpawnDelayMinMinutes;
+	case 1:
+	default: return RadarNight1FirstSpawnDelayMinMinutes;
+	}
+}
+
+float ABryceCharacter::GetRadarFirstSpawnDelayMaxMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2FirstSpawnDelayMaxMinutes;
+	case 3: return RadarNight3FirstSpawnDelayMaxMinutes;
+	case 1:
+	default: return RadarNight1FirstSpawnDelayMaxMinutes;
+	}
+}
+
+float ABryceCharacter::GetRadarSpawnIntervalMinMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnIntervalMinMinutes;
+	case 3: return RadarNight3SpawnIntervalMinMinutes;
+	case 1:
+	default: return RadarNight1SpawnIntervalMinMinutes;
+	}
+}
+
+float ABryceCharacter::GetRadarSpawnIntervalMaxMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnIntervalMaxMinutes;
+	case 3: return RadarNight3SpawnIntervalMaxMinutes;
+	case 1:
+	default: return RadarNight1SpawnIntervalMaxMinutes;
+	}
+}
+
+float ABryceCharacter::GetRadarSpawnMinDistanceForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnMinDistance;
+	case 3: return RadarNight3SpawnMinDistance;
+	case 1:
+	default: return RadarSpawnMinDistance;
+	}
+}
+
+float ABryceCharacter::GetRadarSpawnMaxDistanceForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnMaxDistance;
+	case 3: return RadarNight3SpawnMaxDistance;
+	case 1:
+	default: return RadarSpawnMaxDistance;
+	}
+}
+
+float ABryceCharacter::GetRadarSpawnCollisionRadiusForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnCollisionRadius;
+	case 3: return RadarNight3SpawnCollisionRadius;
+	case 1:
+	default: return RadarSpawnCollisionRadius;
+	}
+}
+
+int32 ABryceCharacter::GetRadarSpawnMaxAttemptsForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnMaxAttempts;
+	case 3: return RadarNight3SpawnMaxAttempts;
+	case 1:
+	default: return RadarSpawnMaxAttempts;
+	}
+}
+
+bool ABryceCharacter::IsJumpscareNightEnabled(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return bEnableJumpscareNight2;
+	case 3: return bEnableJumpscareNight3;
+	case 1:
+	default: return bEnableJumpscareNight1;
+	}
+}
+
+TSubclassOf<AJumpscareEnemy> ABryceCharacter::GetJumpscareEnemyClassForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareEnemyNight2Class ? JumpscareEnemyNight2Class : JumpscareEnemyClass;
+	case 3: return JumpscareEnemyNight3Class ? JumpscareEnemyNight3Class : JumpscareEnemyClass;
+	case 1:
+	default: return JumpscareEnemyClass;
+	}
+}
+
+int32 ABryceCharacter::GetJumpscareStartHourForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2StartHour24;
+	case 3: return JumpscareNight3StartHour24;
+	case 1:
+	default: return JumpscareNight1StartHour24;
+	}
+}
+
+int32 ABryceCharacter::GetJumpscareStartMinuteForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2StartMinute;
+	case 3: return JumpscareNight3StartMinute;
+	case 1:
+	default: return JumpscareNight1StartMinute;
+	}
+}
+
+float ABryceCharacter::GetJumpscareBeginApproachAfterSecondsForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2BeginApproachAfterSeconds;
+	case 3: return JumpscareNight3BeginApproachAfterSeconds;
+	case 1:
+	default: return JumpscareNight1BeginApproachAfterSeconds;
+	}
+}
+
+float ABryceCharacter::GetJumpscareFirstSpawnDelayMinMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2FirstSpawnDelayMinMinutes;
+	case 3: return JumpscareNight3FirstSpawnDelayMinMinutes;
+	case 1:
+	default: return JumpscareNight1FirstSpawnDelayMinMinutes;
+	}
+}
+
+float ABryceCharacter::GetJumpscareFirstSpawnDelayMaxMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2FirstSpawnDelayMaxMinutes;
+	case 3: return JumpscareNight3FirstSpawnDelayMaxMinutes;
+	case 1:
+	default: return JumpscareNight1FirstSpawnDelayMaxMinutes;
+	}
+}
+
+float ABryceCharacter::GetJumpscareSpawnIntervalMinMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnIntervalMinMinutes;
+	case 3: return JumpscareNight3SpawnIntervalMinMinutes;
+	case 1:
+	default: return JumpscareNight1SpawnIntervalMinMinutes;
+	}
+}
+
+float ABryceCharacter::GetJumpscareSpawnIntervalMaxMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnIntervalMaxMinutes;
+	case 3: return JumpscareNight3SpawnIntervalMaxMinutes;
+	case 1:
+	default: return JumpscareNight1SpawnIntervalMaxMinutes;
+	}
+}
+
+float ABryceCharacter::GetJumpscareSpawnMinDistanceForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnMinDistance;
+	case 3: return JumpscareNight3SpawnMinDistance;
+	case 1:
+	default: return JumpscareSpawnMinDistance;
+	}
+}
+
+float ABryceCharacter::GetJumpscareSpawnMaxDistanceForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnMaxDistance;
+	case 3: return JumpscareNight3SpawnMaxDistance;
+	case 1:
+	default: return JumpscareSpawnMaxDistance;
+	}
+}
+
+float ABryceCharacter::GetJumpscareSpawnCollisionRadiusForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnCollisionRadius;
+	case 3: return JumpscareNight3SpawnCollisionRadius;
+	case 1:
+	default: return JumpscareSpawnCollisionRadius;
+	}
+}
+
+int32 ABryceCharacter::GetJumpscareSpawnMaxAttemptsForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnMaxAttempts;
+	case 3: return JumpscareNight3SpawnMaxAttempts;
+	case 1:
+	default: return JumpscareSpawnMaxAttempts;
+	}
+}
+
+
 void ABryceCharacter::OnNightStarted(int32 NightNumber)
 {
+    CurrentNightNumber = FMath::Max(1, NightNumber);
+
     if (bIsPauseMenuOpen)
     {
         ClosePauseMenu();
@@ -1742,6 +2037,21 @@ void ABryceCharacter::ApplySanityDelta(float Delta)
     {
         SanityComponent->ApplySanityDelta(Delta);
     }
+}
+
+float ABryceCharacter::GetCurrentSanity() const
+{
+	return SanityComponent ? SanityComponent->CurrentSanity : 0.0f;
+}
+
+float ABryceCharacter::GetMaxSanity() const
+{
+	return SanityComponent ? SanityComponent->MaxSanity : 0.0f;
+}
+
+float ABryceCharacter::GetSanityFraction() const
+{
+	return SanityComponent ? SanityComponent->GetSanityFraction() : 0.0f;
 }
 
 bool ABryceCharacter::IsSanityDepleted() const

@@ -21,21 +21,20 @@ class POC_API UNightScenarioBase : public UObject
 	GENERATED_BODY()
 
 public:
-	/** Called by the NightFlowSubsystem once the night world + player are ready. */
-	virtual void InitializeScenario(UWorld* InWorld, ABryceCharacter* InPlayer, UElapsedTimeCounter* InTimeCounter);
-
-	/** Begin the night (bind delegates, start timers, etc.). */
+	virtual void InitializeScenario(UWorld* InWorld, ABryceCharacter* InPlayer, UElapsedTimeCounter* InTimeCounter, int32 InNightNumber);
+	
 	virtual void StartScenario() PURE_VIRTUAL(UNightScenarioBase::StartScenario, );
 
-	/** End the night (clear timers, unbind delegates, destroy spawned actors, etc.). */
 	virtual void ShutdownScenario();
 
 	ABryceCharacter* GetPlayer() const { return Player.Get(); }
 	UWorld* GetWorldSafe() const { return World.Get(); }
 	UElapsedTimeCounter* GetTimeCounter() const { return TimeCounter.Get(); }
+	int32 GetScenarioNightNumber() const { return ScenarioNightNumber; }
 
 protected:
 	TWeakObjectPtr<UWorld> World;
 	TWeakObjectPtr<ABryceCharacter> Player;
 	TWeakObjectPtr<UElapsedTimeCounter> TimeCounter;
+	int32 ScenarioNightNumber = 1;
 };
