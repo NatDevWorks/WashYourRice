@@ -397,6 +397,11 @@ void ABryceCharacter::CrosshairOn()
 
 void ABryceCharacter::SetComputerUIOpen(bool bOpen)
 {
+	if (GameNotificationInstance)
+	{
+		GameNotificationInstance->SetBottomCenterUsesBlackBackground(bOpen);
+	}
+
     if (bOpen)
     {
         ComputerUI.Open();

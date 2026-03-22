@@ -106,9 +106,19 @@ void UGameNotificationWidget::SetLayout(EGameNotificationLayout Layout)
 	ApplyLayout(Layout);
 }
 
+void UGameNotificationWidget::SetBottomCenterUsesBlackBackground(bool bUseBlackBackground)
+{
+	bBottomCenterUsesBlackBackground = bUseBlackBackground;
+	if (ActiveLayout == EGameNotificationLayout::BottomCenter)
+	{
+		ApplyLayout(ActiveLayout);
+	}
+}
+
 void UGameNotificationWidget::ApplyLayout(EGameNotificationLayout Layout)
 {
 	if (!NotificationSlot || !BackgroundBorder) return;
+	ActiveLayout = Layout;
 
 	switch (Layout)
 	{
@@ -118,7 +128,10 @@ void UGameNotificationWidget::ApplyLayout(EGameNotificationLayout Layout)
 		NotificationSlot->SetAlignment(FVector2D(0.5f, 1.f));
 		NotificationSlot->SetPosition(FVector2D(0.f, -100.f));
 		NotificationSlot->SetSize(FVector2D(0.f, 80.f));
-		BackgroundBorder->SetBrush(FSlateColorBrush(FLinearColor(0.f, 0.f, 0.f, 0.f)));
+		BackgroundBorder->SetBrush(FSlateColorBrush(
+			bBottomCenterUsesBlackBackground
+				? FLinearColor(0.f, 0.f, 0.f, 0.85f)
+				: FLinearColor(0.f, 0.f, 0.f, 0.f)));
 		if (MessageText)
 		{
 			MessageText->SetJustification(ETextJustify::Center);
