@@ -128,7 +128,7 @@ TSharedRef<SWidget> UComputerWidget::RebuildWidget()
 	BuildNotepadPanel();
 
     TutorialOverlayBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialOverlayBorder"));
-    TutorialOverlayBorder->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.f));
+    TutorialOverlayBorder->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.85f));
     TutorialOverlayBorder->SetPadding(FMargin(30.f, 15.f));
     TutorialOverlayText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TutorialOverlayText"));
     {
