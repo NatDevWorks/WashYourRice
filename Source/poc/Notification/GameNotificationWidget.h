@@ -52,6 +52,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Notification")
 	void SetLayout(EGameNotificationLayout Layout);
 
+	UFUNCTION(BlueprintCallable, Category = "Notification")
+	void SetBottomCenterUsesBlackBackground(bool bUseBlackBackground);
+
 	void TextBuffer();
 
 protected:
@@ -82,6 +85,8 @@ private:
 
 	TArray<FPendingNotification> NotificationQueue;
 	bool bIsCurrentlyShowing = false;
+	bool bBottomCenterUsesBlackBackground = false;
+	EGameNotificationLayout ActiveLayout = EGameNotificationLayout::BottomCenter;
 
 	void ShowImmediate(const FText& InText, float DisplayDuration, EGameNotificationLayout Layout);
 	void AdvanceQueue();

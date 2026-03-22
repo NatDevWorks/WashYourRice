@@ -431,6 +431,7 @@ protected:
     UPROPERTY(EditAnywhere, Category="Camera|Tuning") float PitchInterpSpeed = 6.f;
     UPROPERTY(EditAnywhere, Category="Camera|Tuning") float IdlePitch        = 0.f;
     UPROPERTY(EditAnywhere, Category="Camera|Tuning") float RunningPitch     = -12.f;
+    UPROPERTY(EditAnywhere, Category="Camera|Tuning", meta=(ClampMin="-89.0", ClampMax="89.0")) float RestingPitch = 80.f;
     UPROPERTY(EditAnywhere, Category="Camera|Tuning") float BasePitchInterpSpeed = 8.f;
 
     float BaseYawDeg = 0.f;

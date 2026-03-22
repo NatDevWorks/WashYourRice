@@ -433,6 +433,7 @@ void UTutorialSequence::EndBinaryEncounterAndPromptComputer()
 	}
 	TutorialRadarEnemy = nullptr;
 
+	Owner->SetFacingYaw(Owner->TutorialEndYaw);
 	Owner->DimWorldLights(6.6666665f);
 	ShowTutorialPrompt(FText::FromString(TEXT("Go to the computer and press E.")), 0.f);
 }

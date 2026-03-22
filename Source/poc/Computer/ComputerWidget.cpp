@@ -128,7 +128,7 @@ TSharedRef<SWidget> UComputerWidget::RebuildWidget()
 	BuildNotepadPanel();
 
     TutorialOverlayBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialOverlayBorder"));
-    TutorialOverlayBorder->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.f));
+    TutorialOverlayBorder->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.85f));
     TutorialOverlayBorder->SetPadding(FMargin(30.f, 15.f));
     TutorialOverlayText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TutorialOverlayText"));
     {
@@ -246,7 +246,22 @@ void UComputerWidget::UpdateResponsiveLayout(bool bForce)
 	float NotepadWidth = 430.0f;
 	float NotepadHeight = 420.0f;
 
-	if (!bEditorActive)
+	if (bIsTutorialMode)
+	{
+		EditorWidth = FMath::Max(500.0f, FMath::Min(1000.0f, ViewW - (Pad * 2.0f)));
+		EditorHeight = FMath::Max(420.0f, FMath::Min(700.0f, ViewH - (Pad * 2.0f)));
+
+		EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		EditorCanvasSlot->SetPosition(FVector2D(0.0f, 0.0f));
+		EditorCanvasSlot->SetSize(FVector2D(EditorWidth, EditorHeight));
+
+		NotepadCanvasSlot->SetAnchors(FAnchors(1.0f, 0.0f, 1.0f, 0.0f));
+		NotepadCanvasSlot->SetAlignment(FVector2D(1.0f, 0.0f));
+		NotepadCanvasSlot->SetPosition(FVector2D(-Pad, Pad + 40.0f));
+		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
+	}
+	else if (!bEditorActive)
 	{
 		EditorWidth = FMath::Clamp(ViewW * 0.60f, 700.0f, 1000.0f);
 		EditorHeight = FMath::Clamp(ViewH * 0.72f, 500.0f, 720.0f);
@@ -314,6 +329,11 @@ void UComputerWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
+	{
+		bIsTutorialMode = Bryce->IsTutorialActive();
+	}
+
 	// Runtime-only progress
 	if (UGameInstance* GI = GetGameInstance())
 	{
@@ -326,6 +346,11 @@ void UComputerWidget::NativeConstruct()
 	}
 	EnsureBinaryCodeArrayInitialized();
 	CurrentProgress = FMath::Clamp<int32>(CurrentProgress, 1, AllPuzzlesCompleteProgressValue);	// Defaults to SumCpp
+
+	if (NotepadSizeBox)
+	{
+		NotepadSizeBox->SetVisibility(bIsTutorialMode ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	}
 	
 	// On Editor
 	if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
@@ -358,23 +383,19 @@ void UComputerWidget::NativeConstruct()
 		ShowHome();
 	}
 
-    if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
-    {
-        bIsTutorialMode = Bryce->IsTutorialActive();
-        if (bIsTutorialMode)
-        {
-            ShowTutorialOverlay(TEXT("Complete the puzzle"));
+	if (bIsTutorialMode)
+	{
+		ShowTutorialOverlay(TEXT("Complete the puzzle"));
 
-            if (NightObjectivePrompt)
-                NightObjectivePrompt->SetVisibility(ESlateVisibility::Collapsed);
-            if (NightObjectiveInput)
-                NightObjectiveInput->SetVisibility(ESlateVisibility::Collapsed);
-            if (NightObjectiveFeedback)
-                NightObjectiveFeedback->SetVisibility(ESlateVisibility::Collapsed);
-            if (NightObjectiveCompletionText)
-                NightObjectiveCompletionText->SetVisibility(ESlateVisibility::Collapsed);
-        }
-    }
+		if (NightObjectivePrompt)
+			NightObjectivePrompt->SetVisibility(ESlateVisibility::Collapsed);
+		if (NightObjectiveInput)
+			NightObjectiveInput->SetVisibility(ESlateVisibility::Collapsed);
+		if (NightObjectiveFeedback)
+			NightObjectiveFeedback->SetVisibility(ESlateVisibility::Collapsed);
+		if (NightObjectiveCompletionText)
+			NightObjectiveCompletionText->SetVisibility(ESlateVisibility::Collapsed);
+	}
 
     if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Purple, TEXT("ComputerWidget: constructed"));
 	UpdateResponsiveLayout(true);
@@ -826,7 +847,7 @@ void UComputerWidget::PopulateHomeButtons()
 		FString Name = GetFileName(File);
 		if (Name.IsEmpty()) continue;
 		const bool bCompleted = (i < CurrentProgress);
-		const FString Bin = bCompleted ? EnsureBinaryCodeForFile(File) : FString();
+		const FString Bin = (bCompleted && !bIsTutorialMode) ? EnsureBinaryCodeForFile(File) : FString();
 
 		UFileButtonWidget* FileButton = CreateWidget<UFileButtonWidget>(this, UFileButtonWidget::StaticClass());
 		FileButton->Setup(File, this, Bin);
@@ -957,7 +978,12 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
     // Clear previous answer boxes and feedback
     AnswerBoxes.Empty();
     if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
-    if (CodeScroll) { CodeScroll->ClearChildren(); }
+	if (CodeScroll)
+	{
+		CodeScroll->ClearChildren();
+		const bool bSinglePaneTutorialFile = bIsTutorialMode && FileToShow == EComputerFile::SumCpp;
+		CodeScroll->SetScrollBarVisibility(bSinglePaneTutorialFile ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	}
     
 	// Create vertical box for code lines
 	UVerticalBox* CodeVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CodeVBox"));

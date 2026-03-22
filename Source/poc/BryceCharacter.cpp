@@ -397,6 +397,11 @@ void ABryceCharacter::CrosshairOn()
 
 void ABryceCharacter::SetComputerUIOpen(bool bOpen)
 {
+	if (GameNotificationInstance)
+	{
+		GameNotificationInstance->SetBottomCenterUsesBlackBackground(bOpen);
+	}
+
     if (bOpen)
     {
         ComputerUI.Open();
@@ -975,25 +980,40 @@ void ABryceCharacter::UpdateRotations(float DT)
     AController* C = GetController();
     if (!C) return;
 
-    LookYawOffset   = TargetLookYaw;
-    LookPitchOffset = TargetLookPitch;
-
-    float TargetBase = bMoving ? RunningPitch : IdlePitch;
-    CurrentBasePitch = FMath::FInterpTo(CurrentBasePitch, TargetBase, DT, BasePitchInterpSpeed);
-
     const FRotator Current = C->GetControlRotation();
     float DesiredYaw = Current.Yaw;
-    const float TargetPitch = CurrentBasePitch + LookPitchOffset;
+    float TargetPitch = Current.Pitch;
 
-    if (bMoving)
+    if (bIsResting)
     {
-        DesiredYaw = TravelYawDeg + LookYawOffset; // face travel direction during move
+        LookYawOffset = 0.f;
+        LookPitchOffset = 0.f;
+        TargetLookYaw = 0.f;
+        TargetLookPitch = 0.f;
+
+        CurrentBasePitch = FMath::FInterpTo(CurrentBasePitch, RestingPitch, DT, BasePitchInterpSpeed);
+        DesiredYaw = BaseYawDeg;
+        TargetPitch = CurrentBasePitch;
     }
     else
     {
-        float KeyYaw = BaseYawDeg;
-        ComputeDesiredYawFromKeys(KeyYaw);
-        DesiredYaw = KeyYaw + LookYawOffset;
+        LookYawOffset   = TargetLookYaw;
+        LookPitchOffset = TargetLookPitch;
+
+        const float TargetBase = bMoving ? RunningPitch : IdlePitch;
+        CurrentBasePitch = FMath::FInterpTo(CurrentBasePitch, TargetBase, DT, BasePitchInterpSpeed);
+        TargetPitch = CurrentBasePitch + LookPitchOffset;
+
+        if (bMoving)
+        {
+            DesiredYaw = TravelYawDeg + LookYawOffset; // face travel direction during move
+        }
+        else
+        {
+            float KeyYaw = BaseYawDeg;
+            ComputeDesiredYawFromKeys(KeyYaw);
+            DesiredYaw = KeyYaw + LookYawOffset;
+        }
     }
 
     FRotator Target(TargetPitch, DesiredYaw, 0.f);
@@ -1804,6 +1824,7 @@ void ABryceCharacter::Tick(float DT)
 void ABryceCharacter::OnTurn(float AxisValue)
 {
     if (FMath::IsNearlyZero(AxisValue)) return;
+    if (bIsResting) return;
     if (TutorialSequence && TutorialSequence->IsFullyLocked()) return;
     TargetLookYaw = FMath::Clamp(TargetLookYaw + AxisValue * LookSensitivityYaw,
                                  -MaxLookYawOffsetDeg, +MaxLookYawOffsetDeg);
@@ -1812,6 +1833,7 @@ void ABryceCharacter::OnTurn(float AxisValue)
 void ABryceCharacter::OnLookUp(float AxisValue)
 {
     if (FMath::IsNearlyZero(AxisValue)) return;
+    if (bIsResting) return;
     if (TutorialSequence && TutorialSequence->IsFullyLocked()) return;
     TargetLookPitch = FMath::Clamp(
         TargetLookPitch + (-AxisValue) * LookSensitivityPitch,
@@ -2084,9 +2106,20 @@ void ABryceCharacter::BeginResting(float MinRecoverPerSecond, float MaxRecoverPe
 	bMoving = false;
 	bW = bA = bS = bD = false;
 	PendingPickup = nullptr;
+	TargetLookYaw = 0.f;
+	TargetLookPitch = 0.f;
+	LookYawOffset = 0.f;
+	LookPitchOffset = 0.f;
 
 	bIsResting = true;
 	bIsInvulnerable = true;
+
+	if (AController* C = GetController())
+	{
+		BaseYawDeg = C->GetControlRotation().Yaw;
+		CurrentBasePitch = RestingPitch;
+		C->SetControlRotation(FRotator(RestingPitch, BaseYawDeg, 0.f));
+	}
 
 	SanityComponent->SetRestingActive(true, MinRecoverPerSecond, MaxRecoverPerSecond, TickIntervalSeconds);
 	
@@ -2106,6 +2139,16 @@ void ABryceCharacter::EndResting()
 
 	bIsResting = false;
 	bIsInvulnerable = false;
+	TargetLookYaw = 0.f;
+	TargetLookPitch = 0.f;
+	LookYawOffset = 0.f;
+	LookPitchOffset = 0.f;
+	CurrentBasePitch = IdlePitch;
+
+	if (AController* C = GetController())
+	{
+		C->SetControlRotation(FRotator(IdlePitch, BaseYawDeg, 0.f));
+	}
 
 	if (SanityComponent)
 	{
