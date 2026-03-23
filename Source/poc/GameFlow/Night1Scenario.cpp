@@ -1,4 +1,5 @@
 #include "poc/GameFlow/Night1Scenario.h"
+#include "poc/GameFlow/NightFlowSubsystem.h"
 
 #include "poc/BryceCharacter.h"
 #include "poc/ElapsedTimeCounter.h"
@@ -8,6 +9,7 @@
 #include "CollisionShape.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/World.h"
+#include "Engine/GameInstance.h"
 #include "TimerManager.h"
 
 void UNight1Scenario::StartScenario()
@@ -37,6 +39,35 @@ void UNight1Scenario::StartScenario()
 	BindResting();
 
 	UE_LOG(LogTemp, Log, TEXT("[Night1Scenario] Started"));
+}
+
+float GetDifficultySpawnScale(UWorld* World)
+{
+	if (!World)
+	{
+		return 1.0f;
+	}
+
+	if (UGameInstance* GI = World->GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			switch (Flow->GetActiveDifficulty())
+			{
+			case EGameDifficulty::Easy:
+				return 1.25f;
+
+			case EGameDifficulty::Hard:
+				return 0.75f;
+
+			case EGameDifficulty::Normal:
+			default:
+				return 1.0f;
+			}
+		}
+	}
+
+	return 1.0f;
 }
 
 void UNight1Scenario::ShutdownScenario()
@@ -177,7 +208,11 @@ void UNight1Scenario::ScheduleNextRadarSpawn(bool bFirst)
 
 	const float MinMinutes = bFirst ? LocalPlayer->GetRadarNight1FirstSpawnDelayMinMinutes() : LocalPlayer->GetRadarNight1SpawnIntervalMinMinutes();
 	const float MaxMinutes = bFirst ? LocalPlayer->GetRadarNight1FirstSpawnDelayMaxMinutes() : LocalPlayer->GetRadarNight1SpawnIntervalMaxMinutes();
-	const float DelayMinutes = FMath::FRandRange(FMath::Max(0.f, MinMinutes), FMath::Max(MinMinutes, MaxMinutes));
+	
+	const float DifficultyScale = GetDifficultySpawnScale(LocalWorld);
+	const float ScaledMinMinutes = FMath::Max(0.f, MinMinutes) * DifficultyScale;
+	const float ScaledMaxMinutes = FMath::Max(MinMinutes, MaxMinutes) * DifficultyScale;
+	const float DelayMinutes = FMath::FRandRange(ScaledMinMinutes, FMath::Max(ScaledMinMinutes, ScaledMaxMinutes));
 
 	float DelaySeconds = DelayMinutes * 60.f;
 	if (Counter)
@@ -214,7 +249,11 @@ void UNight1Scenario::ScheduleNextJumpscareSpawn(bool bFirst)
 
 	const float MinMinutes = bFirst ? LocalPlayer->GetJumpscareNight1FirstSpawnDelayMinMinutes() : LocalPlayer->GetJumpscareNight1SpawnIntervalMinMinutes();
 	const float MaxMinutes = bFirst ? LocalPlayer->GetJumpscareNight1FirstSpawnDelayMaxMinutes() : LocalPlayer->GetJumpscareNight1SpawnIntervalMaxMinutes();
-	const float DelayMinutes = FMath::FRandRange(FMath::Max(0.f, MinMinutes), FMath::Max(MinMinutes, MaxMinutes));
+	
+	const float DifficultyScale = GetDifficultySpawnScale(LocalWorld);
+	const float ScaledMinMinutes = FMath::Max(0.f, MinMinutes) * DifficultyScale;
+	const float ScaledMaxMinutes = FMath::Max(MinMinutes, MaxMinutes) * DifficultyScale;
+	const float DelayMinutes = FMath::FRandRange(ScaledMinMinutes, FMath::Max(ScaledMinMinutes, ScaledMaxMinutes));
 
 	float DelaySeconds = DelayMinutes * 60.f;
 	if (Counter)
