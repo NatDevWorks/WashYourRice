@@ -107,6 +107,9 @@ void AJumpscareEnemy::Tick(float DeltaSeconds)
 
 	const FVector PlayerLoc = PlayerChar->GetActorLocation();
 	FVector ToPlayer = PlayerLoc - GetActorLocation();
+
+	ToPlayer.Z = 0.0f;
+
 	const float Dist = ToPlayer.Size();
 
 	if (Dist <= FMath::Max(0.f, TriggerDistance))
@@ -121,8 +124,8 @@ void AJumpscareEnemy::Tick(float DeltaSeconds)
 	}
 	const float Step = FMath::Max(0.f, ApproachSpeed) * DeltaSeconds;
 	const FVector NewLoc = GetActorLocation() + ToPlayer * Step;
-	SetActorLocation(NewLoc, true);
-
+	
+	SetActorLocation(NewLoc, false);
 	if (bKeepFacingPlayerWhileApproaching)
 	{
 		FacePlayerNow();
@@ -186,8 +189,9 @@ void AJumpscareEnemy::TriggerJumpscare()
 
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
-		// drop sanity straight to 0
-		Bryce->ApplySanityDelta(-999999.f);
+		const float MaxSanity = FMath::Max(0.0f, Bryce->GetMaxSanity());
+		const float SanityDrain = FMath::Max(0.0f, JumpscareSanityDrainFraction) * MaxSanity;
+		Bryce->ApplySanityDelta(-SanityDrain);
 		Bryce->ShowJumpscare(JumpscareText, JumpscareDisplaySeconds);
 	}
 

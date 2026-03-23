@@ -9,7 +9,7 @@ enum class EComputerFile : uint8
     None UMETA(DisplayName="None"),
     SumCpp UMETA(DisplayName="sum.cpp"),
     FibCpp UMETA(DisplayName="fib.cpp"),
-    FactCpp UMETA(DisplayName="fact.cpp"),
+    SeventeenC UMETA(DisplayName="Seventeen.c"),
     PrimeCpp UMETA(DisplayName="prime.cpp"),
     SlideCpp UMETA(DisplayName="slide.cpp")
 };

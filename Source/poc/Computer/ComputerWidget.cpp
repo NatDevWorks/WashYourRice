@@ -28,6 +28,10 @@
 #include "poc/BryceCharacter.h"
 #include "ComputerProgressSubsystem.h"
 #include "poc/GameFlow/NightFlowSubsystem.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "Engine/Texture2D.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Styling/SlateBrush.h"
 #include "InputCoreTypes.h"
 
 static const int32 Z_OVERLAY = 100;
@@ -42,6 +46,23 @@ UComputerWidget::UComputerWidget(const FObjectInitializer& ObjectInitializer)
     ColorLight = Hex(TEXT("f1f1f1"));
     ColorAccent = Hex(TEXT("f0b8b8"));
 	ColorAnswerBoxText = Hex(TEXT("000000")); // The color for the answer input box text
+	
+    if (!BackgroundTexture)
+    {
+        static ConstructorHelpers::FObjectFinder<UTexture2D> DesktopTex(TEXT("/Game/Images/desktop3.desktop3"));
+        if (DesktopTex.Succeeded())
+        {
+            BackgroundTexture = DesktopTex.Object;
+        }
+        else
+        {
+            static ConstructorHelpers::FObjectFinder<UTexture2D> DesktopTexAlt(TEXT("/Game/Images/desktop3"));
+            if (DesktopTexAlt.Succeeded())
+            {
+                BackgroundTexture = DesktopTexAlt.Object;
+            }
+        }
+    }
 }
 
 FLinearColor UComputerWidget::Hex(const FString& HexStr)
@@ -64,7 +85,34 @@ TSharedRef<SWidget> UComputerWidget::RebuildWidget()
         UCanvasPanelSlot* CanvasSlot = RootCanvas->AddChildToCanvas(BackgroundImage);
         CanvasSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
         CanvasSlot->SetOffsets(FMargin(0.f));
-        BackgroundImage->SetColorAndOpacity(FLinearColor(ColorBg.R, ColorBg.G, ColorBg.B, 1.0f));
+        UTexture2D* ResolvedBg = BackgroundTexture;
+        // If a BP didn't set the background texture, use the default one.
+        // BackgroundTexture is a UPROPERTY, so it stays GC-safe while the widget exists.
+        if (!IsValid(ResolvedBg))
+        {
+            ResolvedBg = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/desktop3.desktop3"));
+            if (!ResolvedBg)
+            {
+                ResolvedBg = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/desktop3"));
+            }
+            if (ResolvedBg && !BackgroundTexture)
+            {
+                BackgroundTexture = ResolvedBg; // keep a strong reference for this instance
+            }
+        }
+        if (ResolvedBg)
+        {
+            BackgroundImage->SetBrushFromTexture(ResolvedBg, true);
+            // Force no tint so the image shows as-is (avoids green/color shift from style or brush default).
+            FSlateBrush Brush = BackgroundImage->GetBrush();
+            Brush.TintColor = FSlateColor(FLinearColor::White);
+            BackgroundImage->SetBrush(Brush);
+            BackgroundImage->SetColorAndOpacity(FLinearColor::White);
+        }
+        else
+        {
+            BackgroundImage->SetColorAndOpacity(FLinearColor(ColorBg.R, ColorBg.G, ColorBg.B, 1.0f));
+        }
     }
 
     ScreenSwitcher = WidgetTree->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(), TEXT("ScreenSwitcher"));
@@ -77,13 +125,214 @@ TSharedRef<SWidget> UComputerWidget::RebuildWidget()
 
     BuildHomeScreen();
     BuildEditorScreen();
+	BuildNotepadPanel();
+
+    TutorialOverlayBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialOverlayBorder"));
+    TutorialOverlayBorder->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.85f));
+    TutorialOverlayBorder->SetPadding(FMargin(30.f, 15.f));
+    TutorialOverlayText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TutorialOverlayText"));
+    {
+        FSlateFontInfo Font = TutorialOverlayText->GetFont();
+        Font.Size = 32;
+        TutorialOverlayText->SetFont(Font);
+        TutorialOverlayText->SetColorAndOpacity(FLinearColor::White);
+        TutorialOverlayText->SetJustification(ETextJustify::Center);
+    }
+    TutorialOverlayBorder->SetContent(TutorialOverlayText);
+    {
+        UCanvasPanelSlot* OverlaySlot = RootCanvas->AddChildToCanvas(TutorialOverlayBorder);
+        OverlaySlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
+        OverlaySlot->SetAlignment(FVector2D(0.5f, 1.f));
+        OverlaySlot->SetPosition(FVector2D(0.f, -5.f));
+        OverlaySlot->SetAutoSize(true);
+        OverlaySlot->SetZOrder(Z_OVERLAY + 1);
+    }
+    TutorialOverlayBorder->SetVisibility(ESlateVisibility::Collapsed);
 
     return Super::RebuildWidget();
+}
+
+void UComputerWidget::BuildNotepadPanel()
+{
+
+	NotepadSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("NotepadSizeBox"));
+	NotepadSizeBox->SetWidthOverride(430.f);
+	NotepadSizeBox->SetHeightOverride(420.f);
+
+	NotepadBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("NotepadBorder"));
+	NotepadBorder->SetBrushColor(FLinearColor(0.65f, 0.65f, 0.65f, 0.88f));
+	NotepadBorder->SetPadding(FMargin(16.f));
+	NotepadBorder->SetVisibility(ESlateVisibility::Visible);
+	NotepadSizeBox->AddChild(NotepadBorder);
+
+	UVerticalBox* VBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("NotepadVBox"));
+	NotepadBorder->SetContent(VBox);
+
+	NotepadTitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NotepadTitle"));
+	NotepadTitleText->SetText(FText::FromString(TEXT("Notepad")));
+	{
+		FSlateFontInfo Font = NotepadTitleText->GetFont();
+		Font.Size = 28;
+		NotepadTitleText->SetFont(Font);
+	}
+	NotepadTitleText->SetColorAndOpacity(FLinearColor(0.1f, 0.1f, 0.1f, 1.f));
+	NotepadTitleText->SetJustification(ETextJustify::Left);
+	{
+		UVerticalBoxSlot* TitleSlot = VBox->AddChildToVerticalBox(NotepadTitleText);
+		TitleSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
+		TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+	}
+
+	NotepadBodyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NotepadBody"));
+	NotepadBodyText->SetText(FText::FromString(
+		TEXT("If you're seeing this, that means you were caught up in these stupid tests too... "
+			"You have to be careful if you want to get through the night. "
+			"Enemies will start to come after you eventually. "
+			"I heard they're scared of having lights held at them... "
+			"Maybe one of these puzzles will give you something for a flashlight? "
+			"If you get a working one, try pressing F to toggle it.")));
+	NotepadBodyText->SetAutoWrapText(true);
+	NotepadBodyText->SetWrapTextAt(380.f);
+	{
+		FSlateFontInfo Font = NotepadBodyText->GetFont();
+		Font.Size = 18;
+		NotepadBodyText->SetFont(Font);
+	}
+	NotepadBodyText->SetColorAndOpacity(FLinearColor(0.1f, 0.1f, 0.1f, 1.f));
+	NotepadBodyText->SetJustification(ETextJustify::Left);
+	{
+		UVerticalBoxSlot* BodySlot  = VBox->AddChildToVerticalBox(NotepadBodyText);
+		BodySlot->SetPadding(FMargin(0.f));
+		BodySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+
+	// Add to root canvas, anchored to the right side.
+	if (RootCanvas)
+	{
+		NotepadCanvasSlot = RootCanvas->AddChildToCanvas(NotepadSizeBox);
+		NotepadCanvasSlot->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
+		NotepadCanvasSlot->SetAlignment(FVector2D(1.f, 0.f));
+		NotepadCanvasSlot->SetPosition(FVector2D(-20.f, 80.f));
+		NotepadCanvasSlot->SetSize(FVector2D(430.f, 420.f));
+		NotepadCanvasSlot->SetZOrder(5);
+	}
+}
+
+void UComputerWidget::UpdateResponsiveLayout(bool bForce)
+{
+	if (!EditorSizeBox || !EditorCanvasSlot || !NotepadSizeBox || !NotepadCanvasSlot)
+	{
+		return;
+	}
+
+	const FVector2D ViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
+	if (!bForce && ViewportSize.Equals(LastViewportSize, 1.0f))
+	{
+		return;
+	}
+
+	LastViewportSize = ViewportSize;
+
+	const float ViewW = FMath::Max(1.0f, ViewportSize.X);
+	const float ViewH = FMath::Max(1.0f, ViewportSize.Y);
+	const bool bEditorActive = ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == EditorScreen;
+	const bool bUseWideLayout = ViewW >= 1500.0f;
+
+	const float Gap = FMath::Clamp(ViewW * 0.018f, 12.0f, 28.0f);
+	const float Pad = FMath::Clamp(ViewW * 0.015f, 10.0f, 24.0f);
+
+	float EditorWidth = 1000.0f;
+	float EditorHeight = 700.0f;
+	float NotepadWidth = 430.0f;
+	float NotepadHeight = 420.0f;
+
+	if (bIsTutorialMode)
+	{
+		EditorWidth = FMath::Max(500.0f, FMath::Min(1000.0f, ViewW - (Pad * 2.0f)));
+		EditorHeight = FMath::Max(420.0f, FMath::Min(700.0f, ViewH - (Pad * 2.0f)));
+
+		EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		EditorCanvasSlot->SetPosition(FVector2D(0.0f, 0.0f));
+		EditorCanvasSlot->SetSize(FVector2D(EditorWidth, EditorHeight));
+
+		NotepadCanvasSlot->SetAnchors(FAnchors(1.0f, 0.0f, 1.0f, 0.0f));
+		NotepadCanvasSlot->SetAlignment(FVector2D(1.0f, 0.0f));
+		NotepadCanvasSlot->SetPosition(FVector2D(-Pad, Pad + 40.0f));
+		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
+	}
+	else if (!bEditorActive)
+	{
+		EditorWidth = FMath::Clamp(ViewW * 0.60f, 700.0f, 1000.0f);
+		EditorHeight = FMath::Clamp(ViewH * 0.72f, 500.0f, 720.0f);
+		NotepadWidth = FMath::Clamp(ViewW * 0.25f, 260.0f, 430.0f);
+		NotepadHeight = FMath::Clamp(ViewH * 0.42f, 200.0f, 420.0f);
+
+		EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		EditorCanvasSlot->SetPosition(FVector2D(0.0f, 0.0f));
+		EditorCanvasSlot->SetSize(FVector2D(EditorWidth, EditorHeight));
+
+		NotepadCanvasSlot->SetAnchors(FAnchors(1.0f, 0.0f, 1.0f, 0.0f));
+		NotepadCanvasSlot->SetAlignment(FVector2D(1.0f, 0.0f));
+		NotepadCanvasSlot->SetPosition(FVector2D(-Pad, Pad + 40.0f));
+		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
+	}
+	else if (bUseWideLayout)
+	{
+		EditorWidth = FMath::Clamp(ViewW * 0.58f, 760.0f, 1000.0f);
+		EditorHeight = FMath::Clamp(ViewH * 0.72f, 500.0f, 720.0f);
+		NotepadWidth = FMath::Clamp(ViewW * 0.24f, 300.0f, 430.0f);
+		NotepadHeight = FMath::Clamp(ViewH * 0.52f, 260.0f, 420.0f);
+
+		EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		EditorCanvasSlot->SetPosition(FVector2D(-(NotepadWidth + Gap) * 0.5f, 0.0f));
+		EditorCanvasSlot->SetSize(FVector2D(EditorWidth, EditorHeight));
+
+		NotepadCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		NotepadCanvasSlot->SetAlignment(FVector2D(0.0f, 0.5f));
+		NotepadCanvasSlot->SetPosition(FVector2D((EditorWidth * 0.5f) + (Gap * 0.5f), 0.0f));
+		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
+	}
+	else
+	{
+		EditorWidth = FMath::Clamp(ViewW - (Pad * 2.0f), 620.0f, 980.0f);
+		NotepadWidth = FMath::Clamp(ViewW - (Pad * 2.0f), 320.0f, 620.0f);
+		NotepadHeight = FMath::Clamp(ViewH * 0.20f, 150.0f, 220.0f);
+		const float MaxEditorHeightFromViewport = ViewH - NotepadHeight - Gap - (Pad * 2.0f);
+		EditorHeight = FMath::Clamp(MaxEditorHeightFromViewport, 320.0f, 620.0f);
+
+		EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		EditorCanvasSlot->SetPosition(FVector2D(0.0f, -((NotepadHeight + Gap) * 0.5f)));
+		EditorCanvasSlot->SetSize(FVector2D(EditorWidth, EditorHeight));
+
+		NotepadCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		NotepadCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		NotepadCanvasSlot->SetPosition(FVector2D(0.0f, (EditorHeight + Gap) * 0.5f));
+		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
+	}
+
+	EditorSizeBox->SetWidthOverride(EditorWidth);
+	EditorSizeBox->SetHeightOverride(EditorHeight);
+	NotepadSizeBox->SetWidthOverride(NotepadWidth);
+	NotepadSizeBox->SetHeightOverride(NotepadHeight);
+
+	if (NotepadBodyText)
+	{
+		NotepadBodyText->SetWrapTextAt(FMath::Max(180.0f, NotepadWidth - 48.0f));
+	}
 }
 
 void UComputerWidget::NativeConstruct()
 {
     Super::NativeConstruct();
+
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
+	{
+		bIsTutorialMode = Bryce->IsTutorialActive();
+	}
 
 	// Runtime-only progress
 	if (UGameInstance* GI = GetGameInstance())
@@ -97,6 +346,11 @@ void UComputerWidget::NativeConstruct()
 	}
 	EnsureBinaryCodeArrayInitialized();
 	CurrentProgress = FMath::Clamp<int32>(CurrentProgress, 1, AllPuzzlesCompleteProgressValue);	// Defaults to SumCpp
+
+	if (NotepadSizeBox)
+	{
+		NotepadSizeBox->SetVisibility(bIsTutorialMode ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	}
 	
 	// On Editor
 	if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
@@ -129,12 +383,28 @@ void UComputerWidget::NativeConstruct()
 		ShowHome();
 	}
 
+	if (bIsTutorialMode)
+	{
+		ShowTutorialOverlay(TEXT("Complete the puzzle"));
+
+		if (NightObjectivePrompt)
+			NightObjectivePrompt->SetVisibility(ESlateVisibility::Collapsed);
+		if (NightObjectiveInput)
+			NightObjectiveInput->SetVisibility(ESlateVisibility::Collapsed);
+		if (NightObjectiveFeedback)
+			NightObjectiveFeedback->SetVisibility(ESlateVisibility::Collapsed);
+		if (NightObjectiveCompletionText)
+			NightObjectiveCompletionText->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
     if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Purple, TEXT("ComputerWidget: constructed"));
+	UpdateResponsiveLayout(true);
 }
 
 void UComputerWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	UpdateResponsiveLayout();
 
 	if (!bMazeModeActive || !MazeRenderText)
 	{
@@ -245,35 +515,35 @@ void UComputerWidget::BuildHomeScreen()
 	UCanvasPanelSlot* BarSlot = HomeScreen->AddChildToCanvas(BottomBar);
 	BarSlot->SetAnchors(FAnchors(0.f, 1.f, 0.f, 1.f));
 	BarSlot->SetAlignment(FVector2D(0.f, 1.f));
-	BarSlot->SetPosition(FVector2D(20.f, -20.f));
-	BarSlot->SetSize(FVector2D(400.f, 80.f));
+	BarSlot->SetPosition(FVector2D(150.f, -5.f));
+	BarSlot->SetSize(FVector2D(150.f, 70.f));
 
 	// ShutDownButton
 	ShutDownButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ShutDownButton"));
 	UHorizontalBoxSlot* ShutSlot = BottomBar->AddChildToHorizontalBox(ShutDownButton);
 	ShutSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	ShutDownButton->SetBackgroundColor(ColorAccent);
+	ShutDownButton->SetBackgroundColor(FLinearColor(0xb1 / 255.f, 0x9b / 255.f, 0x37 / 255.f, 0.0f));
 	UTextBlock* ShutLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ShutLabel"));
-	ShutLabel->SetText(FText::FromString(TEXT("Shut Down")));
-	FSlateFontInfo ShutFont = ShutLabel->GetFont(); ShutFont.Size = 24; ShutLabel->SetFont(ShutFont);
-	ShutLabel->SetColorAndOpacity(ColorLight);
+	ShutLabel->SetText(FText::FromString(TEXT(" ")));
+	FSlateFontInfo ShutFont = ShutLabel->GetFont(); ShutFont.Size = 32; ShutLabel->SetFont(ShutFont);
+	ShutLabel->SetColorAndOpacity(FSlateColor(FLinearColor(0x25 / 255.f, 0x25 / 255.f, 0x25 / 255.f, 1.f)));
 	ShutLabel->SetJustification(ETextJustify::Center);
 	ShutDownButton->AddChild(ShutLabel);
 	ShutDownButton->OnClicked.AddDynamic(this, &UComputerWidget::OnShutDownClicked);
 
-	// ResetButton
-	ResetButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ResetButton"));
-	UHorizontalBoxSlot* ResetSlot = BottomBar->AddChildToHorizontalBox(ResetButton);
-	ResetSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
-	ResetSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	ResetButton->SetBackgroundColor(ColorAccent);
-	UTextBlock* ResetLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ResetLabel"));
-	ResetLabel->SetText(FText::FromString(TEXT("Reset")));
-	FSlateFontInfo ResetFont = ResetLabel->GetFont(); ResetFont.Size = 30; ResetLabel->SetFont(ResetFont);
-	ResetLabel->SetColorAndOpacity(ColorLight);
-	ResetLabel->SetJustification(ETextJustify::Center);
-	ResetButton->AddChild(ResetLabel);
-	ResetButton->OnClicked.AddDynamic(this, &UComputerWidget::OnResetClicked);
+	// ResetButton - no longer used; kept commented for reference.
+	// ResetButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ResetButton"));
+	// UHorizontalBoxSlot* ResetSlot = BottomBar->AddChildToHorizontalBox(ResetButton);
+	// ResetSlot->SetPadding(fFMargin(10.f, 0.f, 0.f, 0.f));
+	// ResetSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	// ResetButton->SetBackgroundColor(ColorAccent);
+	// UTextBlock* ResetLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ResetLabel"));
+	// ResetLabel->SetText(FText::FromString(TEXT("Reset")));
+	// FSlateFontInfo ResetFont = ResetLabel->GetFont(); ResetFont.Size = 30; ResetLabel->SetFont(ResetFont);
+	// ResetLabel->SetColorAndOpacity(ColorLight);
+	// ResetLabel->SetJustification(ETextJustify::Center);
+	// ResetButton->AddChild(ResetLabel);
+	// ResetButton->OnClicked.AddDynamic(this, &UComputerWidget::OnResetClicked);
 
 	// Progress Text
 	ProgressText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ProgressText"));
@@ -370,6 +640,15 @@ void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::
 		return;
 	}
 
+	int32 ActiveNightNumber = 1;
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			ActiveNightNumber = FMath::Max(1, Flow->GetActiveNightNumber());
+		}
+	}
+
 	FString Input = Text.ToString();
 	Input = Input.TrimStartAndEnd();
 	Input.ReplaceInline(TEXT(" "), TEXT(""));
@@ -386,8 +665,8 @@ void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::
 
 	if (Input.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
 	{
-		UpdateNightObjectiveFeedback(TEXT("BYPASS accepted. Night 1 completed! Returning to title..."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
-		ShowNightObjectiveCompletionBanner(TEXT("NIGHT 1 COMPLETE"));
+		UpdateNightObjectiveFeedback(FString::Printf(TEXT("BYPASS accepted. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+		ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
 		CompleteNightFromComputerObjective();
 		return;
 	}
@@ -413,8 +692,8 @@ void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::
 
 	if (Input.Equals(Expected, ESearchCase::CaseSensitive))
 	{
-		UpdateNightObjectiveFeedback(TEXT("Correct. Night 1 completed! Returning to title..."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
-		ShowNightObjectiveCompletionBanner(TEXT("NIGHT 1 COMPLETE"));
+		UpdateNightObjectiveFeedback(FString::Printf(TEXT("Correct. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+		ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
 		CompleteNightFromComputerObjective();
 	}
 	else
@@ -431,11 +710,11 @@ void UComputerWidget::BuildEditorScreen()
     ScreenSwitcher->AddChild(EditorScreen);
     EditorSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("EditorSizeBox"));
     {
-        UCanvasPanelSlot* CanvasSlot = EditorScreen->AddChildToCanvas(EditorSizeBox);
-        CanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-        CanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-        CanvasSlot->SetPosition(FVector2D(0.f, 0.f));
-        CanvasSlot->SetSize(FVector2D(1000.f, 700.f));
+        EditorCanvasSlot = EditorScreen->AddChildToCanvas(EditorSizeBox);
+        EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+        EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+        EditorCanvasSlot->SetPosition(FVector2D(0.f, 0.f));
+        EditorCanvasSlot->SetSize(FVector2D(1000.f, 700.f));
 
         EditorSizeBox->SetWidthOverride(1000.f);
         EditorSizeBox->SetHeightOverride(700.f);
@@ -552,6 +831,13 @@ void UComputerWidget::PopulateHomeButtons()
 	}
     
 	int32 NumPuzzles = FMath::Clamp<int32>(FMath::Min(CurrentProgress, MaxPuzzleCount), 1, MaxPuzzleCount);
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
+	{
+		if (Bryce->IsTutorialActive())
+		{
+			NumPuzzles = 1;
+		}
+	}
 	float Spacing = 160.f;
 	float StartY = -((NumPuzzles - 1) * Spacing / 2.f);
     
@@ -561,7 +847,7 @@ void UComputerWidget::PopulateHomeButtons()
 		FString Name = GetFileName(File);
 		if (Name.IsEmpty()) continue;
 		const bool bCompleted = (i < CurrentProgress);
-		const FString Bin = bCompleted ? EnsureBinaryCodeForFile(File) : FString();
+		const FString Bin = (bCompleted && !bIsTutorialMode) ? EnsureBinaryCodeForFile(File) : FString();
 
 		UFileButtonWidget* FileButton = CreateWidget<UFileButtonWidget>(this, UFileButtonWidget::StaticClass());
 		FileButton->Setup(File, this, Bin);
@@ -585,9 +871,10 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 {
 	switch (File)
 	{
-	case EComputerFile::SumCpp: return TEXT("sum.cpp");
+	case EComputerFile::SumCpp: return bIsTutorialMode ? TEXT("helloworld.py") : TEXT("sum.cpp");
 	case EComputerFile::FibCpp: return TEXT("maze.exe");
-	case EComputerFile::FactCpp: return TEXT("fact.cpp");
+	case EComputerFile::SeventeenC: return TEXT("Seventeen.c");
+	// case EComputerFile::FactCpp: return TEXT("fact.cpp");
 	case EComputerFile::PrimeCpp: return TEXT("prime.cpp");
 	case EComputerFile::SlideCpp: return TEXT("slide.cpp");
 	default: return TEXT("");
@@ -601,6 +888,7 @@ void UComputerWidget::ShowHome()
 	ScreenSwitcher->SetActiveWidget(HomeScreen);
 	PopulateHomeButtons();
 	ExitMazeMode();
+	UpdateResponsiveLayout(true);
 }
 
 // Displays file editor
@@ -619,6 +907,7 @@ void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 	LoadFile(FileToShow);
 	if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
 	UpdateSubmitButtonVisibility();
+	UpdateResponsiveLayout(true);
 }
 
 
@@ -689,7 +978,12 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
     // Clear previous answer boxes and feedback
     AnswerBoxes.Empty();
     if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
-    if (CodeScroll) { CodeScroll->ClearChildren(); }
+	if (CodeScroll)
+	{
+		CodeScroll->ClearChildren();
+		const bool bSinglePaneTutorialFile = bIsTutorialMode && FileToShow == EComputerFile::SumCpp;
+		CodeScroll->SetScrollBarVisibility(bSinglePaneTutorialFile ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	}
     
 	// Create vertical box for code lines
 	UVerticalBox* CodeVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CodeVBox"));
@@ -700,13 +994,16 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 	switch (FileToShow)
 	{
 		case EComputerFile::SumCpp:
-			BuildSumCpp(CodeVBox, bFileCompleted);
+			if (bIsTutorialMode)
+				BuildHelloWorldPy(CodeVBox, bFileCompleted);
+			else
+				BuildSumCpp(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::FibCpp:
 			BuildFibCpp(CodeVBox, bFileCompleted);
 			break;
-		case EComputerFile::FactCpp:
-			BuildFactCpp(CodeVBox, bFileCompleted);
+		case EComputerFile::SeventeenC:
+			BuildSeventeenC(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::PrimeCpp:
 			BuildPrimeCpp(CodeVBox, bFileCompleted);
@@ -725,11 +1022,16 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 // Changed TEXT -> AddCodeLine for function calling and more control over text
 void UComputerWidget::AddCodeLine(UVerticalBox* Parent, const FString& Code)
 {
+    AddCodeLineWithFontSize(Parent, Code, 24);
+}
+
+void UComputerWidget::AddCodeLineWithFontSize(UVerticalBox* Parent, const FString& Code, int32 FontSize)
+{
     UTextBlock* Line = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
     Line->SetText(FText::FromString(Code));
     Line->SetAutoWrapText(false);
     FSlateFontInfo Font = Line->GetFont();
-    Font.Size = 24;
+    Font.Size = FontSize;
     Line->SetFont(Font);
     Line->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
     Parent->AddChildToVerticalBox(Line);
@@ -920,37 +1222,38 @@ void UComputerWidget::OnShutDownClicked()
 	CloseComputer();
 }
 
-// Resets Puzzle Progress.
+// Reset button no longer used; handler kept as no-op for any remaining bindings.
 void UComputerWidget::OnResetClicked()
 {
-	// Reset should ONLY reset puzzle progression for this runtime.
-	if (UGameInstance* GI = GetGameInstance())
-	{
-		if (UComputerProgressSubsystem* Progress = GI->GetSubsystem<UComputerProgressSubsystem>())
-		{
-			Progress->ResetPuzzleProgressOnly();
-			CurrentProgress = Progress->PuzzleProgress;
-		}
-		else
-		{
-			CurrentProgress = 1;
-		}
-	}
-	else
-	{
-		CurrentProgress = 1;
-	}
-
-	// Reset transient UI state to avoid showing stale answers/puzzles.
-	SetLastScreenHomeInSubsystem();
-	SaveProgress();
-	PopulateHomeButtons();
+	// (Reset UI and logic removed.)
 }
 
 // On button click check answer
 void UComputerWidget::OnCheckAnswerClicked()
 {
     ValidateAnswers();
+}
+
+void UComputerWidget::OnSeventeenHintClicked()
+{
+	if (FeedbackText)
+	{
+		FeedbackText->SetText(FText::FromString(TEXT("use 1's and 0's")));
+		FeedbackText->SetColorAndOpacity(FLinearColor(0.9f, 0.9f, 0.5f, 1.f));
+	}
+}
+
+void UComputerWidget::OnSeventeenBoxTextChanged(const FText& Text)
+{
+	for (UEditableTextBox* Box : AnswerBoxes)
+	{
+		if (!Box) continue;
+		FString Current = Box->GetText().ToString();
+		if (Current.Len() > 1)
+		{
+			Box->SetText(FText::FromString(Current.Right(1)));
+		}
+	}
 }
 
 // "BYPASS" puzzle cheat answer
@@ -994,7 +1297,19 @@ bool UComputerWidget::ValidateAnswers()
 		return bSuccess;
 	}
 	
-    if (CurrentFile == EComputerFile::SumCpp)
+    if (CurrentFile == EComputerFile::SumCpp && bIsTutorialMode)
+    {
+        if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
+        {
+            FString UserAnswer = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
+            UserAnswer = UserAnswer.Replace(TEXT(" "), TEXT(""));
+
+            bool bCorrect = UserAnswer.Equals(TEXT("world"), ESearchCase::IgnoreCase);
+            BoxResults.Add(bCorrect);
+            bAllCorrect = bCorrect;
+        }
+    }
+    else if (CurrentFile == EComputerFile::SumCpp)
     {
         if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
         {
@@ -1026,23 +1341,21 @@ bool UComputerWidget::ValidateAnswers()
             bAllCorrect = bFirstCorrect && bSecondCorrect;
         }
     }
-    else if (CurrentFile == EComputerFile::FactCpp)
+    else if (CurrentFile == EComputerFile::SeventeenC)
     {
-        if (AnswerBoxes.Num() >= 2 && AnswerBoxes[0] && AnswerBoxes[1])
+        // Seventeen in binary = 10001 (5 digits, one box per digit)
+        const TCHAR* Expected = TEXT("10001");
+        const int32 ExpectedLen = 5;
+        if (AnswerBoxes.Num() >= ExpectedLen)
         {
-            FString Answer1 = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
-            Answer1 = Answer1.Replace(TEXT(" "), TEXT(""));
-
-            FString Answer2 = AnswerBoxes[1]->GetText().ToString().TrimStartAndEnd();
-
-            bool bFirstCorrect = (Answer1.Equals(TEXT("n*fact(n-1)"), ESearchCase::IgnoreCase) ||
-                                 Answer1.Equals(TEXT("fact(n-1)*n"), ESearchCase::IgnoreCase));
-
-            bool bSecondCorrect = Answer2.IsNumeric() && FCString::Atoi(*Answer2) > 0;
-
-            BoxResults.Add(bFirstCorrect);
-            BoxResults.Add(bSecondCorrect);
-            bAllCorrect = bFirstCorrect && bSecondCorrect;
+            bAllCorrect = true;
+            for (int32 i = 0; i < ExpectedLen && AnswerBoxes[i]; ++i)
+            {
+                FString Digit = AnswerBoxes[i]->GetText().ToString().TrimStartAndEnd();
+                bool bCorrect = (Digit.Len() == 1 && Digit[0] == Expected[i]);
+                BoxResults.Add(bCorrect);
+                if (!bCorrect) bAllCorrect = false;
+            }
         }
     }
     else if (CurrentFile == EComputerFile::PrimeCpp)
@@ -1124,7 +1437,7 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
 							return; // don't advance progress
 						}
 						bTutorialCircuitRewardGranted = true;
-						Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
+						ShowTutorialOverlay(TEXT("Check your Inventory"));
 					}
 				}
 				else
@@ -1381,4 +1694,22 @@ void UComputerWidget::CompleteNightFromComputerObjective()
 	}
 }
 
+void UComputerWidget::ShowTutorialOverlay(const FString& Msg)
+{
+	if (TutorialOverlayText)
+	{
+		TutorialOverlayText->SetText(FText::FromString(Msg));
+	}
+	if (TutorialOverlayBorder)
+	{
+		TutorialOverlayBorder->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+}
 
+void UComputerWidget::HideTutorialOverlay()
+{
+	if (TutorialOverlayBorder)
+	{
+		TutorialOverlayBorder->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}

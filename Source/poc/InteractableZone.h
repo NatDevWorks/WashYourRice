@@ -10,12 +10,14 @@ class UTextRenderComponent;
 class UUserWidget;
 class APlayerController;
 class UComputerWidget;
+class UServerWidget;
 
 UENUM(BlueprintType)
 enum class EInteractableZoneType : uint8
 {
 	Computer UMETA(DisplayName="Computer"),
-	BedRest  UMETA(DisplayName="Bed Rest")
+	BedRest  UMETA(DisplayName="Bed Rest"),
+	Server   UMETA(DisplayName="Server")
 };
 
 UCLASS()
@@ -54,6 +56,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="UI", meta=(AllowPrivateAccess="true"))
 	TSubclassOf<UComputerWidget> ComputerWidgetClass;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="UI", meta=(AllowPrivateAccess="true"))
+	TSubclassOf<UServerWidget> ServerWidgetClass;
+
 	// zone
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Zone")
 	EInteractableZoneType ZoneType = EInteractableZoneType::Computer;
@@ -70,6 +75,9 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UComputerWidget> ActiveWidget = nullptr;
 
+	UPROPERTY()
+	TObjectPtr<UServerWidget> ActiveServerWidget = nullptr;
+
 	UFUNCTION()
 	void OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
 						int32 OtherBodyIndex, bool bFromSweep, const FHitResult& Sweep);
@@ -82,12 +90,15 @@ protected:
 
 	void OpenUI(APlayerController* PC);
 	void CloseUI(APlayerController* PC);
+	void OpenServerUI(APlayerController* PC);
+	void CloseServerUI(APlayerController* PC);
 	virtual void BeginPlay() override;
 	virtual void OnConstruction(const FTransform& Transform) override;
 private:
 	void ApplyHighlightVisuals(bool bHighlighted, const FLinearColor& Color);
 
 	void HandleComputerClosed();
+	void HandleServerClosed();
 	void HandleAnswerValidated(bool bCorrect);
 	void HandleForceCloseComputer();
 

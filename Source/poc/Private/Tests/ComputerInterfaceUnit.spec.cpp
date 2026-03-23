@@ -71,21 +71,18 @@ void FComputerInterfaceUnitSpec::Define()
 		TestEqual("Increment while open", Controller.GetCounter(), 2);
 	});
 
-	It("Sanity HUD hides while open and restores when closed", [this]()
+	It("Sanity HUD stays visible while open", [this]()
 	{
 		TestTrue("Sanity HUD starts visible", Controller.IsSanityHudVisible());
 
 		Controller.Open();
-		TestFalse("Sanity HUD hidden while open", Controller.IsSanityHudVisible());
-
-		Controller.SetSanityHudVisible(true);
-		TestFalse("Sanity HUD stays hidden while open", Controller.IsSanityHudVisible());
+		TestTrue("Sanity HUD visible while open", Controller.IsSanityHudVisible());
 
 		Controller.Close();
 		TestTrue("Sanity HUD visible after close", Controller.IsSanityHudVisible());
 
 		Controller.SetSanityHudVisible(false);
-		TestFalse("Sanity HUD can be hidden while closed", Controller.IsSanityHudVisible());
+		TestFalse("Sanity HUD can be hidden explicitly", Controller.IsSanityHudVisible());
 	});
 
 	It("Shutdown button closes the interface", [this]()
@@ -144,8 +141,8 @@ void FComputerWidgetUnitSpec::Define()
 		Widget->ShowEditor(EComputerFile::FibCpp);
 		TestEqual("fib.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("fib.cpp")));
 
-		Widget->ShowEditor(EComputerFile::FactCpp);
-		TestEqual("fact.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("fact.cpp")));
+		Widget->ShowEditor(EComputerFile::SeventeenC);
+		TestEqual("Seventeen.c title", Widget->GetDisplayedFileNameTest(), FString(TEXT("Seventeen.c")));
 
 		Widget->ShowEditor(EComputerFile::PrimeCpp);
 		TestEqual("prime.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("prime.cpp")));
@@ -159,8 +156,8 @@ void FComputerWidgetUnitSpec::Define()
 		Widget->ShowEditor(EComputerFile::FibCpp);
 		TestEqual("fib.cpp answers", Widget->GetAnswerBoxCountTest(), 2);
 
-		Widget->ShowEditor(EComputerFile::FactCpp);
-		TestEqual("fact.cpp answers", Widget->GetAnswerBoxCountTest(), 2);
+		Widget->ShowEditor(EComputerFile::SeventeenC);
+		TestEqual("Seventeen.c answers", Widget->GetAnswerBoxCountTest(), 5);
 
 		Widget->ShowEditor(EComputerFile::PrimeCpp);
 		TestEqual("prime.cpp answers", Widget->GetAnswerBoxCountTest(), 1);
@@ -182,13 +179,19 @@ void FComputerWidgetUnitSpec::Define()
 		Widget->SetAnswerTextTest(1, TEXT("0"));
 		TestFalse("fib.cpp incorrect", Widget->ValidateAnswersTest());
 
-		Widget->ShowEditor(EComputerFile::FactCpp);
-		Widget->SetAnswerTextTest(0, TEXT("n*fact(n-1)"));
-		Widget->SetAnswerTextTest(1, TEXT("3"));
-		TestTrue("fact.cpp correct", Widget->ValidateAnswersTest());
-		Widget->SetAnswerTextTest(0, TEXT("n+fact(n-1)"));
-		Widget->SetAnswerTextTest(1, TEXT("-1"));
-		TestFalse("fact.cpp incorrect", Widget->ValidateAnswersTest());
+		Widget->ShowEditor(EComputerFile::SeventeenC);
+		Widget->SetAnswerTextTest(0, TEXT("1"));
+		Widget->SetAnswerTextTest(1, TEXT("0"));
+		Widget->SetAnswerTextTest(2, TEXT("0"));
+		Widget->SetAnswerTextTest(3, TEXT("0"));
+		Widget->SetAnswerTextTest(4, TEXT("1"));
+		TestTrue("Seventeen.c correct", Widget->ValidateAnswersTest());
+		Widget->SetAnswerTextTest(0, TEXT("0"));
+		Widget->SetAnswerTextTest(1, TEXT("0"));
+		Widget->SetAnswerTextTest(2, TEXT("0"));
+		Widget->SetAnswerTextTest(3, TEXT("0"));
+		Widget->SetAnswerTextTest(4, TEXT("0"));
+		TestFalse("Seventeen.c incorrect", Widget->ValidateAnswersTest());
 
 		Widget->ShowEditor(EComputerFile::PrimeCpp);
 		Widget->SetAnswerTextTest(0, TEXT("n"));

@@ -45,6 +45,9 @@ struct FNightScenarioEntry
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Night")
 	TSubclassOf<UNightScenarioBase> ScenarioClass;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Night")
+	FName MapName = NAME_None;
 };
 
 /**
@@ -54,7 +57,7 @@ struct FNightScenarioEntry
  *  - TitleScreen: new game resets save; difficulty selects queue a night start.
  *  - LoadingScreen: sits while delay happens.
  *  - Night map: starts the night clock, spins up the active night scenario.
- *  - Night completion: saves progress and returns to TitleScreen.
+ *  - Night completion: saves progress and advances to the next implemented night.
  */
 UCLASS()
 class POC_API UNightFlowSubsystem : public UGameInstanceSubsystem
@@ -69,6 +72,12 @@ public:
 	void BeginNewGameFlow();
 	void BeginContinueFlow();
 	void QueueStartNightFromTitle(int32 NightNumber, EGameDifficulty Difficulty);
+
+	/**
+	 * Force-return to the title screen from anywhere (tutorial, pause menu, etc.).
+	 * This is a "hard" abort: it clears pending starts and cancels flow timers.
+	 */
+	void AbortToTitle(UWorld* World);
 
 	ENightFlowState GetFlowState() const { return FlowState; }
 	int32 GetActiveNightNumber() const { return ActiveNightNumber; }
@@ -97,13 +106,15 @@ private:
 	FName TitleMapName = "TitleScreen";
 
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
-	FName NightMapName = "MainMap";
+	FName NightMapName = "MainMap"; // legacy Night 1 fallback
 
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
 	FName LoadingMapName = "LoadingScreen";
 	
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
-	float LoadingToNightDelaySeconds = 3.0f;
+	float LoadingToNightDelaySeconds = 2.9f;
+	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
+	float RecoveryLoadingToNightDelaySeconds = 0.1f;
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Nights")
 	TArray<FNightScenarioEntry> ImplementedNights;
 	ENightFlowState FlowState = ENightFlowState::Title;
@@ -134,6 +145,7 @@ private:
 	FTimerHandle LoadingAdvanceTimer;
 	TWeakObjectPtr<UWorld> LoadingAdvanceWorld;
 	int32 LoadingAdvanceRecoveryCount = 0;
+	bool bFastAdvanceNextLoading = false;
 	
 	TWeakObjectPtr<UWorld> ReturnToTitleWorld;
 
@@ -153,6 +165,10 @@ private:
 	void WriteSaveToDisk();
 	void ApplySaveToRuntime(UWorld* World, ABryceCharacter* Player);
 	void CaptureRuntimeToSave(ABryceCharacter* Player);
+	void MarkNightCompletedInSave(int32 NightNumber);
+	void CompleteAndAdvanceActiveNight(float DelayBeforeTravelSeconds);
+	FName ResolveNightMapName(int32 NightNumber) const;
+	int32 ResolveNightNumberFromMap(const FString& MapName) const;
 
 	// Scenario helpers
 	void EnsureDefaultNightEntries();

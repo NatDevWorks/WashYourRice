@@ -8,10 +8,15 @@
 void USanityWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	
-	//initialize visuals if already bound
+
+	if (SanityProgressBar)
+	{
+		DefaultBarColor = SanityProgressBar->GetFillColorAndOpacity();
+	}
+
 	if (SanityComp)
 	{
+		PreviousSanity = SanityComp->CurrentSanity;
 		HandleSanityChanged(SanityComp->CurrentSanity);
 		HandleSanityStateChanged(SanityComp->GetSanityState());
 	}
@@ -22,6 +27,8 @@ void USanityWidget::NativeDestruct()
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(RevealEffectTimerHandle);
+		World->GetTimerManager().ClearTimer(DamageFlashTimerHandle);
+		World->GetTimerManager().ClearTimer(HealFlashTimerHandle);
 	}
 	if (SanityComp)
 	{
@@ -82,9 +89,76 @@ void USanityWidget::HandleSanityChanged(float NewSanity)
 	{
 		return;
 	}
-	
+
 	const float Fraction = SanityComp->GetSanityFraction();
 	SanityProgressBar->SetPercent(Fraction);
+
+	if (PreviousSanity >= 0.f)
+	{
+		if (NewSanity < PreviousSanity)
+		{
+			FlashDamageColor();
+		}
+		else if (NewSanity > PreviousSanity)
+		{
+			FlashHealColor();
+		}
+	}
+	PreviousSanity = NewSanity;
+}
+
+void USanityWidget::FlashDamageColor()
+{
+	if (!SanityProgressBar) return;
+
+	SanityProgressBar->SetFillColorAndOpacity(DamageFlashColor);
+
+	UWorld* World = GetWorld();
+	if (World)
+	{
+		World->GetTimerManager().ClearTimer(DamageFlashTimerHandle);
+		World->GetTimerManager().SetTimer(
+			DamageFlashTimerHandle,
+			this,
+			&USanityWidget::EndDamageFlash,
+			DamageFlashDurationSeconds,
+			false);
+	}
+}
+
+void USanityWidget::EndDamageFlash()
+{
+	if (SanityProgressBar)
+	{
+		SanityProgressBar->SetFillColorAndOpacity(DefaultBarColor);
+	}
+}
+
+void USanityWidget::FlashHealColor()
+{
+	if (!SanityProgressBar) return;
+
+	SanityProgressBar->SetFillColorAndOpacity(HealFlashColor);
+
+	UWorld* World = GetWorld();
+	if (World)
+	{
+		World->GetTimerManager().ClearTimer(HealFlashTimerHandle);
+		World->GetTimerManager().SetTimer(
+			HealFlashTimerHandle,
+			this,
+			&USanityWidget::EndHealFlash,
+			HealFlashDurationSeconds,
+			false);
+	}
+}
+
+void USanityWidget::EndHealFlash()
+{
+	if (SanityProgressBar)
+	{
+		SanityProgressBar->SetFillColorAndOpacity(DefaultBarColor);
+	}
 }
 
 void USanityWidget::HandleSanityStateChanged(ESanityState NewState)

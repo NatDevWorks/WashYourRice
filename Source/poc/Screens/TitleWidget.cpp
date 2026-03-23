@@ -279,7 +279,7 @@ void UTitleWidget::OnLoadGameClicked()
 	const int32 SavedNight = Flow->GetSavedNextNightToPlay();
 	if (SavedNight > Flow->GetMaxImplementedNight())
 	{
-		ShowNotice(TEXT("Night 2 coming soon"));
+		ShowNotice(TEXT("All currently implemented nights are already complete."));
 		UE_LOG(LogTemp, Warning, TEXT("[TitleWidget] Next night (%d) not implemented yet."), SavedNight);
 		return;
 	}

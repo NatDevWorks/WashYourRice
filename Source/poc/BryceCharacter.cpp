@@ -41,6 +41,7 @@
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Screens/PauseMenuWidget.h"
+#include "Screens/DevMenuWidget.h"
 #include "DebugOverlay.h"
 #include "ElapsedTimeCounter.h"
 #include "TimerManager.h"
@@ -68,7 +69,16 @@ ABryceCharacter::ABryceCharacter()
     {
         PauseMenuClass = PauseFind.Class;
     }
-    
+
+	static ConstructorHelpers::FClassFinder<UDevMenuWidget> DevMenuBP(
+		TEXT("/Game/Ui/UserInterface/WBP_DevMenu")
+	);
+
+	if (DevMenuBP.Succeeded())
+	{
+		DevMenuWidgetClass = DevMenuBP.Class;
+	}
+	
     // spring arm for camera stuff
     SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
     SpringArm->SetupAttachment(GetCapsuleComponent());
@@ -79,6 +89,7 @@ ABryceCharacter::ABryceCharacter()
     if (Camera)
     {
         Camera->SetupAttachment(SpringArm);
+        Camera->SetFieldOfView(CameraFieldOfView);
         // keep bUsePawnControlRotation = true as set in APlayerCharacter 
     }
 
@@ -248,6 +259,11 @@ void ABryceCharacter::BeginPlay()
     BaseYawDeg = 0.f;
     CurrentBasePitch = IdlePitch;
 
+	if (Camera)
+	{
+		Camera->SetFieldOfView(CameraFieldOfView);
+	}
+
     if (AController* C = GetController())
         C->SetControlRotation(FRotator(IdlePitch, BaseYawDeg, 0.f));
 
@@ -287,7 +303,7 @@ void ABryceCharacter::BeginPlay()
             {
                 SanityWidgetInstance = SanityHUD;
                 SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
-                SanityWidgetInstance->AddToViewport(50);
+                SanityWidgetInstance->AddToViewport(450);
 
                 if (SanityComponent)
                 {
@@ -381,26 +397,20 @@ void ABryceCharacter::CrosshairOn()
 
 void ABryceCharacter::SetComputerUIOpen(bool bOpen)
 {
+	if (GameNotificationInstance)
+	{
+		GameNotificationInstance->SetBottomCenterUsesBlackBackground(bOpen);
+	}
+
     if (bOpen)
     {
         ComputerUI.Open();
         ComputerUI.IncrementCounter();
+        OnPlayerOpenedComputer.Broadcast();
     }
     else
     {
         ComputerUI.Close();
-		// if we were temporarily showing the sanity bar for puzzle feedback then stop timer
-		if (GetWorld())
-		{
-			GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
-		}
-    }
-
-    if (SanityWidgetInstance)
-    {
-        SanityWidgetInstance->SetVisibility(
-            bOpen ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible
-        );
     }
 
     RefreshCrosshairVisibility();
@@ -457,7 +467,8 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     }
 
 
-    IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::DevMode);
+	FInputKeyBinding& DevMenuBind = IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::ToggleDevMenu);
+	DevMenuBind.bExecuteWhenPaused = true;
 
     IC->BindKey(EKeys::K, IE_Pressed, this, &ABryceCharacter::TestSanityDamage);
     IC->BindKey(EKeys::L, IE_Pressed, this, &ABryceCharacter::TestSanityHeal);
@@ -467,7 +478,7 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
     // Pause menu
     auto& PauseBind =
-        IC->BindKey(EKeys::F9, IE_Pressed, this, &ABryceCharacter::TogglePauseMenu);
+        IC->BindKey(EKeys::Escape, IE_Pressed, this, &ABryceCharacter::TogglePauseMenu);
     PauseBind.bExecuteWhenPaused = true;
     
     IC->BindKey(EKeys::F12, IE_Pressed, this, &ABryceCharacter::ToggleDebugOverlay);
@@ -497,10 +508,10 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
     */
 }
 
-void ABryceCharacter::KeyW(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bW=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
-void ABryceCharacter::KeyA(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bA=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
-void ABryceCharacter::KeyS(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bS=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
-void ABryceCharacter::KeyD(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bD=P; if (P && TutorialSequence) TutorialSequence->HandleWASDPressed(); }
+void ABryceCharacter::KeyW(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bW=P; if (P) OnPlayerWASDPressed.Broadcast(); }
+void ABryceCharacter::KeyA(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bA=P; if (P) OnPlayerWASDPressed.Broadcast(); }
+void ABryceCharacter::KeyS(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bS=P; if (P) OnPlayerWASDPressed.Broadcast(); }
+void ABryceCharacter::KeyD(bool P){ if (bIsResting) return; if (bMoving || bRequireKeyRepress) return; if (TutorialSequence && TutorialSequence->IsFullyLocked()) return; bD=P; if (P) OnPlayerWASDPressed.Broadcast(); }
 
 void ABryceCharacter::FaceForwardPressed(){ KeyW(true); }
 void ABryceCharacter::FaceForwardReleased(){ if (bRequireKeyRepress) bRequireKeyRepress=false; bW=false; }
@@ -872,7 +883,7 @@ void ABryceCharacter::ClickInteract()
             bMoving            = true;
             bRequireKeyRepress = true;
             bW=bA=bS=bD=false;
-            if (TutorialSequence) TutorialSequence->HandleClickToMove();
+            OnPlayerClickedToMove.Broadcast();
             return;
         }
     }
@@ -887,6 +898,7 @@ void ABryceCharacter::InteractPressed()
 
 	if (bIsResting)
 	{
+		if (TutorialSequence && TutorialSequence->IsActive()) return;
 		EndResting();
 		return;
 	}
@@ -968,25 +980,40 @@ void ABryceCharacter::UpdateRotations(float DT)
     AController* C = GetController();
     if (!C) return;
 
-    LookYawOffset   = TargetLookYaw;
-    LookPitchOffset = TargetLookPitch;
-
-    float TargetBase = bMoving ? RunningPitch : IdlePitch;
-    CurrentBasePitch = FMath::FInterpTo(CurrentBasePitch, TargetBase, DT, BasePitchInterpSpeed);
-
     const FRotator Current = C->GetControlRotation();
     float DesiredYaw = Current.Yaw;
-    const float TargetPitch = CurrentBasePitch + LookPitchOffset;
+    float TargetPitch = Current.Pitch;
 
-    if (bMoving)
+    if (bIsResting)
     {
-        DesiredYaw = TravelYawDeg + LookYawOffset; // face travel direction during move
+        LookYawOffset = 0.f;
+        LookPitchOffset = 0.f;
+        TargetLookYaw = 0.f;
+        TargetLookPitch = 0.f;
+
+        CurrentBasePitch = FMath::FInterpTo(CurrentBasePitch, RestingPitch, DT, BasePitchInterpSpeed);
+        DesiredYaw = BaseYawDeg;
+        TargetPitch = CurrentBasePitch;
     }
     else
     {
-        float KeyYaw = BaseYawDeg;
-        ComputeDesiredYawFromKeys(KeyYaw);
-        DesiredYaw = KeyYaw + LookYawOffset;
+        LookYawOffset   = TargetLookYaw;
+        LookPitchOffset = TargetLookPitch;
+
+        const float TargetBase = bMoving ? RunningPitch : IdlePitch;
+        CurrentBasePitch = FMath::FInterpTo(CurrentBasePitch, TargetBase, DT, BasePitchInterpSpeed);
+        TargetPitch = CurrentBasePitch + LookPitchOffset;
+
+        if (bMoving)
+        {
+            DesiredYaw = TravelYawDeg + LookYawOffset; // face travel direction during move
+        }
+        else
+        {
+            float KeyYaw = BaseYawDeg;
+            ComputeDesiredYawFromKeys(KeyYaw);
+            DesiredYaw = KeyYaw + LookYawOffset;
+        }
     }
 
     FRotator Target(TargetPitch, DesiredYaw, 0.f);
@@ -1106,10 +1133,7 @@ void ABryceCharacter::OpenInventoryApp(APlayerController* PC)
     PC->SetInputMode(Mode);
     PC->SetPause(true);
 
-	if (TutorialSequence)
-	{
-		TutorialSequence->HandleInventoryOpened();
-	}
+	OnPlayerOpenedInventory.Broadcast();
 }
 
 
@@ -1143,10 +1167,7 @@ void ABryceCharacter::CloseInventoryApp(APlayerController* PC)
         }
     }
 
-	if (TutorialSequence)
-	{
-		TutorialSequence->HandleInventoryClosed();
-	}
+	OnPlayerClosedInventory.Broadcast();
 }
 
 // Setting up the point to TimeCounter
@@ -1160,8 +1181,297 @@ UElapsedTimeCounter* ABryceCharacter::TimeCounter() const
 }
 
 
+bool ABryceCharacter::IsRadarNightEnabled(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return bEnableRadarNight2;
+	case 3: return bEnableRadarNight3;
+	case 1:
+	default: return bEnableRadarNight1;
+	}
+}
+
+TSubclassOf<ARadarEnemy> ABryceCharacter::GetRadarEnemyClassForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarEnemyNight2Class ? RadarEnemyNight2Class : RadarEnemyClass;
+	case 3: return RadarEnemyNight3Class ? RadarEnemyNight3Class : RadarEnemyClass;
+	case 1:
+	default: return RadarEnemyClass;
+	}
+}
+
+int32 ABryceCharacter::GetRadarStartHourForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2StartHour24;
+	case 3: return RadarNight3StartHour24;
+	case 1:
+	default: return RadarNight1StartHour24;
+	}
+}
+
+int32 ABryceCharacter::GetRadarStartMinuteForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2StartMinute;
+	case 3: return RadarNight3StartMinute;
+	case 1:
+	default: return RadarNight1StartMinute;
+	}
+}
+
+float ABryceCharacter::GetRadarForcePuzzleAfterSecondsForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2ForcePuzzleAfterSeconds;
+	case 3: return RadarNight3ForcePuzzleAfterSeconds;
+	case 1:
+	default: return RadarNight1ForcePuzzleAfterSeconds;
+	}
+}
+
+float ABryceCharacter::GetRadarFirstSpawnDelayMinMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2FirstSpawnDelayMinMinutes;
+	case 3: return RadarNight3FirstSpawnDelayMinMinutes;
+	case 1:
+	default: return RadarNight1FirstSpawnDelayMinMinutes;
+	}
+}
+
+float ABryceCharacter::GetRadarFirstSpawnDelayMaxMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2FirstSpawnDelayMaxMinutes;
+	case 3: return RadarNight3FirstSpawnDelayMaxMinutes;
+	case 1:
+	default: return RadarNight1FirstSpawnDelayMaxMinutes;
+	}
+}
+
+float ABryceCharacter::GetRadarSpawnIntervalMinMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnIntervalMinMinutes;
+	case 3: return RadarNight3SpawnIntervalMinMinutes;
+	case 1:
+	default: return RadarNight1SpawnIntervalMinMinutes;
+	}
+}
+
+float ABryceCharacter::GetRadarSpawnIntervalMaxMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnIntervalMaxMinutes;
+	case 3: return RadarNight3SpawnIntervalMaxMinutes;
+	case 1:
+	default: return RadarNight1SpawnIntervalMaxMinutes;
+	}
+}
+
+float ABryceCharacter::GetRadarSpawnMinDistanceForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnMinDistance;
+	case 3: return RadarNight3SpawnMinDistance;
+	case 1:
+	default: return RadarSpawnMinDistance;
+	}
+}
+
+float ABryceCharacter::GetRadarSpawnMaxDistanceForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnMaxDistance;
+	case 3: return RadarNight3SpawnMaxDistance;
+	case 1:
+	default: return RadarSpawnMaxDistance;
+	}
+}
+
+float ABryceCharacter::GetRadarSpawnCollisionRadiusForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnCollisionRadius;
+	case 3: return RadarNight3SpawnCollisionRadius;
+	case 1:
+	default: return RadarSpawnCollisionRadius;
+	}
+}
+
+int32 ABryceCharacter::GetRadarSpawnMaxAttemptsForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return RadarNight2SpawnMaxAttempts;
+	case 3: return RadarNight3SpawnMaxAttempts;
+	case 1:
+	default: return RadarSpawnMaxAttempts;
+	}
+}
+
+bool ABryceCharacter::IsJumpscareNightEnabled(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return bEnableJumpscareNight2;
+	case 3: return bEnableJumpscareNight3;
+	case 1:
+	default: return bEnableJumpscareNight1;
+	}
+}
+
+TSubclassOf<AJumpscareEnemy> ABryceCharacter::GetJumpscareEnemyClassForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareEnemyNight2Class ? JumpscareEnemyNight2Class : JumpscareEnemyClass;
+	case 3: return JumpscareEnemyNight3Class ? JumpscareEnemyNight3Class : JumpscareEnemyClass;
+	case 1:
+	default: return JumpscareEnemyClass;
+	}
+}
+
+int32 ABryceCharacter::GetJumpscareStartHourForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2StartHour24;
+	case 3: return JumpscareNight3StartHour24;
+	case 1:
+	default: return JumpscareNight1StartHour24;
+	}
+}
+
+int32 ABryceCharacter::GetJumpscareStartMinuteForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2StartMinute;
+	case 3: return JumpscareNight3StartMinute;
+	case 1:
+	default: return JumpscareNight1StartMinute;
+	}
+}
+
+float ABryceCharacter::GetJumpscareBeginApproachAfterSecondsForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2BeginApproachAfterSeconds;
+	case 3: return JumpscareNight3BeginApproachAfterSeconds;
+	case 1:
+	default: return JumpscareNight1BeginApproachAfterSeconds;
+	}
+}
+
+float ABryceCharacter::GetJumpscareFirstSpawnDelayMinMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2FirstSpawnDelayMinMinutes;
+	case 3: return JumpscareNight3FirstSpawnDelayMinMinutes;
+	case 1:
+	default: return JumpscareNight1FirstSpawnDelayMinMinutes;
+	}
+}
+
+float ABryceCharacter::GetJumpscareFirstSpawnDelayMaxMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2FirstSpawnDelayMaxMinutes;
+	case 3: return JumpscareNight3FirstSpawnDelayMaxMinutes;
+	case 1:
+	default: return JumpscareNight1FirstSpawnDelayMaxMinutes;
+	}
+}
+
+float ABryceCharacter::GetJumpscareSpawnIntervalMinMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnIntervalMinMinutes;
+	case 3: return JumpscareNight3SpawnIntervalMinMinutes;
+	case 1:
+	default: return JumpscareNight1SpawnIntervalMinMinutes;
+	}
+}
+
+float ABryceCharacter::GetJumpscareSpawnIntervalMaxMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnIntervalMaxMinutes;
+	case 3: return JumpscareNight3SpawnIntervalMaxMinutes;
+	case 1:
+	default: return JumpscareNight1SpawnIntervalMaxMinutes;
+	}
+}
+
+float ABryceCharacter::GetJumpscareSpawnMinDistanceForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnMinDistance;
+	case 3: return JumpscareNight3SpawnMinDistance;
+	case 1:
+	default: return JumpscareSpawnMinDistance;
+	}
+}
+
+float ABryceCharacter::GetJumpscareSpawnMaxDistanceForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnMaxDistance;
+	case 3: return JumpscareNight3SpawnMaxDistance;
+	case 1:
+	default: return JumpscareSpawnMaxDistance;
+	}
+}
+
+float ABryceCharacter::GetJumpscareSpawnCollisionRadiusForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnCollisionRadius;
+	case 3: return JumpscareNight3SpawnCollisionRadius;
+	case 1:
+	default: return JumpscareSpawnCollisionRadius;
+	}
+}
+
+int32 ABryceCharacter::GetJumpscareSpawnMaxAttemptsForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return JumpscareNight2SpawnMaxAttempts;
+	case 3: return JumpscareNight3SpawnMaxAttempts;
+	case 1:
+	default: return JumpscareSpawnMaxAttempts;
+	}
+}
+
+
 void ABryceCharacter::OnNightStarted(int32 NightNumber)
 {
+    CurrentNightNumber = FMath::Max(1, NightNumber);
+
     if (bIsPauseMenuOpen)
     {
         ClosePauseMenu();
@@ -1391,13 +1701,10 @@ void ABryceCharacter::Tick(float DT)
     RefreshCrosshairVisibility();
 
     UpdateInteractableZoneHighlight();
-
-	// While the player is at the computer, auto-close it if sanity gets too low.
+	
 	if (ComputerUI.IsOpen() && SanityComponent)
 	{
-		const float Denom = FMath::Max(1e-6f, SanityComponent->MaxSanity);
-		const float SanityFrac = SanityComponent->CurrentSanity / Denom;
-		if (SanityFrac < SanityForceCloseComputerThreshold)
+		if (SanityComponent->CurrentSanity <= 0.f)
 		{
 			OnRequestForceCloseComputer.Broadcast();
 		}
@@ -1517,6 +1824,7 @@ void ABryceCharacter::Tick(float DT)
 void ABryceCharacter::OnTurn(float AxisValue)
 {
     if (FMath::IsNearlyZero(AxisValue)) return;
+    if (bIsResting) return;
     if (TutorialSequence && TutorialSequence->IsFullyLocked()) return;
     TargetLookYaw = FMath::Clamp(TargetLookYaw + AxisValue * LookSensitivityYaw,
                                  -MaxLookYawOffsetDeg, +MaxLookYawOffsetDeg);
@@ -1525,6 +1833,7 @@ void ABryceCharacter::OnTurn(float AxisValue)
 void ABryceCharacter::OnLookUp(float AxisValue)
 {
     if (FMath::IsNearlyZero(AxisValue)) return;
+    if (bIsResting) return;
     if (TutorialSequence && TutorialSequence->IsFullyLocked()) return;
     TargetLookPitch = FMath::Clamp(
         TargetLookPitch + (-AxisValue) * LookSensitivityPitch,
@@ -1603,16 +1912,18 @@ void ABryceCharacter::DevMode()
         bMoving = false;
         bW = bA = bS = bD = false;
 
-        if (APlayerController* PC = Cast<APlayerController>(GetController()))
-        {
-            bPrevCursorVisible  = PC->bShowMouseCursor;
-            PC->bShowMouseCursor = false;
-            PC->SetInputMode(FInputModeGameOnly());
-            PC->SetIgnoreLookInput(false);
-            PC->SetIgnoreMoveInput(false);
-            PC->bShowMouseCursor = false;
-            PC->SetInputMode(FInputModeGameOnly());
-        }
+    	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    	{
+    		bPrevCursorVisible = PC->bShowMouseCursor;
+
+    		if (!bIsDevMenuOpen)
+    		{
+    			PC->bShowMouseCursor = false;
+    			PC->SetInputMode(FInputModeGameOnly());
+    			PC->SetIgnoreLookInput(false);
+    			PC->SetIgnoreMoveInput(false);
+    		}
+    	}
         
         if (CrosshairInstance)
         {
@@ -1634,11 +1945,14 @@ void ABryceCharacter::DevMode()
         GetCapsuleComponent()->SetCollisionEnabled(PrevCollision);
         GetCharacterMovement()->SetMovementMode(PrevMoveMode);
 
-        if (APlayerController* PC = Cast<APlayerController>(GetController()))
-        {
-            PC->bShowMouseCursor = bPrevCursorVisible;
-            PC->SetInputMode(FInputModeGameOnly());
-        }
+    	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    	{
+    		if (!bIsDevMenuOpen)
+    		{
+    			PC->bShowMouseCursor = bPrevCursorVisible;
+    			PC->SetInputMode(FInputModeGameOnly());
+    		}
+    	}
         
         RefreshCrosshairVisibility();
 
@@ -1686,10 +2000,7 @@ void ABryceCharacter::TestStopDrain()
 
 void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
 {
-	if (TutorialSequence)
-	{
-		TutorialSequence->HandlePuzzleAnswerValidated(bCorrect);
-	}
+	OnPlayerPuzzleResult.Broadcast(bCorrect);
 
 	// apply sanity changes
 	if (SanityComponent)
@@ -1698,28 +2009,8 @@ void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
 		SanityComponent->ApplySanityDelta(Delta);
 	}
 
-	// show the sanity bar temporarily while the computer is open
-	if (SanityWidgetInstance && GetWorld())
-	{
-		SanityWidgetInstance->SetVisibility(ESlateVisibility::HitTestInvisible);
-		GetWorld()->GetTimerManager().ClearTimer(SanityBarTemporaryShowTimerHandle);
-		GetWorld()->GetTimerManager().SetTimer(
-			SanityBarTemporaryShowTimerHandle,
-			this,
-			&ABryceCharacter::HideSanityBarAfterPuzzleFeedback,
-			SanityBarDisplayDurationAfterPuzzle,
-			false
-		);
-	}
 }
 
-void ABryceCharacter::HideSanityBarAfterPuzzleFeedback()
-{
-	if (ComputerUI.IsOpen() && SanityWidgetInstance)
-	{
-		SanityWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
-	}
-}
 
 
 bool ABryceCharacter::GiveItemById(FName ItemId, int32 Count, const FText& DisplayName)
@@ -1770,6 +2061,21 @@ void ABryceCharacter::ApplySanityDelta(float Delta)
     }
 }
 
+float ABryceCharacter::GetCurrentSanity() const
+{
+	return SanityComponent ? SanityComponent->CurrentSanity : 0.0f;
+}
+
+float ABryceCharacter::GetMaxSanity() const
+{
+	return SanityComponent ? SanityComponent->MaxSanity : 0.0f;
+}
+
+float ABryceCharacter::GetSanityFraction() const
+{
+	return SanityComponent ? SanityComponent->GetSanityFraction() : 0.0f;
+}
+
 bool ABryceCharacter::IsSanityDepleted() const
 {
 	return SanityComponent && SanityComponent->CurrentSanity <= 0.f;
@@ -1800,9 +2106,20 @@ void ABryceCharacter::BeginResting(float MinRecoverPerSecond, float MaxRecoverPe
 	bMoving = false;
 	bW = bA = bS = bD = false;
 	PendingPickup = nullptr;
+	TargetLookYaw = 0.f;
+	TargetLookPitch = 0.f;
+	LookYawOffset = 0.f;
+	LookPitchOffset = 0.f;
 
 	bIsResting = true;
 	bIsInvulnerable = true;
+
+	if (AController* C = GetController())
+	{
+		BaseYawDeg = C->GetControlRotation().Yaw;
+		CurrentBasePitch = RestingPitch;
+		C->SetControlRotation(FRotator(RestingPitch, BaseYawDeg, 0.f));
+	}
 
 	SanityComponent->SetRestingActive(true, MinRecoverPerSecond, MaxRecoverPerSecond, TickIntervalSeconds);
 	
@@ -1822,6 +2139,16 @@ void ABryceCharacter::EndResting()
 
 	bIsResting = false;
 	bIsInvulnerable = false;
+	TargetLookYaw = 0.f;
+	TargetLookPitch = 0.f;
+	LookYawOffset = 0.f;
+	LookPitchOffset = 0.f;
+	CurrentBasePitch = IdlePitch;
+
+	if (AController* C = GetController())
+	{
+		C->SetControlRotation(FRotator(IdlePitch, BaseYawDeg, 0.f));
+	}
 
 	if (SanityComponent)
 	{
@@ -1918,10 +2245,7 @@ bool ABryceCharacter::HasAnyActiveEnemyActors() const
 
 void ABryceCharacter::HandleInventoryChanged()
 {
-	if (TutorialSequence)
-	{
-		TutorialSequence->HandleInventoryChanged();
-	}
+	OnPlayerInventoryChanged.Broadcast();
 
     const bool bHasFlashlightNow = Inventory && Inventory->Has(FlashlightItemId, 1);
     if (bHasFlashlightNow && !bHadFlashlightItem)
@@ -1937,11 +2261,6 @@ void ABryceCharacter::HandleInventoryChanged()
         }
     }
     bHadFlashlightItem = bHasFlashlightNow;
-
-    if (TutorialSequence && TutorialSequence->IsActive())
-    {
-        TutorialSequence->HandleInventoryChanged();
-    }
 }
 
 void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
@@ -2301,26 +2620,185 @@ void ABryceCharacter::DimWorldLights(float Factor)
 
 void ABryceCharacter::OnAnyKeyPressed(FKey Key)
 {
+	UE_LOG(LogTemp, Warning, TEXT("OnAnyKeyPressed: %s  DevMenuOpen=%s"),
+		*Key.ToString(),
+		bIsDevMenuOpen ? TEXT("true") : TEXT("false"));
+	
+	if (Key == EKeys::N)
+	{
+		return;
+	}
+
 	UE_LOG(LogTemp, Warning, TEXT("OnAnyKeyPressed: Key is pressed"));
-	if (!KeyboardClickSound)
+
+	const double NowSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+
+	if (KeyboardClickSound && (LastKeyboardClickTimeSeconds < 0.0 || (NowSeconds - LastKeyboardClickTimeSeconds) >= KeyboardClickCooldownSeconds))
 	{
+		LastKeyboardClickTimeSeconds = NowSeconds;
+		UGameplayStatics::PlaySound2D(this, KeyboardClickSound);
+	}
+}
+bool ABryceCharacter::IsDevModeEnabled() const
+{
+	return bDevModeEnabled;
+}
+void ABryceCharacter::ToggleDevMenu()
+{
+	UE_LOG(LogTemp, Warning, TEXT("ToggleDevMenu called"));
+
+	if (bIsGameOver)
+	{
+		if (!bIsDevMenuOpen)
+		{
+			OpenDevMenu();
+		}
 		return;
 	}
-	// Ignore mouse/gamepad/modifiers
-	if (Key.IsMouseButton() || Key.IsGamepadKey() || Key.IsModifierKey())
+	
+	if (bIsDevMenuOpen)
+	{
+		CloseDevMenu();
+	}
+	else
+	{
+		OpenDevMenu();
+	}
+}
+
+void ABryceCharacter::OpenDevMenu()
+{
+	UE_LOG(LogTemp, Warning, TEXT("OpenDevMenu called"));
+	UE_LOG(LogTemp, Warning, TEXT("DevMenuWidgetClass valid: %s"), DevMenuWidgetClass ? TEXT("Yes") : TEXT("No"));
+
+	if (bIsDevMenuOpen || bIsGameOver)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("OpenDevMenu blocked"));
+		return;
+	}
+
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No PlayerController"));
+		return;
+	}
+
+	if (!DevMenuWidgetInstance && DevMenuWidgetClass)
+	{
+		DevMenuWidgetInstance = CreateWidget<UDevMenuWidget>(PC, DevMenuWidgetClass);
+		UE_LOG(LogTemp, Warning, TEXT("CreateWidget attempted"));
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("DevMenuWidgetInstance valid: %s"), DevMenuWidgetInstance ? TEXT("Yes") : TEXT("No"));
+
+	if (!DevMenuWidgetInstance)
 	{
 		return;
 	}
 
-	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-	if (LastKeyboardClickTimeSeconds >= 0.0
-		&& (Now - LastKeyboardClickTimeSeconds) < KeyboardClickCooldownSeconds)
+	bIsDevMenuOpen = true;
+	bIsInvulnerable = true;
+
+	if (!DevMenuWidgetInstance->IsInViewport())
 	{
+		DevMenuWidgetInstance->AddToViewport(9000);
+		UE_LOG(LogTemp, Warning, TEXT("DevMenu added to viewport"));
+	}
+
+	DevMenuWidgetInstance->SetIsFocusable(true);
+	DevMenuWidgetInstance->SetKeyboardFocus();
+
+	PC->bShowMouseCursor = true;
+
+	FInputModeGameAndUI InputMode;
+	InputMode.SetWidgetToFocus(DevMenuWidgetInstance->TakeWidget());
+	InputMode.SetHideCursorDuringCapture(false);
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	PC->SetInputMode(InputMode);
+
+	PC->SetIgnoreLookInput(true);
+	PC->SetIgnoreMoveInput(true);
+
+	RefreshCrosshairVisibility();
+}
+
+void ABryceCharacter::CloseDevMenu()
+{
+	UE_LOG(LogTemp, Warning, TEXT("CloseDevMenu called"));
+
+	if (!bIsDevMenuOpen)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("CloseDevMenu early return"));
 		return;
 	}
 
-	LastKeyboardClickTimeSeconds = Now;
-	UGameplayStatics::PlaySound2D(GetWorld(), KeyboardClickSound);
+	APlayerController* PC = Cast<APlayerController>(GetController());
+
+	bIsDevMenuOpen = false;
+	bIsInvulnerable = false;
+
+	if (DevMenuWidgetInstance && DevMenuWidgetInstance->IsInViewport())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Removing DevMenu from viewport"));
+		DevMenuWidgetInstance->RemoveFromParent();
+	}
+
+	if (UElapsedTimeCounter* Counter = TimeCounter())
+	{
+		if (bDevMenuWasTimerRunning)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Resuming timer"));
+			Counter->ResumeCounter();
+		}
+	}
+
+	if (PC)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Restoring game input mode"));
+		PC->bShowMouseCursor = false;
+		PC->SetIgnoreLookInput(false);
+		PC->SetIgnoreMoveInput(false);
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+
+	RefreshCrosshairVisibility();
+}
+
+void ABryceCharacter::DevToggleNoclip()
+{
+	const bool bWasEnabled = bDevModeEnabled;
+
+	DevMode();
+
+	if (!bWasEnabled && bDevModeEnabled && bIsDevMenuOpen)
+	{
+		CloseDevMenu();
+	}
+}
+
+void ABryceCharacter::DevPauseTimer()
+{
+	if (UElapsedTimeCounter* Counter = TimeCounter())
+	{
+		Counter->PauseCounter();
+	}
+}
+
+void ABryceCharacter::DevResumeTimer()
+{
+	if (UElapsedTimeCounter* Counter = TimeCounter())
+	{
+		Counter->ResumeCounter();
+	}
+}
+
+void ABryceCharacter::DevSetTimerToZero()
+{
+	if (UElapsedTimeCounter* Counter = TimeCounter())
+	{
+		Counter->AddElapsedSeconds(Counter->GetRemainingSeconds());
+	}
 }
 // NIGHT 1 STUFF
 
