@@ -99,6 +99,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Flow")
 	void CompleteActiveNightFromObjective();
 
+	void SaveRuntimeProgressCheckpoint(ABryceCharacter* Player = nullptr);
+
 private:
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
 	FName TitleMapName = "TitleScreen";

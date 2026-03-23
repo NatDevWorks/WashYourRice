@@ -48,6 +48,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Screens/GameOverWidget.h"
 #include "JumpscareWidget.h"
+#include "GameFlow/NightFlowSubsystem.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -2246,6 +2247,14 @@ bool ABryceCharacter::HasAnyActiveEnemyActors() const
 void ABryceCharacter::HandleInventoryChanged()
 {
 	OnPlayerInventoryChanged.Broadcast();
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			Flow->SaveRuntimeProgressCheckpoint(this);
+		}
+	}
 
     const bool bHasFlashlightNow = Inventory && Inventory->Has(FlashlightItemId, 1);
     if (bHasFlashlightNow && !bHadFlashlightItem)

@@ -8,6 +8,7 @@
 #include "BryceCharacter.h"
 #include "InventoryComponent.h"
 #include "Engine/Texture2D.h"
+#include "poc/UI/UIResponsiveUtils.h"
 
 void UInventoryAppWidget::NativeConstruct()
 {
@@ -28,6 +29,8 @@ void UInventoryAppWidget::NativeConstruct()
 
 	RebuildList();
 	RefreshSlots();
+	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1600.f, 900.f), 0.72f, 1.0f);
+	PocUIResponsive::ApplyTextWrappingToTree(this, 0.28f, 180.f, 420.f, 18);
 }
 
 void UInventoryAppWidget::NativeDestruct()

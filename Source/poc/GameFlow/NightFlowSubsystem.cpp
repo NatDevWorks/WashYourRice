@@ -456,6 +456,30 @@ void UNightFlowSubsystem::HandleNightCompleted()
 	CompleteAndAdvanceActiveNight(3.0f);
 }
 
+void UNightFlowSubsystem::SaveRuntimeProgressCheckpoint(ABryceCharacter* Player)
+{
+	LoadOrCreateSave();
+	if (!CurrentSave)
+	{
+		return;
+	}
+
+	ABryceCharacter* RuntimePlayer = Player;
+	if (!RuntimePlayer)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			RuntimePlayer = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0));
+		}
+	}
+
+	if (RuntimePlayer)
+	{
+		CaptureRuntimeToSave(RuntimePlayer);
+		WriteSaveToDisk();
+	}
+}
+
 void UNightFlowSubsystem::CompleteActiveNightFromObjective()
 {
 	UWorld* World = GetWorld();
@@ -544,6 +568,11 @@ void UNightFlowSubsystem::LoadOrCreateSave()
 		}
 
 		CurrentSave->NextNightToPlay = FMath::Max(1, CurrentSave->NextNightToPlay);
+
+		if (!CurrentSave->bHasPersistentInventorySnapshot && CurrentSave->InventoryItems.Num() > 0)
+		{
+			CurrentSave->bHasPersistentInventorySnapshot = true;
+		}
 	}
 }
 
@@ -567,7 +596,7 @@ void UNightFlowSubsystem::ApplySaveToRuntime(UWorld* World, ABryceCharacter* Pla
 	// Inventory
 	if (UInventoryComponent* Inv = Player->GetInventoryComponent())
 	{
-		if (CurrentSave->InventoryItems.Num() > 0)
+		if (CurrentSave->bHasPersistentInventorySnapshot)
 		{
 			Inv->SetItems(CurrentSave->InventoryItems);
 		}
@@ -600,6 +629,7 @@ void UNightFlowSubsystem::CaptureRuntimeToSave(ABryceCharacter* Player)
 	if (UInventoryComponent* Inv = Player->GetInventoryComponent())
 	{
 		CurrentSave->InventoryItems = Inv->GetItems();
+		CurrentSave->bHasPersistentInventorySnapshot = true;
 	}
 
 	// Puzzle progress

@@ -1,6 +1,6 @@
-//IC-SC.cpp
-#include "SanityComponent.h"
 
+#include "SanityComponent.h"
+#include "poc/UI/UIResponsiveUtils.h"
 #include "Blueprint/UserWidget.h"
 #include "HallucinationWidget.h"
 #include "Kismet/GameplayStatics.h"
@@ -382,6 +382,7 @@ void USanityComponent::PlayRandomVisualHallucination(const FHallucinationTier& T
 	}
 
 	ActiveVisualWidget = Widget;
+	PocUIResponsive::ApplyUniformRootScale(Widget, FVector2D(1920.f, 1080.f), 0.72f, 1.0f);
 	
 	if (UHallucinationWidget* HW = Cast<UHallucinationWidget>(Widget))
 	{
@@ -448,6 +449,7 @@ void USanityComponent::ForceVisualHallucination(float DurationSeconds)
 	if (!Widget) return;
 
 	ActiveVisualWidget = Widget;
+	PocUIResponsive::ApplyUniformRootScale(Widget, FVector2D(1920.f, 1080.f), 0.72f, 1.0f);
 
 	if (UHallucinationWidget* HW = Cast<UHallucinationWidget>(Widget))
 	{

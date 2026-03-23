@@ -8,10 +8,12 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Fonts/SlateFontInfo.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Brushes/SlateColorBrush.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
 #include "Engine/FontFace.h"
+#include "poc/UI/UIResponsiveUtils.h"
 
 TSharedRef<SWidget> UGameNotificationWidget::RebuildWidget()
 {
@@ -123,9 +125,11 @@ void UGameNotificationWidget::ApplyLayout(EGameNotificationLayout Layout)
 	switch (Layout)
 	{
 	case EGameNotificationLayout::BottomCenter:
-		// Full width at bottom; content centered, no background. Text wraps to stay on screen.
+	{
 		NotificationSlot->SetAnchors(FAnchors(0.f, 1.f, 1.f, 1.f));
 		NotificationSlot->SetAlignment(FVector2D(0.5f, 1.f));
+		const FVector2D ViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
+		const float WrapWidth = FMath::Clamp(ViewportSize.X * 0.58f, 320.f, 700.f);
 		NotificationSlot->SetPosition(FVector2D(0.f, -100.f));
 		NotificationSlot->SetSize(FVector2D(0.f, 80.f));
 		BackgroundBorder->SetBrush(FSlateColorBrush(
@@ -135,24 +139,31 @@ void UGameNotificationWidget::ApplyLayout(EGameNotificationLayout Layout)
 		if (MessageText)
 		{
 			MessageText->SetJustification(ETextJustify::Center);
-			MessageText->SetWrapTextAt(700.f);
+			MessageText->SetAutoWrapText(true);
+			MessageText->SetWrapTextAt(WrapWidth);
 		}
 		ApplyNotificationFont(NormalFontSize, 1);
 		break;
+	}
 	case EGameNotificationLayout::LeftCenter:
+	{
 		// Left aligned, vertically centered, black background (Tutorial / Night 1 only). Square corners.
 		NotificationSlot->SetAnchors(FAnchors(0.f, 0.5f, 0.f, 0.5f));
 		NotificationSlot->SetAlignment(FVector2D(0.f, 0.5f));
+		const FVector2D ViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
+		const float PanelWidth = FMath::Clamp(ViewportSize.X * 0.34f, 340.f, 520.f);
 		NotificationSlot->SetPosition(FVector2D(24.f, 0.f));
-		NotificationSlot->SetSize(FVector2D(520.f, 100.f));
+		NotificationSlot->SetSize(FVector2D(PanelWidth, 100.f));
 		BackgroundBorder->SetBrush(FSlateColorBrush(FLinearColor(0.f, 0.f, 0.f, 1.f)));
 		if (MessageText)
 		{
 			MessageText->SetJustification(ETextJustify::Left);
-			// MessageText->SetWrapTextAt(460.f);
+			MessageText->SetAutoWrapText(true);
+			MessageText->SetWrapTextAt(FMath::Max(240.f, PanelWidth - 60.f));
 		}
 		ApplyNotificationFont(CenteredFontSize, 2);
 		break;
+	}
 	}
 }
 
@@ -215,6 +226,7 @@ void UGameNotificationWidget::ShowImmediate(const FText& InText, float DisplayDu
 	{
 		MessageText->SetText(InText);
 	}
+	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1920.f, 1080.f), 0.82f, 1.0f);
 	SetVisibility(ESlateVisibility::HitTestInvisible);
 	bIsCurrentlyShowing = true;
 

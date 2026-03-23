@@ -183,6 +183,10 @@ void UComputerWidget::BuildNotepadPanel()
 		TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
 	}
 
+	UScrollBox* NotepadScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("NotepadScroll"));
+	NotepadScroll->SetAlwaysShowScrollbar(false);
+	NotepadScroll->SetConsumeMouseWheel(EConsumeMouseWheel::WhenScrollingPossible);
+
 	NotepadBodyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NotepadBody"));
 	NotepadBodyText->SetText(FText::FromString(
 		TEXT("If you're seeing this, that means you were caught up in these stupid tests too... "
@@ -200,8 +204,9 @@ void UComputerWidget::BuildNotepadPanel()
 	}
 	NotepadBodyText->SetColorAndOpacity(FLinearColor(0.1f, 0.1f, 0.1f, 1.f));
 	NotepadBodyText->SetJustification(ETextJustify::Left);
+	NotepadScroll->AddChild(NotepadBodyText);
 	{
-		UVerticalBoxSlot* BodySlot  = VBox->AddChildToVerticalBox(NotepadBodyText);
+		UVerticalBoxSlot* BodySlot  = VBox->AddChildToVerticalBox(NotepadScroll);
 		BodySlot->SetPadding(FMargin(0.f));
 		BodySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
@@ -319,9 +324,19 @@ void UComputerWidget::UpdateResponsiveLayout(bool bForce)
 	NotepadSizeBox->SetWidthOverride(NotepadWidth);
 	NotepadSizeBox->SetHeightOverride(NotepadHeight);
 
+	if (NotepadTitleText)
+	{
+		FSlateFontInfo TitleFont = NotepadTitleText->GetFont();
+		TitleFont.Size = FMath::Clamp(FMath::RoundToInt(NotepadWidth / 16.0f), 20, 28);
+		NotepadTitleText->SetFont(TitleFont);
+	}
+
 	if (NotepadBodyText)
 	{
 		NotepadBodyText->SetWrapTextAt(FMath::Max(180.0f, NotepadWidth - 48.0f));
+		FSlateFontInfo BodyFont = NotepadBodyText->GetFont();
+		BodyFont.Size = FMath::Clamp(FMath::RoundToInt(FMath::Min(NotepadWidth / 23.0f, NotepadHeight / 18.0f)), 13, 18);
+		NotepadBodyText->SetFont(BodyFont);
 	}
 }
 

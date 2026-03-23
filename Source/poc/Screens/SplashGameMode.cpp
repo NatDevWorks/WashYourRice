@@ -4,6 +4,7 @@
 #include "TimerManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/Engine.h"
+#include "poc/UI/UIResponsiveUtils.h"
 
 ASplashGameMode::ASplashGameMode() {
     SplashWidgetClass = LoadClass<UUserWidget>(
@@ -26,6 +27,8 @@ void ASplashGameMode::BeginPlay() {
         );
         if (W) {
             W->AddToViewport();
+            PocUIResponsive::ApplyUniformRootScale(W, FVector2D(1920.f, 1080.f), 0.60f, 1.0f);
+            PocUIResponsive::ApplyTextWrappingToTree(W, 0.45f, 220.f, 760.f, 18);
             PC->SetInputMode(FInputModeUIOnly());
             PC->bShowMouseCursor = false;
         }

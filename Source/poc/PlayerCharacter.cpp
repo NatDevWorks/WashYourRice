@@ -2,6 +2,7 @@
 #include "Camera/CameraComponent.h"
 #include "Blueprint/UserWidget.h"
 #include "NoteData.h"
+#include "poc/UI/UIResponsiveUtils.h"
 
 APlayerCharacter::APlayerCharacter()
 {
@@ -29,6 +30,8 @@ void APlayerCharacter::BeginPlay()
 		if (PhoneWidgetInstance)
 		{
 			PhoneWidgetInstance->AddToViewport();
+			PocUIResponsive::ApplyUniformRootScale(PhoneWidgetInstance, FVector2D(1920.f, 1080.f), 0.72f, 1.0f);
+			PocUIResponsive::ApplyTextWrappingToTree(PhoneWidgetInstance, 0.34f, 180.f, 520.f, 18);
 			PhoneWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
 		}
 	}
@@ -39,6 +42,8 @@ void APlayerCharacter::BeginPlay()
 		if (NotesAppWidgetInstance)
 		{
 			NotesAppWidgetInstance->AddToViewport(1);
+			PocUIResponsive::ApplyUniformRootScale(NotesAppWidgetInstance, FVector2D(1920.f, 1080.f), 0.72f, 1.0f);
+			PocUIResponsive::ApplyTextWrappingToTree(NotesAppWidgetInstance, 0.34f, 180.f, 520.f, 18);
 			NotesAppWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
 		}
 	}
@@ -49,6 +54,8 @@ void APlayerCharacter::BeginPlay()
 		if (HealthAppWidgetInstance)
 		{
 			HealthAppWidgetInstance->AddToViewport(1);
+			PocUIResponsive::ApplyUniformRootScale(HealthAppWidgetInstance, FVector2D(1920.f, 1080.f), 0.72f, 1.0f);
+			PocUIResponsive::ApplyTextWrappingToTree(HealthAppWidgetInstance, 0.34f, 180.f, 520.f, 18);
 			HealthAppWidgetInstance->SetVisibility(ESlateVisibility::Hidden);
 		}
 	}
