@@ -15,6 +15,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/TextBlock.h"
+#include "poc/UI/UIResponsiveUtils.h"
 
 namespace
 {
@@ -130,6 +131,8 @@ void UTitleWidget::NativeConstruct()
 	}
 	
 	EnsureNoticeUI();
+	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1920.f, 1080.f), 0.60f, 1.0f);
+	PocUIResponsive::ApplyTextWrappingToTree(this, 0.42f, 220.f, 720.f, 18);
 }
 
 void UTitleWidget::EnsureNoticeUI()
@@ -328,6 +331,8 @@ void UTitleWidget::OnResolutionChanged(FString Sel, ESelectInfo::Type Type)
 {
 	FString Cmd = "r.SetRes " + Sel + "f";
 	UKismetSystemLibrary::ExecuteConsoleCommand(this, Cmd);
+	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1920.f, 1080.f), 0.60f, 1.0f);
+	PocUIResponsive::ApplyTextWrappingToTree(this, 0.42f, 220.f, 720.f, 18);
 }
 
 void UTitleWidget::OnBrightnessChanged(float V)
@@ -361,6 +366,8 @@ void UTitleWidget::OnResetDefault()
 	UKismetSystemLibrary::ExecuteConsoleCommand(this, "r.SetRes 1920x1080f");
 	UKismetSystemLibrary::ExecuteConsoleCommand(this, "r.gamma 1.0");
 	UGameplayStatics::SetSoundMixClassOverride(this, nullptr, nullptr, 0.75f, 1.0f, 0.1f);
+	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1920.f, 1080.f), 0.60f, 1.0f);
+	PocUIResponsive::ApplyTextWrappingToTree(this, 0.42f, 220.f, 720.f, 18);
 }
 
 void UTitleWidget::OnTutorialClicked()

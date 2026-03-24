@@ -5,6 +5,7 @@
 #include "Components/Button.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
+#include "poc/UI/UIResponsiveUtils.h"
 
 void URadarWidget::NativeConstruct()
 {
@@ -31,6 +32,7 @@ void URadarWidget::NativeConstruct()
 	bLocked = false;
 	SetFreqLabel();
 	BuildRandomRow();
+	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1920.f, 1080.f), 0.72f, 1.0f);
 
 	if (RadarBeepSound)
 	{

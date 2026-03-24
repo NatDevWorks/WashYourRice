@@ -10,6 +10,7 @@
 #include "Components/Button.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
+#include "poc/UI/UIResponsiveUtils.h"
 
 void UPocNoticeWidget::SetMessage(const FText& InText, float InSeconds)
 {
@@ -98,6 +99,8 @@ TSharedRef<SWidget> UPocNoticeWidget::RebuildWidget()
 void UPocNoticeWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1920.f, 1080.f), 0.70f, 1.0f);
+	PocUIResponsive::ApplyTextWrappingToTree(this, 0.40f, 220.f, 680.f, 18);
 	StartAutoDismiss();
 }
 

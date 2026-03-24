@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "UObject/ConstructorHelpers.h"
 #include "GameFramework/PlayerController.h"
+#include "poc/UI/UIResponsiveUtils.h"
 
 ALoadingGameMode::ALoadingGameMode()
 {
@@ -61,6 +62,8 @@ void ALoadingGameMode::BeginPlay()
 		if (LoadingWidgetInstance)
 		{
 			LoadingWidgetInstance->AddToViewport(9999);
+			PocUIResponsive::ApplyUniformRootScale(LoadingWidgetInstance, FVector2D(1920.f, 1080.f), 0.60f, 1.0f);
+			PocUIResponsive::ApplyTextWrappingToTree(LoadingWidgetInstance, 0.42f, 220.f, 720.f, 18);
 			UE_LOG(LogTemp, Log, TEXT("[LoadingGameMode] Loading widget added to viewport."));
 		}
 		else

@@ -100,6 +100,8 @@ void UInventoryRowWidget::RefreshLabel()
 	{
 		const FText PrettyName = MakePrettyItemName(ItemId);
 		const FString Line = FString::Printf(TEXT("%s  x%d"), *PrettyName.ToString(), Count);
+		Label->SetAutoWrapText(true);
+		Label->SetWrapTextAt(320.f);
 		Label->SetText(FText::FromString(Line));
 	}
 }
