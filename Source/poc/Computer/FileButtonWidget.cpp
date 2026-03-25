@@ -6,6 +6,10 @@
 #include "Components/TextBlock.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/SizeBox.h"
+#include "Components/WidgetSwitcher.h"
 
 UFileButtonWidget::UFileButtonWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -19,36 +23,85 @@ TSharedRef<SWidget> UFileButtonWidget::RebuildWidget()
         WidgetTree = NewObject<UWidgetTree>(this, UWidgetTree::StaticClass());
     }
 
+    RootSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RootSizeBox"));
+    RootSizeBox->SetWidthOverride(460.f);
+    RootSizeBox->SetHeightOverride(96.f);
+    WidgetTree->RootWidget = RootSizeBox;
+
     OpenButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("OpenButton"));
-    WidgetTree->RootWidget = OpenButton;
     OpenButton->SetBackgroundColor(UComputerWidget::Hex(TEXT("698aaf")));
+    RootSizeBox->AddChild(OpenButton);
 
-	UHorizontalBox* HBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("FileButtonHBox"));
-	OpenButton->AddChild(HBox);
+    LayoutSwitcher = WidgetTree->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(), TEXT("LayoutSwitcher"));
+    OpenButton->AddChild(LayoutSwitcher);
 
-	Label = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Label"));
-	Label->SetJustification(ETextJustify::Center);
-	Label->SetColorAndOpacity(UComputerWidget::Hex(TEXT("f1f1f1")));
-	{
-		FSlateFontInfo Font = Label->GetFont();
-		Font.Size = 34;
-		Label->SetFont(Font);
-	}
-	UHorizontalBoxSlot* LabelSlot = HBox->AddChildToHorizontalBox(Label);
-	LabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	LabelSlot->SetPadding(FMargin(12.f, 0.f, 12.f, 0.f));
+    WideHBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("WideHBox"));
+    LayoutSwitcher->AddChild(WideHBox);
 
-	BinaryLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("BinaryLabel"));
-	BinaryLabel->SetJustification(ETextJustify::Center);
-	BinaryLabel->SetColorAndOpacity(UComputerWidget::Hex(TEXT("f1f1f1")));
-	{
-		FSlateFontInfo Font = BinaryLabel->GetFont();
-		Font.Size = 28;
-		BinaryLabel->SetFont(Font);
-	}
-	UHorizontalBoxSlot* BinSlot = HBox->AddChildToHorizontalBox(BinaryLabel);
-	BinSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
-	BinSlot->SetPadding(FMargin(0.f, 0.f, 12.f, 0.f));
+    WideLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("WideLabel"));
+    WideLabel->SetJustification(ETextJustify::Center);
+    WideLabel->SetColorAndOpacity(UComputerWidget::Hex(TEXT("f1f1f1")));
+    {
+        FSlateFontInfo Font = WideLabel->GetFont();
+        Font.Size = 30;
+        WideLabel->SetFont(Font);
+    }
+    {
+        UHorizontalBoxSlot* LabelSlot = WideHBox->AddChildToHorizontalBox(WideLabel);
+        LabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        LabelSlot->SetPadding(FMargin(16.f, 0.f, 16.f, 0.f));
+        LabelSlot->SetVerticalAlignment(VAlign_Center);
+    }
+
+    WideBinaryLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("WideBinaryLabel"));
+    WideBinaryLabel->SetJustification(ETextJustify::Right);
+    WideBinaryLabel->SetColorAndOpacity(UComputerWidget::Hex(TEXT("f1f1f1")));
+    {
+        FSlateFontInfo Font = WideBinaryLabel->GetFont();
+        Font.Size = 24;
+        WideBinaryLabel->SetFont(Font);
+    }
+    {
+        UHorizontalBoxSlot* BinSlot = WideHBox->AddChildToHorizontalBox(WideBinaryLabel);
+        BinSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+        BinSlot->SetPadding(FMargin(0.f, 0.f, 16.f, 0.f));
+        BinSlot->SetVerticalAlignment(VAlign_Center);
+    }
+
+    NarrowVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("NarrowVBox"));
+    LayoutSwitcher->AddChild(NarrowVBox);
+
+    NarrowLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NarrowLabel"));
+    NarrowLabel->SetJustification(ETextJustify::Center);
+    NarrowLabel->SetColorAndOpacity(UComputerWidget::Hex(TEXT("f1f1f1")));
+    {
+        FSlateFontInfo Font = NarrowLabel->GetFont();
+        Font.Size = 28;
+        NarrowLabel->SetFont(Font);
+    }
+    {
+        UVerticalBoxSlot* LabelVBoxSlot = NarrowVBox->AddChildToVerticalBox(NarrowLabel);
+        LabelVBoxSlot->SetPadding(FMargin(10.f, 8.f, 10.f, 0.f));
+        LabelVBoxSlot->SetHorizontalAlignment(HAlign_Center);
+        LabelVBoxSlot->SetVerticalAlignment(VAlign_Center);
+    }
+
+    NarrowBinaryLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NarrowBinaryLabel"));
+    NarrowBinaryLabel->SetJustification(ETextJustify::Center);
+    NarrowBinaryLabel->SetColorAndOpacity(UComputerWidget::Hex(TEXT("f1f1f1")));
+    {
+        FSlateFontInfo Font = NarrowBinaryLabel->GetFont();
+        Font.Size = 20;
+        NarrowBinaryLabel->SetFont(Font);
+    }
+    {
+        UVerticalBoxSlot* BinaryVBoxSlot = NarrowVBox->AddChildToVerticalBox(NarrowBinaryLabel);
+        BinaryVBoxSlot->SetPadding(FMargin(10.f, 2.f, 10.f, 8.f));
+        BinaryVBoxSlot->SetHorizontalAlignment(HAlign_Center);
+        BinaryVBoxSlot->SetVerticalAlignment(VAlign_Center);
+    }
+
+    LayoutSwitcher->SetActiveWidget(WideHBox);
 
     return Super::RebuildWidget();
 }
@@ -61,33 +114,78 @@ void UFileButtonWidget::NativeConstruct()
     {
         OpenButton->OnClicked.AddDynamic(this, &UFileButtonWidget::HandleClick);
     }
-    
-    if (Label && FileType != EComputerFile::None && Owner)
+
+    RefreshText();
+    SetResponsiveLayout(460.f, 96.f, false);
+}
+
+void UFileButtonWidget::RefreshText()
+{
+    const FString FileName = (FileType != EComputerFile::None && Owner) ? Owner->GetFileName(FileType) : FString();
+    const FText FileNameText = FText::FromString(FileName);
+    const FText BinaryText = BinaryCode.IsEmpty() ? FText::GetEmpty() : FText::FromString(BinaryCode);
+    const ESlateVisibility BinaryVisibility = BinaryCode.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible;
+
+    if (WideLabel) WideLabel->SetText(FileNameText);
+    if (NarrowLabel) NarrowLabel->SetText(FileNameText);
+    if (WideBinaryLabel)
     {
-        Label->SetText(FText::FromString(Owner->GetFileName(FileType)));
+        WideBinaryLabel->SetText(BinaryText);
+        WideBinaryLabel->SetVisibility(BinaryVisibility);
     }
-	if (BinaryLabel)
-	{
-		BinaryLabel->SetText(BinaryCode.IsEmpty() ? FText::GetEmpty() : FText::FromString(BinaryCode));
-		BinaryLabel->SetVisibility(BinaryCode.IsEmpty() ? ESlateVisibility::Hidden : ESlateVisibility::Visible);
-	}
+    if (NarrowBinaryLabel)
+    {
+        NarrowBinaryLabel->SetText(BinaryText);
+        NarrowBinaryLabel->SetVisibility(BinaryVisibility);
+    }
+}
+
+void UFileButtonWidget::ApplyFontSizes(int32 NameFontSize, int32 BinaryFontSize)
+{
+    auto ApplyFont = [](UTextBlock* Text, int32 Size)
+    {
+        if (!Text) return;
+        FSlateFontInfo Font = Text->GetFont();
+        Font.Size = Size;
+        Text->SetFont(Font);
+    };
+
+    ApplyFont(WideLabel, NameFontSize);
+    ApplyFont(NarrowLabel, FMath::Max(16, NameFontSize - 1));
+    ApplyFont(WideBinaryLabel, BinaryFontSize);
+    ApplyFont(NarrowBinaryLabel, FMath::Max(14, BinaryFontSize - 1));
+}
+
+void UFileButtonWidget::SetResponsiveLayout(float InWidth, float InHeight, bool bStackBinary)
+{
+    const float Width = FMath::Max(220.f, InWidth);
+    const float Height = FMath::Max(70.f, InHeight);
+
+    if (RootSizeBox)
+    {
+        RootSizeBox->SetWidthOverride(Width);
+        RootSizeBox->SetHeightOverride(Height);
+    }
+
+    const bool bUseStackedLayout = bStackBinary || Width < 430.f;
+    if (LayoutSwitcher)
+    {
+        LayoutSwitcher->SetActiveWidget(bUseStackedLayout ? static_cast<UWidget*>(NarrowVBox) : static_cast<UWidget*>(WideHBox));
+    }
+
+    const int32 NameFontSize = FMath::Clamp(FMath::RoundToInt(FMath::Min(Width / (bUseStackedLayout ? 14.f : 16.f), Height / (bUseStackedLayout ? 2.8f : 2.5f))), 18, 34);
+    const int32 BinaryFontSize = FMath::Clamp(FMath::RoundToInt(FMath::Min(Width / (bUseStackedLayout ? 18.f : 22.f), Height / (bUseStackedLayout ? 3.8f : 3.0f))), 14, 28);
+    ApplyFontSizes(NameFontSize, BinaryFontSize);
+
+    RefreshText();
 }
 
 void UFileButtonWidget::Setup(EComputerFile InFileType, UComputerWidget* InOwner, const FString& InBinaryCode)
 {
     FileType = InFileType;
     Owner = InOwner;
-	BinaryCode = InBinaryCode;
-
-    if (Label && Owner)
-    {
-        Label->SetText(FText::FromString(Owner->GetFileName(FileType)));
-    }
-	if (BinaryLabel)
-	{
-		BinaryLabel->SetText(BinaryCode.IsEmpty() ? FText::GetEmpty() : FText::FromString(BinaryCode));
-		BinaryLabel->SetVisibility(BinaryCode.IsEmpty() ? ESlateVisibility::Hidden : ESlateVisibility::Visible);
-	}
+    BinaryCode = InBinaryCode;
+    RefreshText();
 }
 
 // Opens File

@@ -6,6 +6,7 @@
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Components/Widget.h"
+#include "Containers/Map.h"
 
 namespace PocUIResponsive
 {
@@ -83,5 +84,42 @@ namespace PocUIResponsive
 
 		const float WrapAt = FMath::Clamp(ViewportSize.X * ScreenWidthFraction, MinWrapWidth, MaxWrapWidth);
 		ApplyTextWrappingRecursive(Widget->GetRootWidget(), WrapAt, MinCharacters);
+	}
+
+	bool ApplyResponsiveWidget(UUserWidget* Widget,
+		const FVector2D& DesignResolution,
+		float MinScale,
+		float MaxScale,
+		float ScreenWidthFraction,
+		float MinWrapWidth,
+		float MaxWrapWidth,
+		int32 MinCharacters,
+		bool bForce)
+	{
+		if (!Widget)
+		{
+			return false;
+		}
+
+		const FVector2D ViewportSize = UWidgetLayoutLibrary::GetViewportSize(Widget);
+		if (ViewportSize.X <= KINDA_SMALL_NUMBER || ViewportSize.Y <= KINDA_SMALL_NUMBER)
+		{
+			return false;
+		}
+
+		static TMap<TWeakObjectPtr<UUserWidget>, FVector2D> LastViewportByWidget;
+		TWeakObjectPtr<UUserWidget> Key(Widget);
+		const FVector2D* LastViewport = LastViewportByWidget.Find(Key);
+		if (!bForce && LastViewport && LastViewport->Equals(ViewportSize, 1.0f))
+		{
+			return false;
+		}
+
+		LastViewportByWidget.FindOrAdd(Key) = ViewportSize;
+
+		ApplyUniformRootScale(Widget, DesignResolution, MinScale, MaxScale);
+		ApplyTextWrappingToTree(Widget, ScreenWidthFraction, MinWrapWidth, MaxWrapWidth, MinCharacters);
+		Widget->InvalidateLayoutAndVolatility();
+		return true;
 	}
 }

@@ -23,8 +23,13 @@ void UGameOverWidget::NativeConstruct()
 		);
 	}
 
-	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1920.f, 1080.f), 0.60f, 1.0f);
-	PocUIResponsive::ApplyTextWrappingToTree(this, 0.40f, 220.f, 680.f, 18);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.40f, 220.f, 680.f, 18, true);
+}
+
+void UGameOverWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.40f, 220.f, 680.f, 18);
 }
 
 void UGameOverWidget::PlayBtnClick()

@@ -29,8 +29,7 @@ void UInventoryAppWidget::NativeConstruct()
 
 	RebuildList();
 	RefreshSlots();
-	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1600.f, 900.f), 0.72f, 1.0f);
-	PocUIResponsive::ApplyTextWrappingToTree(this, 0.28f, 180.f, 420.f, 18);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1600.f, 900.f), 0.40f, 1.0f, 0.28f, 180.f, 420.f, 18, true);
 }
 
 void UInventoryAppWidget::NativeDestruct()
@@ -149,4 +148,11 @@ void UInventoryAppWidget::OnBackClicked()
 	{
 		PlayerRef->CloseInventoryApp(Cast<APlayerController>(PlayerRef->GetController()));
 	}
+}
+
+
+void UInventoryAppWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1600.f, 900.f), 0.40f, 1.0f, 0.28f, 180.f, 420.f, 18);
 }

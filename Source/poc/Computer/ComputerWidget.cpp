@@ -231,18 +231,22 @@ void UComputerWidget::UpdateResponsiveLayout(bool bForce)
 	}
 
 	const FVector2D ViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
-	if (!bForce && ViewportSize.Equals(LastViewportSize, 1.0f))
+	const float ViewportScale = UWidgetLayoutLibrary::GetViewportScale(this);
+
+	if (!bForce
+		&& ViewportSize.Equals(LastViewportSize, 1.0f)
+		&& FMath::IsNearlyEqual(ViewportScale, LastViewportScale, 0.01f))
 	{
 		return;
 	}
 
 	LastViewportSize = ViewportSize;
+	LastViewportScale = ViewportScale;
 
 	const float ViewW = FMath::Max(1.0f, ViewportSize.X);
 	const float ViewH = FMath::Max(1.0f, ViewportSize.Y);
+	const bool bHomeActive = ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == HomeScreen;
 	const bool bEditorActive = ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == EditorScreen;
-	const bool bUseWideLayout = ViewW >= 1500.0f;
-
 	const float Gap = FMath::Clamp(ViewW * 0.018f, 12.0f, 28.0f);
 	const float Pad = FMath::Clamp(ViewW * 0.015f, 10.0f, 24.0f);
 
@@ -250,6 +254,267 @@ void UComputerWidget::UpdateResponsiveLayout(bool bForce)
 	float EditorHeight = 700.0f;
 	float NotepadWidth = 430.0f;
 	float NotepadHeight = 420.0f;
+
+	if (bHomeActive)
+	{
+		const float TopBandY = FMath::Clamp(ViewH * 0.025f, 16.0f, 26.0f);
+		const float ProgressHeight = FMath::Clamp(ViewH * 0.06f, 36.0f, 52.0f);
+		const float ButtonBarHeight = 70.0f;
+		const float Aspect = ViewW / FMath::Max(1.0f, ViewH);
+		const bool bShowObjective = !bIsTutorialMode;
+		const bool bWideHome = !bIsTutorialMode && ViewW >= 1280.0f && Aspect >= 1.45f;
+
+		if (ProgressTextCanvasSlot)
+		{
+			ProgressTextCanvasSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+			ProgressTextCanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+			ProgressTextCanvasSlot->SetPosition(FVector2D(0.f, TopBandY));
+			ProgressTextCanvasSlot->SetSize(FVector2D(FMath::Max(220.f, ViewW - (Pad * 2.0f)), ProgressHeight));
+		}
+		if (ProgressText)
+		{
+			FSlateFontInfo Font = ProgressText->GetFont();
+			Font.Size = FMath::Clamp(FMath::RoundToInt(ViewW / 48.0f), 18, 30);
+			ProgressText->SetFont(Font);
+		}
+
+		if (BottomBarCanvasSlot)
+		{
+			BottomBarCanvasSlot->SetAnchors(FAnchors(0.f, 1.f, 0.f, 1.f));
+			BottomBarCanvasSlot->SetAlignment(FVector2D(0.f, 1.f));
+			BottomBarCanvasSlot->SetPosition(FVector2D(Pad, -Pad));
+			BottomBarCanvasSlot->SetSize(FVector2D(150.f, ButtonBarHeight));
+		}
+
+		if (ObjectiveBox)
+		{
+			ObjectiveBox->SetVisibility(bShowObjective ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		}
+
+		float ObjectiveWidth = FMath::Min(FMath::Clamp(ViewW * (bWideHome ? 0.34f : 0.66f), 320.f, 620.f), ViewW - (Pad * 2.0f));
+		const float ObjectiveHeight = FMath::Clamp(ViewH * 0.16f, 110.f, 150.f);
+		const float ContentTop = TopBandY + ProgressHeight + Gap;
+		const float ContentBottom = ViewH - Pad - (bShowObjective ? (ObjectiveHeight + Gap) : 0.0f);
+		const float AvailableHeight = FMath::Max(140.0f, ContentBottom - ContentTop);
+
+		float HomeListX = 0.0f;
+		float HomeListY = ContentTop;
+		float HomeListWidth = 420.0f;
+		float HomeListHeight = 260.0f;
+
+		if (bIsTutorialMode)
+		{
+			NotepadSizeBox->SetVisibility(ESlateVisibility::Collapsed);
+			HomeListWidth = FMath::Min(FMath::Clamp(ViewW - (Pad * 2.0f), 320.f, 760.f), 640.f);
+			HomeListHeight = FMath::Clamp(AvailableHeight, 220.f, 460.f);
+
+			if (HomeFileListCanvasSlot)
+			{
+				HomeFileListCanvasSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+				HomeFileListCanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+				HomeFileListCanvasSlot->SetPosition(FVector2D(0.f, HomeListY));
+				HomeFileListCanvasSlot->SetSize(FVector2D(HomeListWidth, HomeListHeight));
+			}
+		}
+		else if (bWideHome)
+		{
+			NotepadSizeBox->SetVisibility(ESlateVisibility::Visible);
+
+			float InterGap = FMath::Clamp(ViewW * 0.02f, 16.0f, 32.0f);
+			float TargetListWidth = FMath::Clamp(ViewW * 0.34f, 360.f, 620.f);
+			float TargetNotepadWidth = FMath::Clamp(ViewW * 0.28f, 360.f, 520.f);
+			const float MaxGroupWidth = ViewW - (Pad * 2.0f);
+			float GroupWidth = TargetListWidth + InterGap + TargetNotepadWidth;
+			if (GroupWidth > MaxGroupWidth)
+			{
+				float Excess = GroupWidth - MaxGroupWidth;
+				const float ListReduce = FMath::Min(Excess * 0.6f, TargetListWidth - 320.f);
+				TargetListWidth -= ListReduce;
+				Excess -= ListReduce;
+				const float NoteReduce = FMath::Min(Excess, TargetNotepadWidth - 300.f);
+				TargetNotepadWidth -= NoteReduce;
+				Excess -= NoteReduce;
+				if (Excess > 0.f)
+				{
+					TargetListWidth = FMath::Max(280.f, TargetListWidth - Excess);
+				}
+				GroupWidth = TargetListWidth + InterGap + TargetNotepadWidth;
+			}
+
+			HomeListWidth = TargetListWidth;
+			NotepadWidth = TargetNotepadWidth;
+			HomeListHeight = FMath::Clamp(AvailableHeight, 220.f, 430.f);
+			NotepadHeight = FMath::Clamp(FMath::Min(AvailableHeight, 380.f), 220.f, 380.f);
+
+			const float GroupLeft = (ViewW - GroupWidth) * 0.5f;
+			HomeListX = GroupLeft;
+			HomeListY = ContentTop;
+
+			if (HomeFileListCanvasSlot)
+			{
+				HomeFileListCanvasSlot->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+				HomeFileListCanvasSlot->SetAlignment(FVector2D(0.f, 0.f));
+				HomeFileListCanvasSlot->SetPosition(FVector2D(HomeListX, HomeListY));
+				HomeFileListCanvasSlot->SetSize(FVector2D(HomeListWidth, HomeListHeight));
+			}
+
+			NotepadCanvasSlot->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+			NotepadCanvasSlot->SetAlignment(FVector2D(0.f, 0.f));
+			NotepadCanvasSlot->SetPosition(FVector2D(GroupLeft + HomeListWidth + InterGap, ContentTop));
+			NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
+		}
+		else
+		{
+			NotepadSizeBox->SetVisibility(ESlateVisibility::Visible);
+
+			const float CommonWidth = FMath::Clamp(ViewW - (Pad * 2.0f), 320.f, 760.f);
+			const float InterGap = FMath::Clamp(ViewH * 0.018f, 12.0f, 20.0f);
+			HomeListWidth = FMath::Min(CommonWidth, 640.f);
+			NotepadWidth = CommonWidth;
+
+			float TargetListHeight = FMath::Clamp(AvailableHeight * 0.44f, 150.f, 320.f);
+			float RemainingForNotepad = AvailableHeight - TargetListHeight - InterGap;
+			if (RemainingForNotepad < 150.f)
+			{
+				TargetListHeight = FMath::Max(120.f, AvailableHeight - InterGap - 150.f);
+				RemainingForNotepad = AvailableHeight - TargetListHeight - InterGap;
+			}
+			HomeListHeight = TargetListHeight;
+			NotepadHeight = FMath::Clamp(RemainingForNotepad, 150.f, 280.f);
+
+			if (HomeFileListCanvasSlot)
+			{
+				HomeFileListCanvasSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+				HomeFileListCanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+				HomeFileListCanvasSlot->SetPosition(FVector2D(0.f, HomeListY));
+				HomeFileListCanvasSlot->SetSize(FVector2D(HomeListWidth, HomeListHeight));
+			}
+
+			NotepadCanvasSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+			NotepadCanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+			NotepadCanvasSlot->SetPosition(FVector2D(0.f, HomeListY + HomeListHeight + InterGap));
+			NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
+		}
+
+		if (HomeFileListSizeBox)
+		{
+			HomeFileListSizeBox->SetWidthOverride(HomeListWidth);
+			HomeFileListSizeBox->SetHeightOverride(HomeListHeight);
+		}
+
+		if (!bIsTutorialMode)
+		{
+			NotepadSizeBox->SetWidthOverride(NotepadWidth);
+			NotepadSizeBox->SetHeightOverride(NotepadHeight);
+		}
+
+		if (ObjectiveBoxCanvasSlot)
+		{
+			ObjectiveBoxCanvasSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
+			ObjectiveBoxCanvasSlot->SetAlignment(FVector2D(0.5f, 1.f));
+			ObjectiveBoxCanvasSlot->SetPosition(FVector2D(0.f, -Pad));
+			ObjectiveBoxCanvasSlot->SetSize(FVector2D(ObjectiveWidth, ObjectiveHeight));
+		}
+
+		if (CompletionBannerCanvasSlot)
+		{
+			CompletionBannerCanvasSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+			CompletionBannerCanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+			CompletionBannerCanvasSlot->SetPosition(FVector2D(0.f, TopBandY + ProgressHeight + 4.f));
+			CompletionBannerCanvasSlot->SetSize(FVector2D(FMath::Min(900.f, ViewW - (Pad * 2.0f)), 90.f));
+		}
+
+		if (NightObjectivePrompt)
+		{
+			NightObjectivePrompt->SetWrapTextAt(FMath::Max(220.f, ObjectiveWidth - 24.f));
+			FSlateFontInfo Font = NightObjectivePrompt->GetFont();
+			Font.Size = FMath::Clamp(FMath::RoundToInt(ObjectiveWidth / 26.f), 14, 18);
+			NightObjectivePrompt->SetFont(Font);
+		}
+		if (NightObjectiveFeedback)
+		{
+			NightObjectiveFeedback->SetWrapTextAt(FMath::Max(220.f, ObjectiveWidth - 24.f));
+			FSlateFontInfo Font = NightObjectiveFeedback->GetFont();
+			Font.Size = FMath::Clamp(FMath::RoundToInt(ObjectiveWidth / 28.f), 13, 17);
+			NightObjectiveFeedback->SetFont(Font);
+		}
+		if (NightObjectiveInput)
+		{
+			FEditableTextBoxStyle Style = NightObjectiveInput->WidgetStyle;
+			FSlateFontInfo FontInfo = Style.TextStyle.Font;
+			FontInfo.Size = FMath::Clamp(FMath::RoundToInt(ObjectiveWidth / 22.f), 16, 21);
+			Style.TextStyle.SetFont(FontInfo);
+			NightObjectiveInput->WidgetStyle = Style;
+		}
+		if (NightObjectiveCompletionText)
+		{
+			FSlateFontInfo Font = NightObjectiveCompletionText->GetFont();
+			Font.Size = FMath::Clamp(FMath::RoundToInt(ViewW / 30.f), 20, 40);
+			NightObjectiveCompletionText->SetFont(Font);
+		}
+
+		if (NotepadTitleText && NotepadSizeBox->GetVisibility() != ESlateVisibility::Collapsed)
+		{
+			FSlateFontInfo TitleFont = NotepadTitleText->GetFont();
+			TitleFont.Size = FMath::Clamp(FMath::RoundToInt(NotepadWidth / 18.0f), 18, 28);
+			NotepadTitleText->SetFont(TitleFont);
+		}
+		if (NotepadBodyText && NotepadSizeBox->GetVisibility() != ESlateVisibility::Collapsed)
+		{
+			NotepadBodyText->SetWrapTextAt(FMath::Max(180.0f, NotepadWidth - 48.0f));
+			FSlateFontInfo BodyFont = NotepadBodyText->GetFont();
+			BodyFont.Size = FMath::Clamp(FMath::RoundToInt(FMath::Min((NotepadWidth - 48.0f) / 28.0f, (NotepadHeight - 70.0f) / 11.0f)), 11, 16);
+			NotepadBodyText->SetFont(BodyFont);
+		}
+
+		const float RowGap = bWideHome ? 10.0f : 8.0f;
+		const float ButtonWidth = FMath::Clamp(HomeListWidth - 12.0f, 260.0f, bWideHome ? 560.0f : 620.0f);
+		const bool bStackBinary = ButtonWidth < 460.0f;
+		const float ButtonHeight = bStackBinary ? 84.0f : 70.0f;
+
+		for (int32 i = 0; i < HomeFileButtons.Num(); ++i)
+		{
+			if (HomeFileButtons[i])
+			{
+				HomeFileButtons[i]->SetResponsiveLayout(ButtonWidth, ButtonHeight, bStackBinary);
+				HomeFileButtons[i]->InvalidateLayoutAndVolatility();
+				HomeFileButtons[i]->ForceLayoutPrepass();
+			}
+
+			if (UVerticalBoxSlot* ButtonVBoxSlot = Cast<UVerticalBoxSlot>(HomeFileButtons[i] ? HomeFileButtons[i]->Slot : nullptr))
+			{
+				ButtonVBoxSlot->SetHorizontalAlignment(HAlign_Center);
+				ButtonVBoxSlot->SetVerticalAlignment(VAlign_Top);
+				ButtonVBoxSlot->SetPadding(FMargin(0.f, 0.f, 0.f, (i + 1 == HomeFileButtons.Num()) ? 0.f : RowGap));
+			}
+		}
+
+		if (HomeFileListBox)
+		{
+			HomeFileListBox->InvalidateLayoutAndVolatility();
+			HomeFileListBox->ForceLayoutPrepass();
+		}
+		if (HomeFileScrollBox)
+		{
+			HomeFileScrollBox->InvalidateLayoutAndVolatility();
+			HomeFileScrollBox->ForceLayoutPrepass();
+		}
+		if (HomeFileListSizeBox)
+		{
+			HomeFileListSizeBox->InvalidateLayoutAndVolatility();
+			HomeFileListSizeBox->ForceLayoutPrepass();
+		}
+		if (NotepadSizeBox)
+		{
+			NotepadSizeBox->InvalidateLayoutAndVolatility();
+			NotepadSizeBox->ForceLayoutPrepass();
+		}
+		InvalidateLayoutAndVolatility();
+		ForceLayoutPrepass();
+		return;
+	}
+
+	const bool bUseWideLayout = ViewW >= 1500.0f;
 
 	if (bIsTutorialMode)
 	{
@@ -302,8 +567,8 @@ void UComputerWidget::UpdateResponsiveLayout(bool bForce)
 	}
 	else
 	{
-		EditorWidth = FMath::Clamp(ViewW - (Pad * 2.0f), 620.0f, 980.0f);
-		NotepadWidth = FMath::Clamp(ViewW - (Pad * 2.0f), 320.0f, 620.0f);
+		EditorWidth = FMath::Min(FMath::Clamp(ViewW - (Pad * 2.0f), 520.0f, 980.0f), ViewW - (Pad * 2.0f));
+		NotepadWidth = FMath::Min(FMath::Clamp(ViewW - (Pad * 2.0f), 320.0f, 620.0f), ViewW - (Pad * 2.0f));
 		NotepadHeight = FMath::Clamp(ViewH * 0.20f, 150.0f, 220.0f);
 		const float MaxEditorHeightFromViewport = ViewH - NotepadHeight - Gap - (Pad * 2.0f);
 		EditorHeight = FMath::Clamp(MaxEditorHeightFromViewport, 320.0f, 620.0f);
@@ -525,13 +790,26 @@ void UComputerWidget::BuildHomeScreen()
 {
 	HomeScreen = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HomeScreen"));
 	ScreenSwitcher->AddChild(HomeScreen);
-	
+
+	HomeFileListSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HomeFileListSizeBox"));
+	HomeFileScrollBox = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("HomeFileScrollBox"));
+	HomeFileScrollBox->SetAlwaysShowScrollbar(false);
+	HomeFileScrollBox->SetConsumeMouseWheel(EConsumeMouseWheel::WhenScrollingPossible);
+	HomeFileListBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HomeFileListBox"));
+	HomeFileScrollBox->AddChild(HomeFileListBox);
+	HomeFileListSizeBox->AddChild(HomeFileScrollBox);
+	HomeFileListCanvasSlot = HomeScreen->AddChildToCanvas(HomeFileListSizeBox);
+	HomeFileListCanvasSlot->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+	HomeFileListCanvasSlot->SetAlignment(FVector2D(0.f, 0.f));
+	HomeFileListCanvasSlot->SetPosition(FVector2D(20.f, 90.f));
+	HomeFileListCanvasSlot->SetSize(FVector2D(420.f, 320.f));
+
 	UHorizontalBox* BottomBar = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HomeBottomBar"));
-	UCanvasPanelSlot* BarSlot = HomeScreen->AddChildToCanvas(BottomBar);
-	BarSlot->SetAnchors(FAnchors(0.f, 1.f, 0.f, 1.f));
-	BarSlot->SetAlignment(FVector2D(0.f, 1.f));
-	BarSlot->SetPosition(FVector2D(150.f, -5.f));
-	BarSlot->SetSize(FVector2D(150.f, 70.f));
+	BottomBarCanvasSlot = HomeScreen->AddChildToCanvas(BottomBar);
+	BottomBarCanvasSlot->SetAnchors(FAnchors(0.f, 1.f, 0.f, 1.f));
+	BottomBarCanvasSlot->SetAlignment(FVector2D(0.f, 1.f));
+	BottomBarCanvasSlot->SetPosition(FVector2D(150.f, -5.f));
+	BottomBarCanvasSlot->SetSize(FVector2D(150.f, 70.f));
 
 	// ShutDownButton
 	ShutDownButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ShutDownButton"));
@@ -546,37 +824,24 @@ void UComputerWidget::BuildHomeScreen()
 	ShutDownButton->AddChild(ShutLabel);
 	ShutDownButton->OnClicked.AddDynamic(this, &UComputerWidget::OnShutDownClicked);
 
-	// ResetButton - no longer used; kept commented for reference.
-	// ResetButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ResetButton"));
-	// UHorizontalBoxSlot* ResetSlot = BottomBar->AddChildToHorizontalBox(ResetButton);
-	// ResetSlot->SetPadding(fFMargin(10.f, 0.f, 0.f, 0.f));
-	// ResetSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	// ResetButton->SetBackgroundColor(ColorAccent);
-	// UTextBlock* ResetLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ResetLabel"));
-	// ResetLabel->SetText(FText::FromString(TEXT("Reset")));
-	// FSlateFontInfo ResetFont = ResetLabel->GetFont(); ResetFont.Size = 30; ResetLabel->SetFont(ResetFont);
-	// ResetLabel->SetColorAndOpacity(ColorLight);
-	// ResetLabel->SetJustification(ETextJustify::Center);
-	// ResetButton->AddChild(ResetLabel);
-	// ResetButton->OnClicked.AddDynamic(this, &UComputerWidget::OnResetClicked);
-
 	// Progress Text
 	ProgressText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ProgressText"));
-	UCanvasPanelSlot* TextSlot = HomeScreen->AddChildToCanvas(ProgressText);
-	TextSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
-	TextSlot->SetAlignment(FVector2D(0.5f, 0.f));
-	TextSlot->SetPosition(FVector2D(0.f, 20.f));
-	TextSlot->SetSize(FVector2D(200.f, 50.f));
+	ProgressTextCanvasSlot = HomeScreen->AddChildToCanvas(ProgressText);
+	ProgressTextCanvasSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+	ProgressTextCanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+	ProgressTextCanvasSlot->SetPosition(FVector2D(0.f, 20.f));
+	ProgressTextCanvasSlot->SetSize(FVector2D(300.f, 50.f));
 	FSlateFontInfo ProgFont = ProgressText->GetFont(); ProgFont.Size = 30; ProgressText->SetFont(ProgFont);
 	ProgressText->SetColorAndOpacity(ColorLight);
 	ProgressText->SetJustification(ETextJustify::Center);
-	// pc bottom right prompt
-	UVerticalBox* ObjectiveBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("NightObjectiveBox"));
-	UCanvasPanelSlot* ObjSlot = HomeScreen->AddChildToCanvas(ObjectiveBox);
-	ObjSlot->SetAnchors(FAnchors(1.f, 1.f, 1.f, 1.f));
-	ObjSlot->SetAlignment(FVector2D(1.f, 1.f));
-	ObjSlot->SetPosition(FVector2D(-20.f, -20.f));
-	ObjSlot->SetSize(FVector2D(520.f, 150.f));
+
+	// Bottom-right / bottom-center prompt box.
+	ObjectiveBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("NightObjectiveBox"));
+	ObjectiveBoxCanvasSlot = HomeScreen->AddChildToCanvas(ObjectiveBox);
+	ObjectiveBoxCanvasSlot->SetAnchors(FAnchors(1.f, 1.f, 1.f, 1.f));
+	ObjectiveBoxCanvasSlot->SetAlignment(FVector2D(1.f, 1.f));
+	ObjectiveBoxCanvasSlot->SetPosition(FVector2D(-20.f, -20.f));
+	ObjectiveBoxCanvasSlot->SetSize(FVector2D(520.f, 150.f));
 
 	NightObjectivePrompt = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NightObjectivePrompt"));
 	NightObjectivePrompt->SetText(FText::FromString(TEXT("Enter the binary string from the puzzles to complete the night.")));
@@ -603,7 +868,6 @@ void UComputerWidget::BuildHomeScreen()
 	}
 	ObjectiveBox->AddChildToVerticalBox(NightObjectiveInput);
 	NightObjectiveInput->OnTextCommitted.AddDynamic(this, &UComputerWidget::OnNightObjectiveCommitted);
-	// restore last entered objective input
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
@@ -624,7 +888,7 @@ void UComputerWidget::BuildHomeScreen()
 	}
 	NightObjectiveFeedback->SetColorAndOpacity(ColorLight);
 	ObjectiveBox->AddChildToVerticalBox(NightObjectiveFeedback);
-	
+
 	NightObjectiveCompletionText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NightObjectiveCompletionText"));
 	NightObjectiveCompletionText->SetText(FText::GetEmpty());
 	{
@@ -636,16 +900,12 @@ void UComputerWidget::BuildHomeScreen()
 	NightObjectiveCompletionText->SetJustification(ETextJustify::Center);
 	NightObjectiveCompletionText->SetVisibility(ESlateVisibility::Collapsed);
 
-	{
-		UCanvasPanelSlot* BannerSlot = HomeScreen->AddChildToCanvas(NightObjectiveCompletionText);
-		BannerSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
-		BannerSlot->SetAlignment(FVector2D(0.5f, 0.f));
-		BannerSlot->SetPosition(FVector2D(0.f, 45.f));
-		BannerSlot->SetSize(FVector2D(900.f, 90.f));
-		BannerSlot->SetZOrder(9999);
-	}
-
-	
+	CompletionBannerCanvasSlot = HomeScreen->AddChildToCanvas(NightObjectiveCompletionText);
+	CompletionBannerCanvasSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+	CompletionBannerCanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+	CompletionBannerCanvasSlot->SetPosition(FVector2D(0.f, 45.f));
+	CompletionBannerCanvasSlot->SetSize(FVector2D(900.f, 90.f));
+	CompletionBannerCanvasSlot->SetZOrder(9999);
 }
 
 void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::Type CommitMethod)
@@ -834,17 +1094,11 @@ void UComputerWidget::BuildEditorScreen()
 // Builds Home screen file buttons based on progress
 void UComputerWidget::PopulateHomeButtons()
 {
-	if (!HomeScreen) return;
-	
-	for (int32 i = HomeScreen->GetChildrenCount() - 1; i >= 0; --i)
-	{
-		UWidget* Child = HomeScreen->GetChildAt(i);
-		if (Child && Child->IsA(UFileButtonWidget::StaticClass()))
-		{
-			HomeScreen->RemoveChildAt(i);
-		}
-	}
-    
+	if (!HomeFileListBox) return;
+
+	HomeFileListBox->ClearChildren();
+	HomeFileButtons.Empty();
+
 	int32 NumPuzzles = FMath::Clamp<int32>(FMath::Min(CurrentProgress, MaxPuzzleCount), 1, MaxPuzzleCount);
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
 	{
@@ -853,33 +1107,35 @@ void UComputerWidget::PopulateHomeButtons()
 			NumPuzzles = 1;
 		}
 	}
-	float Spacing = 160.f;
-	float StartY = -((NumPuzzles - 1) * Spacing / 2.f);
-    
+
 	for (int32 i = 1; i <= NumPuzzles; ++i)
 	{
 		EComputerFile File = static_cast<EComputerFile>(static_cast<uint8>(i));
-		FString Name = GetFileName(File);
+		const FString Name = GetFileName(File);
 		if (Name.IsEmpty()) continue;
+
 		const bool bCompleted = (i < CurrentProgress);
 		const FString Bin = (bCompleted && !bIsTutorialMode) ? EnsureBinaryCodeForFile(File) : FString();
 
 		UFileButtonWidget* FileButton = CreateWidget<UFileButtonWidget>(this, UFileButtonWidget::StaticClass());
+		if (!FileButton) continue;
 		FileButton->Setup(File, this, Bin);
-
-		UCanvasPanelSlot* ButtonSlot = HomeScreen->AddChildToCanvas(FileButton);
-		ButtonSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		ButtonSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		float Y = StartY + (i - 1) * Spacing;
-		ButtonSlot->SetPosition(FVector2D(0.f, Y));
-		ButtonSlot->SetSize(FVector2D(380.f, 110.f));
+		UVerticalBoxSlot* ButtonSlot = HomeFileListBox->AddChildToVerticalBox(FileButton);
+		ButtonSlot->SetHorizontalAlignment(HAlign_Center);
+		ButtonSlot->SetVerticalAlignment(VAlign_Top);
+		ButtonSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
+		HomeFileButtons.Add(FileButton);
 	}
-	
+
 	if (ProgressText)
 	{
 		ProgressText->SetText(FText::FromString(FString::Printf(TEXT("Progress: %d/%d"), NumPuzzles, MaxPuzzleCount)));
 	}
 
+	if (ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == HomeScreen)
+	{
+		UpdateResponsiveLayout(true);
+	}
 }
 
 FString UComputerWidget::GetFileName(EComputerFile File)

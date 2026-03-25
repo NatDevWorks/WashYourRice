@@ -29,6 +29,7 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	UPROPERTY(meta = (BindWidget)) UOverlay* PauseOverlay = nullptr;
 	UPROPERTY(meta = (BindWidget)) UButton* Btn_Resume = nullptr;

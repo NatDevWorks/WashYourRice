@@ -19,6 +19,7 @@ class POC_API UInventoryAppWidget : public UUserWidget
 public:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	UPROPERTY(meta=(BindWidget))
 	UScrollBox* ItemsBox = nullptr;
