@@ -116,6 +116,16 @@ private:
 	UPROPERTY() UBorder* NotepadBorder = nullptr;
 	UPROPERTY() UTextBlock* NotepadTitleText = nullptr;
 	UPROPERTY() UTextBlock* NotepadBodyText = nullptr;
+	UPROPERTY() USizeBox* HomeFileListSizeBox = nullptr;
+	UPROPERTY() UScrollBox* HomeFileScrollBox = nullptr;
+	UPROPERTY() UVerticalBox* HomeFileListBox = nullptr;
+	UPROPERTY() UVerticalBox* ObjectiveBox = nullptr;
+	UPROPERTY(Transient) UCanvasPanelSlot* HomeFileListCanvasSlot = nullptr;
+	UPROPERTY(Transient) UCanvasPanelSlot* ObjectiveBoxCanvasSlot = nullptr;
+	UPROPERTY(Transient) UCanvasPanelSlot* ProgressTextCanvasSlot = nullptr;
+	UPROPERTY(Transient) UCanvasPanelSlot* BottomBarCanvasSlot = nullptr;
+	UPROPERTY(Transient) UCanvasPanelSlot* CompletionBannerCanvasSlot = nullptr;
+	UPROPERTY() TArray<UFileButtonWidget*> HomeFileButtons;
 	bool bMazeModeActive = false;
 	FMazeGame MazeGame;
 
@@ -213,6 +223,7 @@ private:
 	void CompleteNightFromComputerObjective();
 
 	FVector2D LastViewportSize = FVector2D::ZeroVector;
+	float LastViewportScale = -1.0f;
 	void ShowTutorialOverlay(const FString& Msg);
 	void HideTutorialOverlay();
 

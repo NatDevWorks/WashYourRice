@@ -57,7 +57,8 @@ void UDialogueWidget::Show(const FText& InText, float DisplayDuration, FLinearCo
 		AddToViewport(140);
 		TakeWidget();
 	}
-	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1920.f, 1080.f), 0.80f, 1.0f);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.45f, 1.0f, 0.62f, 220.f, 1200.f, 18, true);
+	UpdateResponsiveLayout();
 	if (MessageText)
 	{
 		MessageText->SetText(InText);
@@ -91,6 +92,33 @@ void UDialogueWidget::Hide()
 		World->GetTimerManager().ClearTimer(DisplayTimerHandle);
 	}
 	SetVisibility(ESlateVisibility::Hidden);
+}
+
+
+void UDialogueWidget::UpdateResponsiveLayout()
+{
+	if (!MessageText)
+	{
+		return;
+	}
+
+	const FVector2D ViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
+	const float MessageWidth = FMath::Clamp(ViewportSize.X * 0.62f, 220.f, 1200.f);
+	MessageText->SetWrapTextAt(MessageWidth);
+	if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(MessageText->Slot))
+	{
+		CanvasSlot->SetSize(FVector2D(MessageWidth, FMath::Clamp(ViewportSize.Y * 0.12f, 70.f, 140.f)));
+		CanvasSlot->SetPosition(FVector2D(0.f, -FMath::Clamp(ViewportSize.Y * 0.08f, 36.f, 100.f)));
+	}
+}
+
+void UDialogueWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.45f, 1.0f, 0.62f, 220.f, 1200.f, 18))
+	{
+		UpdateResponsiveLayout();
+	}
 }
 
 void UDialogueWidget::NativeDestruct()

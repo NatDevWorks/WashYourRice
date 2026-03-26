@@ -32,7 +32,7 @@ void URadarWidget::NativeConstruct()
 	bLocked = false;
 	SetFreqLabel();
 	BuildRandomRow();
-	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1920.f, 1080.f), 0.72f, 1.0f);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.42f, 1.0f, 0.45f, 220.f, 900.f, 18, true);
 
 	if (RadarBeepSound)
 	{
@@ -53,6 +53,7 @@ void URadarWidget::NativeDestruct()
 void URadarWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.42f, 1.0f, 0.45f, 220.f, 900.f, 18);
 
 	if (bLocked)
 		return;

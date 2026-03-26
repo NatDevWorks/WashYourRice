@@ -265,6 +265,15 @@ void UGameNotificationWidget::OnDisplayTimerElapsed()
 	AdvanceQueue();
 }
 
+void UGameNotificationWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.40f, 1.0f, 0.58f, 220.f, 700.f, 18))
+	{
+		ApplyLayout(ActiveLayout);
+	}
+}
+
 void UGameNotificationWidget::Hide()
 {
 	if (UWorld* World = GetWorld())

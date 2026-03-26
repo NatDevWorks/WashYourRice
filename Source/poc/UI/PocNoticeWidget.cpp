@@ -99,9 +99,14 @@ TSharedRef<SWidget> UPocNoticeWidget::RebuildWidget()
 void UPocNoticeWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	PocUIResponsive::ApplyUniformRootScale(this, FVector2D(1920.f, 1080.f), 0.70f, 1.0f);
-	PocUIResponsive::ApplyTextWrappingToTree(this, 0.40f, 220.f, 680.f, 18);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.38f, 1.0f, 0.40f, 220.f, 680.f, 18, true);
 	StartAutoDismiss();
+}
+
+void UPocNoticeWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.38f, 1.0f, 0.40f, 220.f, 680.f, 18);
 }
 
 void UPocNoticeWidget::StartAutoDismiss()

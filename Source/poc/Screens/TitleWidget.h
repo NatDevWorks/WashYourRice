@@ -21,6 +21,7 @@ class POC_API UTitleWidget : public UUserWidget
 
 public:
 	virtual void NativeConstruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	UFUNCTION() void OnExitClicked();
 	UFUNCTION() void OnExitSettingsClicked();
