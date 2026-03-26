@@ -49,7 +49,7 @@ TSharedRef<SWidget> UFileButtonWidget::RebuildWidget()
     {
         UHorizontalBoxSlot* LabelSlot = WideHBox->AddChildToHorizontalBox(WideLabel);
         LabelSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-        LabelSlot->SetPadding(FMargin(16.f, 0.f, 16.f, 0.f));
+        LabelSlot->SetPadding(FMargin(18.f, 0.f, 18.f, 0.f));
         LabelSlot->SetVerticalAlignment(VAlign_Center);
     }
 
@@ -82,7 +82,7 @@ TSharedRef<SWidget> UFileButtonWidget::RebuildWidget()
     {
         UVerticalBoxSlot* LabelVBoxSlot = NarrowVBox->AddChildToVerticalBox(NarrowLabel);
         LabelVBoxSlot->SetPadding(FMargin(10.f, 8.f, 10.f, 0.f));
-        LabelVBoxSlot->SetHorizontalAlignment(HAlign_Center);
+        LabelVBoxSlot->SetHorizontalAlignment(HAlign_Fill);
         LabelVBoxSlot->SetVerticalAlignment(VAlign_Center);
     }
 
@@ -97,7 +97,7 @@ TSharedRef<SWidget> UFileButtonWidget::RebuildWidget()
     {
         UVerticalBoxSlot* BinaryVBoxSlot = NarrowVBox->AddChildToVerticalBox(NarrowBinaryLabel);
         BinaryVBoxSlot->SetPadding(FMargin(10.f, 2.f, 10.f, 8.f));
-        BinaryVBoxSlot->SetHorizontalAlignment(HAlign_Center);
+        BinaryVBoxSlot->SetHorizontalAlignment(HAlign_Fill);
         BinaryVBoxSlot->SetVerticalAlignment(VAlign_Center);
     }
 
@@ -126,7 +126,11 @@ void UFileButtonWidget::RefreshText()
     const FText BinaryText = BinaryCode.IsEmpty() ? FText::GetEmpty() : FText::FromString(BinaryCode);
     const ESlateVisibility BinaryVisibility = BinaryCode.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible;
 
-    if (WideLabel) WideLabel->SetText(FileNameText);
+    if (WideLabel)
+    {
+        WideLabel->SetText(FileNameText);
+        WideLabel->SetJustification(BinaryCode.IsEmpty() ? ETextJustify::Center : ETextJustify::Left);
+    }
     if (NarrowLabel) NarrowLabel->SetText(FileNameText);
     if (WideBinaryLabel)
     {
@@ -167,14 +171,14 @@ void UFileButtonWidget::SetResponsiveLayout(float InWidth, float InHeight, bool 
         RootSizeBox->SetHeightOverride(Height);
     }
 
-    const bool bUseStackedLayout = bStackBinary || Width < 430.f;
+    const bool bUseStackedLayout = bStackBinary || Width < 430.f || (!BinaryCode.IsEmpty() && Width < 560.f);
     if (LayoutSwitcher)
     {
         LayoutSwitcher->SetActiveWidget(bUseStackedLayout ? static_cast<UWidget*>(NarrowVBox) : static_cast<UWidget*>(WideHBox));
     }
 
-    const int32 NameFontSize = FMath::Clamp(FMath::RoundToInt(FMath::Min(Width / (bUseStackedLayout ? 14.f : 16.f), Height / (bUseStackedLayout ? 2.8f : 2.5f))), 18, 34);
-    const int32 BinaryFontSize = FMath::Clamp(FMath::RoundToInt(FMath::Min(Width / (bUseStackedLayout ? 18.f : 22.f), Height / (bUseStackedLayout ? 3.8f : 3.0f))), 14, 28);
+    const int32 NameFontSize = FMath::Clamp(FMath::RoundToInt(FMath::Min(Width / (bUseStackedLayout ? 15.f : 18.f), Height / (bUseStackedLayout ? 3.0f : 2.8f))), 16, 32);
+    const int32 BinaryFontSize = FMath::Clamp(FMath::RoundToInt(FMath::Min(Width / (bUseStackedLayout ? 22.f : 26.f), Height / (bUseStackedLayout ? 4.2f : 3.4f))), 13, 24);
     ApplyFontSizes(NameFontSize, BinaryFontSize);
 
     RefreshText();
