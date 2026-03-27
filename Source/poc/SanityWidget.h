@@ -50,13 +50,21 @@ protected:
 	void EndRevealEffect();
 	void EndDamageFlash();
 	void EndHealFlash();
+	void SetBrokenBlinkActive(bool bActive);
+	void ToggleBrokenBlink();
+	FLinearColor GetIdleBarColor() const;
+	void RefreshBrokenBlinkFromContext();
 
 	FTimerHandle RevealEffectTimerHandle;
 	FTimerHandle DamageFlashTimerHandle;
 	FTimerHandle HealFlashTimerHandle;
+	FTimerHandle BrokenBlinkTimerHandle;
 
 	FLinearColor DefaultBarColor = FLinearColor(0.f, 0.8f, 0.2f, 1.f);
 	float PreviousSanity = -1.f;
+	bool bBrokenBlinkActive = false;
+	bool bBrokenBlinkVisiblePhase = true;
+	bool bLastSanityChangeWasDrain = false;
 
 	UPROPERTY(EditAnywhere, Category="Sanity|DamageFlash")
 	FLinearColor DamageFlashColor = FLinearColor(1.f, 0.f, 0.f, 1.f);
@@ -69,6 +77,12 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category="Sanity|HealFlash", meta=(ClampMin="0.05"))
 	float HealFlashDurationSeconds = 0.5f;
+
+	UPROPERTY(EditAnywhere, Category="Sanity|BrokenBlink")
+	float BrokenBlinkIntervalSeconds = 0.25f;
+
+	UPROPERTY(EditAnywhere, Category="Sanity|BrokenBlink", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float BrokenBlinkOffOpacity = 0.0f;
 
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
