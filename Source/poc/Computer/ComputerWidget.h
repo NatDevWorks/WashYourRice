@@ -25,6 +25,7 @@ class UEditableTextBox;
 class UFileButtonWidget;
 class UUniformGridPanel;
 class UTexture2D;
+class USoundBase;
 
 // Computer Save Game Class
 UCLASS()
@@ -54,6 +55,7 @@ public:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
     virtual void NativeConstruct() override;
     virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+    virtual FReply NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
     UFUNCTION(BlueprintCallable)
     void CloseComputer();
 	
@@ -124,7 +126,6 @@ private:
 	UPROPERTY(Transient) UCanvasPanelSlot* ObjectiveBoxCanvasSlot = nullptr;
 	UPROPERTY(Transient) UCanvasPanelSlot* ProgressTextCanvasSlot = nullptr;
 	UPROPERTY(Transient) UCanvasPanelSlot* BottomBarCanvasSlot = nullptr;
-	UPROPERTY(Transient) UCanvasPanelSlot* CompletionBannerCanvasSlot = nullptr;
 	UPROPERTY() TArray<UFileButtonWidget*> HomeFileButtons;
 	bool bMazeModeActive = false;
 	FMazeGame MazeGame;
@@ -157,12 +158,59 @@ private:
 
     // Per-File Build Functions
     void BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildNight2MusicMemory(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildNight2Riddle(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildNight2TrapHallway(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildNight2RedLight(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildNight2Wordle(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildHelloWorldPy(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildSeventeenC(UVerticalBox* CodeVBox, bool bCompleted);
 	void AddCodeLineWithFontSize(UVerticalBox* Parent, const FString& Code, int32 FontSize);
 	void BuildPrimeCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildSlideCpp(UVerticalBox* CodeVBox, bool bCompleted);
+	bool IsNight2MusicMemoryFile(EComputerFile File) const;
+	bool IsNight2RiddleFile(EComputerFile File) const;
+	bool IsNight2TrapHallwayFile(EComputerFile File) const;
+	bool IsNight2RedLightFile(EComputerFile File) const;
+	bool IsNight2WordleFile(EComputerFile File) const;
+	int32 GetActiveNightNumberForComputer() const;
+	void EnsureNight2MusicMemoryStateInitialized();
+	void QueueNight2MusicMemoryInitialPlayback();
+	void StartNight2MusicMemoryPlayback();
+	void StopNight2MusicMemoryPlayback();
+	void RefreshNight2MusicMemoryText();
+	void UpdateNight2MusicMemoryButtonVisuals();
+	void HighlightNight2MusicMemoryButton(int32 ButtonIndex, float HighlightDuration);
+	void ClearNight2MusicMemoryHighlight();
+	void PlayNight2MusicMemoryButtonSound(int32 ButtonIndex);
+	void HandleNight2MusicMemoryButtonPressed(int32 ButtonIndex);
+	void EvaluateNight2MusicMemoryInput();
+	void EnsureNight2TrapHallwayStateInitialized();
+	void ResetNight2TrapHallwayState(bool bResetElapsedTime);
+	void TickNight2TrapHallway(float InDeltaTime);
+	void RefreshNight2TrapHallwayText();
+	void CompleteNight2TrapHallway();
+	void EnsureNight2RedLightStateInitialized();
+	void ResetNight2RedLightState(bool bResetElapsedTime);
+	void TickNight2RedLight(float InDeltaTime);
+	void RefreshNight2RedLightText();
+	void CompleteNight2RedLight();
+	void EnsureNight2WordleStateInitialized();
+	void StartNewNight2WordleRound(bool bChooseDifferentWord);
+	void RefreshNight2WordleBoard();
+	void SubmitNight2WordleGuess(const FString& GuessText);
+	void CompleteNight2Wordle();
+	TArray<int32> EvaluateNight2WordleGuess(const FString& GuessText) const;
+	bool IsNight2RedLightCurrentlyRed() const;
+	FString SerializeMusicMemoryIndices(const TArray<int32>& InValues) const;
+	FString SerializeNight2TrapHallwayState() const;
+	void DeserializeNight2TrapHallwayState(const FString& InText);
+	FString SerializeNight2RedLightState() const;
+	void DeserializeNight2RedLightState(const FString& InText);
+	FString SerializeNight2WordleState() const;
+	void DeserializeNight2WordleState(const FString& InText);
+	TArray<int32> DeserializeMusicMemoryIndices(const FString& InText) const;
 
     void AddCodeLine(UVerticalBox* Parent, const FString& Code);
     void AddCodeSegment(UHorizontalBox* Parent, const FString& Code);
@@ -180,6 +228,13 @@ private:
     UFUNCTION() void OnCheckAnswerClicked();
     UFUNCTION() void OnSeventeenHintClicked();
 	UFUNCTION() void OnSeventeenBoxTextChanged(const FText& Text);
+	UFUNCTION() void OnNight2MusicMemoryReplayClicked();
+	UFUNCTION() void OnNight2MusicMemoryClearClicked();
+	UFUNCTION() void OnNight2MusicMemoryBypassCommitted(const FText& Text, ETextCommit::Type CommitMethod);
+	UFUNCTION() void OnNight2TrapHallwayBypassCommitted(const FText& Text, ETextCommit::Type CommitMethod);
+	UFUNCTION() void OnNight2RedLightBypassCommitted(const FText& Text, ETextCommit::Type CommitMethod);
+	UFUNCTION() void OnNight2WordleGuessCommitted(const FText& Text, ETextCommit::Type CommitMethod);
+	UFUNCTION() void OnNight2WordleBypassCommitted(const FText& Text, ETextCommit::Type CommitMethod);
 	
 	// Computer Interface
 	void PopulateHomeButtons();
@@ -272,4 +327,69 @@ private:
 	UFUNCTION() void OnSlideTile8();
 	UFUNCTION() void OnSlideShuffleClicked();
 	UPROPERTY() UButton* SlideShuffleButton = nullptr;
+
+
+	UPROPERTY(EditDefaultsOnly, Category="Computer|Night2|Riddle", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UTexture2D> Night2RiddleImageTexture = nullptr;
+	UPROPERTY() UTextBlock* Night2TrapHallwayStatusText = nullptr;
+	UPROPERTY() UTextBlock* Night2TrapHallwayRenderText = nullptr;
+	UPROPERTY() UEditableTextBox* Night2TrapHallwayBypassInput = nullptr;
+	float Night2TrapHallwayPlayerX = 2.0f;
+	float Night2TrapHallwayPlayerY = 0.0f;
+	float Night2TrapHallwayVelocityY = 0.0f;
+	float Night2TrapHallwayElapsed = 0.0f;
+	int32 Night2TrapHallwayDeaths = 0;
+	bool bNight2TrapHallwayInitialized = false;
+	bool bNight2TrapHallwayMoveLeft = false;
+	bool bNight2TrapHallwayMoveRight = false;
+
+	UPROPERTY() UTextBlock* Night2RedLightStatusText = nullptr;
+	UPROPERTY() UTextBlock* Night2RedLightRenderText = nullptr;
+	UPROPERTY() UEditableTextBox* Night2RedLightBypassInput = nullptr;
+	float Night2RedLightProgress = 0.0f;
+	float Night2RedLightElapsed = 0.0f;
+	int32 Night2RedLightStrikes = 0;
+	bool bNight2RedLightInitialized = false;
+	bool bNight2RedLightIsMoving = false;
+
+	UPROPERTY() UTextBlock* Night2WordleStatusText = nullptr;
+	UPROPERTY() UUniformGridPanel* Night2WordleGrid = nullptr;
+	UPROPERTY() TArray<UBorder*> Night2WordleTileBorders;
+	UPROPERTY() TArray<UTextBlock*> Night2WordleTileTexts;
+	UPROPERTY() UEditableTextBox* Night2WordleGuessInput = nullptr;
+	UPROPERTY() UEditableTextBox* Night2WordleBypassInput = nullptr;
+	TArray<FString> Night2WordleGuesses;
+	int32 Night2WordleCurrentWordIndex = INDEX_NONE;
+	int32 Night2WordlePreviousWordIndex = INDEX_NONE;
+	bool bNight2WordleInitialized = false;
+
+	UPROPERTY(EditDefaultsOnly, Category="Computer|Night2|Music Memory", meta=(AllowPrivateAccess="true"))
+	TArray<TObjectPtr<USoundBase>> Night2MusicMemorySounds;
+	UPROPERTY() UUniformGridPanel* Night2MusicMemoryGrid = nullptr;
+	UPROPERTY() TArray<UButton*> Night2MusicMemoryButtons;
+	UPROPERTY() TArray<UTextBlock*> Night2MusicMemoryButtonTexts;
+	UPROPERTY() UTextBlock* Night2MusicMemoryStatusText = nullptr;
+	UPROPERTY() UTextBlock* Night2MusicMemoryInputText = nullptr;
+	UPROPERTY() UButton* Night2MusicMemoryReplayButton = nullptr;
+	UPROPERTY() UButton* Night2MusicMemoryClearButton = nullptr;
+	UPROPERTY() UEditableTextBox* Night2MusicMemoryBypassInput = nullptr;
+	TArray<int32> Night2MusicMemorySequence;
+	TArray<int32> Night2MusicMemoryPlayerInput;
+	TArray<FLinearColor> Night2MusicMemoryButtonBaseColors;
+	FTimerHandle Night2MusicMemoryPlaybackTimerHandle;
+	FTimerHandle Night2MusicMemoryHighlightTimerHandle;
+	int32 Night2MusicMemoryPlaybackIndex = INDEX_NONE;
+	int32 Night2MusicMemoryHighlightedIndex = INDEX_NONE;
+	bool bNight2MusicMemoryInitialPlaybackQueued = false;
+	bool bNight2MusicMemoryIsPlaying = false;
+
+	UFUNCTION() void OnNight2MusicMemoryButton0();
+	UFUNCTION() void OnNight2MusicMemoryButton1();
+	UFUNCTION() void OnNight2MusicMemoryButton2();
+	UFUNCTION() void OnNight2MusicMemoryButton3();
+	UFUNCTION() void OnNight2MusicMemoryButton4();
+	UFUNCTION() void OnNight2MusicMemoryButton5();
+	UFUNCTION() void OnNight2MusicMemoryButton6();
+	UFUNCTION() void OnNight2MusicMemoryButton7();
+	UFUNCTION() void OnNight2MusicMemoryButton8();
 };

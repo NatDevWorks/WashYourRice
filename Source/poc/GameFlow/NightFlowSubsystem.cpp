@@ -648,13 +648,18 @@ void UNightFlowSubsystem::ApplySaveToRuntime(UWorld* World, ABryceCharacter* Pla
 	{
 		if (UComputerProgressSubsystem* Prog = GI->GetSubsystem<UComputerProgressSubsystem>())
 		{
-			const FNightComputerSaveData* NightData = CurrentSave->NightComputerSaveDataByNight.Find(ActiveNightNumber);
-			FNightComputerSaveData DefaultNightData;
+			FNightComputerSaveData* NightData = CurrentSave->NightComputerSaveDataByNight.Find(ActiveNightNumber);
+			if (!NightData)
+			{
+				NightData = &CurrentSave->NightComputerSaveDataByNight.Add(ActiveNightNumber, FNightComputerSaveData());
+			}
 
-			Prog->PuzzleProgress = NightData ? NightData->PuzzleProgress : DefaultNightData.PuzzleProgress;
-			Prog->PuzzleBinaryCodes = NightData ? NightData->PuzzleBinaryCodes : DefaultNightData.PuzzleBinaryCodes;
+			Prog->ResetPuzzleProgressOnly();
+			Prog->PuzzleProgress = NightData->PuzzleProgress;
+			Prog->PuzzleBinaryCodes = NightData->PuzzleBinaryCodes;
 			Prog->bSumBatteryRewardGranted = CurrentSave->bSumBatteryRewardGranted;
 			Prog->bTutorialCircuitRewardGranted = CurrentSave->bTutorialCircuitRewardGranted;
+			WriteSaveToDisk();
 		}
 	}
 }
@@ -735,7 +740,24 @@ void UNightFlowSubsystem::CompleteAndAdvanceActiveNight(float DelayBeforeTravelS
 		}
 
 		MarkNightCompletedInSave(CompletedNightNumber);
+		if (bHasNextImplementedNight)
+		{
+			CurrentSave->NightComputerSaveDataByNight.Remove(NextNightNumber);
+			CurrentSave->NightComputerSaveDataByNight.Add(NextNightNumber, FNightComputerSaveData());
+		}
 		WriteSaveToDisk();
+	}
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Prog = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			const bool bKeepBatteryReward = Prog->bSumBatteryRewardGranted;
+			const bool bKeepTutorialReward = Prog->bTutorialCircuitRewardGranted;
+			Prog->ResetPuzzleProgressOnly();
+			Prog->bSumBatteryRewardGranted = bKeepBatteryReward;
+			Prog->bTutorialCircuitRewardGranted = bKeepTutorialReward;
+		}
 	}
 
 	if (ActiveScenario)
