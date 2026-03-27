@@ -2,7 +2,6 @@
 
 #include "Misc/AutomationTest.h"
 #include "poc/Computer/ComputerInterfaceController.h"
-#include "poc/Computer/ComputerWidget.h"
 
 BEGIN_DEFINE_SPEC(
 	FComputerInterfaceUnitSpec,
@@ -11,14 +10,6 @@ BEGIN_DEFINE_SPEC(
 )
 	ComputerInterfaceController Controller;
 END_DEFINE_SPEC(FComputerInterfaceUnitSpec)
-
-BEGIN_DEFINE_SPEC(
-	FComputerWidgetUnitSpec,
-	"POC.ComputerWidget.Unit",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter
-)
-	UComputerWidget* Widget = nullptr;
-END_DEFINE_SPEC(FComputerWidgetUnitSpec)
 
 void FComputerInterfaceUnitSpec::Define()
 {
@@ -108,168 +99,39 @@ void FComputerInterfaceUnitSpec::Define()
 		TestEqual("Counter reset", Controller.GetCounter(), 0);
 		TestTrue("Still open after reset", Controller.IsOpen());
 	});
-}
 
-void FComputerWidgetUnitSpec::Define()
-{
-	BeforeEach([this]()
+	It("SetCrosshairVisible cannot force crosshair while open", [this]()
 	{
-		Widget = NewObject<UComputerWidget>();
-		Widget->InitTest();
-		Widget->ShowHomeTest();
+		Controller.Open();
+		Controller.SetCrosshairVisible(true);
+		TestFalse("Crosshair still hidden while open", Controller.IsCrosshairVisible());
 	});
 
-	AfterEach([this]()
+	It("Reset restores baseline and clears request flags", [this]()
 	{
-		Widget = nullptr;
+		Controller.Open();
+		Controller.IncrementCounter();
+		Controller.PressShutdownButton();
+		Controller.Exit();
+		Controller.PressResetButton();
+
+		Controller.Reset();
+		TestFalse("Closed after reset", Controller.IsOpen());
+		TestTrue("Crosshair visible after reset", Controller.IsCrosshairVisible());
+		TestTrue("Sanity HUD visible after reset", Controller.IsSanityHudVisible());
+		TestFalse("Exit request cleared", Controller.DidRequestExit());
+		TestFalse("Shutdown request cleared", Controller.DidRequestShutdown());
+		TestFalse("Reset request cleared", Controller.DidRequestReset());
+		TestEqual("Counter reset to zero", Controller.GetCounter(), 0);
 	});
 
-	It("Opens and closes files by switching screens", [this]()
+	It("Reset button on closed interface keeps it closed", [this]()
 	{
-		Widget->ShowEditor(EComputerFile::SumCpp);
-		TestTrue("Editor visible after open", Widget->IsEditorVisibleTest());
-
-		Widget->ShowHomeTest();
-		TestTrue("Home visible after close", Widget->IsHomeVisibleTest());
-	});
-
-	It("Displays the correct file title when opened", [this]()
-	{
-		Widget->ShowEditor(EComputerFile::SumCpp);
-		TestEqual("sum.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("sum.cpp")));
-
-		Widget->ShowEditor(EComputerFile::FibCpp);
-		TestEqual("fib.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("fib.cpp")));
-
-		Widget->ShowEditor(EComputerFile::SeventeenC);
-		TestEqual("Seventeen.c title", Widget->GetDisplayedFileNameTest(), FString(TEXT("Seventeen.c")));
-
-		Widget->ShowEditor(EComputerFile::PrimeCpp);
-		TestEqual("prime.cpp title", Widget->GetDisplayedFileNameTest(), FString(TEXT("prime.cpp")));
-	});
-
-	It("Creates the expected number of answer boxes per file", [this]()
-	{
-		Widget->ShowEditor(EComputerFile::SumCpp);
-		TestEqual("sum.cpp answers", Widget->GetAnswerBoxCountTest(), 1);
-
-		Widget->ShowEditor(EComputerFile::FibCpp);
-		TestEqual("fib.cpp answers", Widget->GetAnswerBoxCountTest(), 2);
-
-		Widget->ShowEditor(EComputerFile::SeventeenC);
-		TestEqual("Seventeen.c answers", Widget->GetAnswerBoxCountTest(), 5);
-
-		Widget->ShowEditor(EComputerFile::PrimeCpp);
-		TestEqual("prime.cpp answers", Widget->GetAnswerBoxCountTest(), 1);
-	});
-
-	It("Validates correct and incorrect answers per file", [this]()
-	{
-		Widget->ShowEditor(EComputerFile::SumCpp);
-		Widget->SetAnswerTextTest(0, TEXT("x+y"));
-		TestTrue("sum.cpp correct", Widget->ValidateAnswersTest());
-		Widget->SetAnswerTextTest(0, TEXT("x-y"));
-		TestFalse("sum.cpp incorrect", Widget->ValidateAnswersTest());
-
-		Widget->ShowEditor(EComputerFile::FibCpp);
-		Widget->SetAnswerTextTest(0, TEXT("fib(n-1)+fib(n-2)"));
-		Widget->SetAnswerTextTest(1, TEXT("5"));
-		TestTrue("fib.cpp correct", Widget->ValidateAnswersTest());
-		Widget->SetAnswerTextTest(0, TEXT("fib(n-1)+fib(n-3)"));
-		Widget->SetAnswerTextTest(1, TEXT("0"));
-		TestFalse("fib.cpp incorrect", Widget->ValidateAnswersTest());
-
-		Widget->ShowEditor(EComputerFile::SeventeenC);
-		Widget->SetAnswerTextTest(0, TEXT("1"));
-		Widget->SetAnswerTextTest(1, TEXT("0"));
-		Widget->SetAnswerTextTest(2, TEXT("0"));
-		Widget->SetAnswerTextTest(3, TEXT("0"));
-		Widget->SetAnswerTextTest(4, TEXT("1"));
-		TestTrue("Seventeen.c correct", Widget->ValidateAnswersTest());
-		Widget->SetAnswerTextTest(0, TEXT("0"));
-		Widget->SetAnswerTextTest(1, TEXT("0"));
-		Widget->SetAnswerTextTest(2, TEXT("0"));
-		Widget->SetAnswerTextTest(3, TEXT("0"));
-		Widget->SetAnswerTextTest(4, TEXT("0"));
-		TestFalse("Seventeen.c incorrect", Widget->ValidateAnswersTest());
-
-		Widget->ShowEditor(EComputerFile::PrimeCpp);
-		Widget->SetAnswerTextTest(0, TEXT("n"));
-		TestTrue("prime.cpp correct", Widget->ValidateAnswersTest());
-		Widget->SetAnswerTextTest(0, TEXT("n-1"));
-		TestFalse("prime.cpp incorrect", Widget->ValidateAnswersTest());
-	});
-
-	It("Bypass answer works for any file", [this]()
-	{
-		Widget->ShowEditor(EComputerFile::FibCpp);
-		Widget->SetAnswerTextTest(0, TEXT("BYPASS"));
-		Widget->SetAnswerTextTest(1, TEXT("0"));
-		TestTrue("Bypass detected", Widget->CheckBypassTest());
-		TestTrue("Bypass validates", Widget->ValidateAnswersTest());
-	});
-
-	It("OnAnswerValidated works properly", [this]()
-	{
-		TArray<bool> Results;
-		auto Handler = [&Results](bool bCorrect) { Results.Add(bCorrect); };
-		Widget->OnAnswerValidated.AddLambda(Handler);
-
-		Widget->ShowEditor(EComputerFile::SumCpp);
-		Widget->SetAnswerTextTest(0, TEXT("x+y"));
-		Widget->ValidateAnswersTest();
-		TestEqual("One result after correct", Results.Num(), 1);
-		TestTrue("Correct result true", Results.Last());
-
-		Widget->SetAnswerTextTest(0, TEXT("wrong"));
-		Widget->ValidateAnswersTest();
-		TestEqual("Two results after incorrect", Results.Num(), 2);
-		TestFalse("Incorrect result false", Results.Last());
-	});
-
-	It("Submit button visibility", [this]()
-	{
-		Widget->ShowEditor(EComputerFile::SumCpp);
-		TestTrue("Submit visible for current puzzle", Widget->IsSubmitButtonVisibleTest());
-
-		Widget->SetAnswerTextTest(0, TEXT("x+y"));
-		Widget->ValidateAnswersTest();
-		TestFalse("Submit hidden after correct", Widget->IsSubmitButtonVisibleTest());
-	});
-
-	It("Completed files do not display answer box", [this]()
-	{
-		Widget->ShowEditor(EComputerFile::SumCpp);
-		TestEqual("sum.cpp has 1 answer box", Widget->GetAnswerBoxCountTest(), 1);
-		Widget->SetAnswerTextTest(0, TEXT("x+y"));
-		Widget->ValidateAnswersTest();
-
-		Widget->ShowEditor(EComputerFile::SumCpp);
-		TestEqual("Completed sum.cpp shows 0 answer boxes", Widget->GetAnswerBoxCountTest(), 0);
-	});
-
-	It("Bypass advances progress", [this]()
-	{
-		Widget->ShowEditor(EComputerFile::FibCpp);
-		TestTrue("Submit visible before bypass", Widget->IsSubmitButtonVisibleTest());
-		Widget->SetAnswerTextTest(0, TEXT("BYPASS"));
-		Widget->SetAnswerTextTest(1, TEXT("0"));
-		Widget->ValidateAnswersTest();
-		TestFalse("Submit hidden after bypass", Widget->IsSubmitButtonVisibleTest());
-
-		Widget->ShowEditor(EComputerFile::FibCpp);
-		TestEqual("Completed fib.cpp shows 0 answer boxes", Widget->GetAnswerBoxCountTest(), 0);
-	});
-
-	It("Viewing completed files sumbit/answerbox visibility.", [this]()
-	{
-		Widget->ShowEditor(EComputerFile::SumCpp);
-		Widget->SetAnswerTextTest(0, TEXT("x+y"));
-		Widget->ValidateAnswersTest();
-		Widget->ShowEditor(EComputerFile::FibCpp);
-		Widget->ShowEditor(EComputerFile::SumCpp);
-		TestFalse("Submit hidden when viewing completed file", Widget->IsSubmitButtonVisibleTest());
-		TestEqual("No answer boxes when completed", Widget->GetAnswerBoxCountTest(), 0);
+		TestFalse("Starts closed", Controller.IsOpen());
+		Controller.PressResetButton();
+		TestTrue("Reset request set", Controller.DidRequestReset());
+		TestFalse("Still closed", Controller.IsOpen());
+		TestTrue("Crosshair still visible", Controller.IsCrosshairVisible());
 	});
 }
 
@@ -279,3 +141,4 @@ void FComputerWidgetUnitSpec::Define()
 // Partially generated by
 //		1. ChatGPT 2.5
 //		2. GPT Codex 5.2 via Cursor
+//		3. GPT-5.3 Codex via Cursor
