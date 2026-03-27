@@ -67,6 +67,7 @@ void UNightFlowSubsystem::BeginNewGameFlow()
 	PendingStartMode = ENightStartMode::NewGame;
 	PendingNightNumber = 1;
 	PendingDifficulty = EGameDifficulty::Normal;
+	bPendingIntroStory = true;
 	LoadingAdvanceRecoveryCount = 0;
 }
 
@@ -81,6 +82,7 @@ void UNightFlowSubsystem::BeginContinueFlow()
 	PendingStartMode = ENightStartMode::ContinueGame;
 	PendingNightNumber = (CurrentSave ? CurrentSave->NextNightToPlay : 1);
 	PendingDifficulty = EGameDifficulty::Normal;
+	bPendingIntroStory = false;
 	LoadingAdvanceRecoveryCount = 0;
 }
 
@@ -100,6 +102,26 @@ void UNightFlowSubsystem::QueueStartNightFromTitle(int32 NightNumber, EGameDiffi
 	LoadingAdvanceRecoveryCount = 0;
 
 	UE_LOG(LogTemp, Log, TEXT("[NightFlow] Queued start: Night=%d Mode=%d Difficulty=%d"), PendingNightNumber, (int32)PendingStartMode, (int32)PendingDifficulty);
+}
+
+void UNightFlowSubsystem::ContinueFromStoryScene()
+{
+	if (PendingStartMode == ENightStartMode::None)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[NightFlow] ContinueFromStoryScene ignored because no night start is pending."));
+		return;
+	}
+
+	bPendingIntroStory = false;
+	FlowState = ENightFlowState::Loading;
+	LoadingAdvanceRecoveryCount = 0;
+	bFastAdvanceNextLoading = false;
+
+	if (UWorld* World = GetWorld())
+	{
+		UE_LOG(LogTemp, Log, TEXT("[NightFlow] Story scene complete. Returning to LoadingScreen before Night %d."), PendingNightNumber);
+		UGameplayStatics::OpenLevel(World, LoadingMapName);
+	}
 }
 
 void UNightFlowSubsystem::AbortToTitle(UWorld* World)
@@ -122,6 +144,7 @@ void UNightFlowSubsystem::AbortToTitle(UWorld* World)
 	PendingStartMode = ENightStartMode::None;
 	PendingNightNumber = 1;
 	PendingDifficulty = EGameDifficulty::Normal;
+	bPendingIntroStory = false;
 	bStartWithTutorial = false;
 	LoadingAdvanceRecoveryCount = 0;
 	bFastAdvanceNextLoading = false;
@@ -235,17 +258,18 @@ void UNightFlowSubsystem::HandlePostLoadMapWithWorld(UWorld* LoadedWorld)
 			LoadingAdvanceWorld = LoadedWorld;
 
 			const TWeakObjectPtr<UWorld> WeakLoadingWorld = LoadedWorld;
-			const FName TargetNightMap = ResolveNightMapName(PendingNightNumber);
+			const bool bGoToStoryScene = ShouldEnterIntroStoryBeforeNight();
+			const FName TargetMap = bGoToStoryScene ? StorySceneMapName : ResolveNightMapName(PendingNightNumber);
 			const int32 TargetNightNumber = PendingNightNumber;
 			const int32 TargetMode = (int32)PendingStartMode;
 
-			if (TargetNightMap.IsNone())
+			if (TargetMap.IsNone())
 			{
-				UE_LOG(LogTemp, Error, TEXT("[NightFlow] No map registered for pending Night %d"), PendingNightNumber);
+				UE_LOG(LogTemp, Error, TEXT("[NightFlow] No map registered for pending destination (Night %d Story=%s)"), PendingNightNumber, bGoToStoryScene ? TEXT("true") : TEXT("false"));
 				return;
 			}
 
-			LoadedWorld->GetTimerManager().SetTimer(LoadingAdvanceTimer, [this, WeakLoadingWorld, TargetNightMap, TargetNightNumber, TargetMode]()
+			LoadedWorld->GetTimerManager().SetTimer(LoadingAdvanceTimer, [this, WeakLoadingWorld, TargetMap, TargetNightNumber, TargetMode, bGoToStoryScene]()
 			{
 				UWorld* W = WeakLoadingWorld.Get();
 				if (!W)
@@ -255,10 +279,27 @@ void UNightFlowSubsystem::HandlePostLoadMapWithWorld(UWorld* LoadedWorld)
 				}
 				
 				ClearReturnToTitleTimer();
-				UE_LOG(LogTemp, Log, TEXT("[NightFlow] Auto-advancing Loading -> Night (Map=%s PendingNight=%d Mode=%d)"), *TargetNightMap.ToString(), TargetNightNumber, TargetMode);
-				UGameplayStatics::OpenLevel(W, TargetNightMap);
+				if (bGoToStoryScene)
+				{
+					const FString OpenOptions = FString::Printf(TEXT("game=/Script/poc.StorySceneGameMode"));
+					UE_LOG(LogTemp, Log, TEXT("[NightFlow] Auto-advancing Loading -> StoryScene (Map=%s PendingNight=%d Mode=%d)"), *TargetMap.ToString(), TargetNightNumber, TargetMode);
+					UGameplayStatics::OpenLevel(W, TargetMap, true, OpenOptions);
+					return;
+				}
+
+				UE_LOG(LogTemp, Log, TEXT("[NightFlow] Auto-advancing Loading -> Night (Map=%s PendingNight=%d Mode=%d)"), *TargetMap.ToString(), TargetNightNumber, TargetMode);
+				UGameplayStatics::OpenLevel(W, TargetMap);
 			}, EffectiveDelaySeconds, false);
 		}
+		return;
+	}
+
+	if (MapName == StorySceneMapName.ToString())
+	{
+		ClearReturnToTitleTimer();
+		ClearLoadingAdvanceTimer();
+		FlowState = ENightFlowState::Story;
+		UE_LOG(LogTemp, Log, TEXT("[NightFlow] Entered StoryScene map. PendingNight=%d Mode=%d"), PendingNightNumber, (int32)PendingStartMode);
 		return;
 	}
 
@@ -456,6 +497,30 @@ void UNightFlowSubsystem::HandleNightCompleted()
 	CompleteAndAdvanceActiveNight(3.0f);
 }
 
+void UNightFlowSubsystem::SaveRuntimeProgressCheckpoint(ABryceCharacter* Player)
+{
+	LoadOrCreateSave();
+	if (!CurrentSave)
+	{
+		return;
+	}
+
+	ABryceCharacter* RuntimePlayer = Player;
+	if (!RuntimePlayer)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			RuntimePlayer = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0));
+		}
+	}
+
+	if (RuntimePlayer)
+	{
+		CaptureRuntimeToSave(RuntimePlayer);
+		WriteSaveToDisk();
+	}
+}
+
 void UNightFlowSubsystem::CompleteActiveNightFromObjective()
 {
 	UWorld* World = GetWorld();
@@ -544,6 +609,11 @@ void UNightFlowSubsystem::LoadOrCreateSave()
 		}
 
 		CurrentSave->NextNightToPlay = FMath::Max(1, CurrentSave->NextNightToPlay);
+
+		if (!CurrentSave->bHasPersistentInventorySnapshot && CurrentSave->InventoryItems.Num() > 0)
+		{
+			CurrentSave->bHasPersistentInventorySnapshot = true;
+		}
 	}
 }
 
@@ -567,7 +637,7 @@ void UNightFlowSubsystem::ApplySaveToRuntime(UWorld* World, ABryceCharacter* Pla
 	// Inventory
 	if (UInventoryComponent* Inv = Player->GetInventoryComponent())
 	{
-		if (CurrentSave->InventoryItems.Num() > 0)
+		if (CurrentSave->bHasPersistentInventorySnapshot)
 		{
 			Inv->SetItems(CurrentSave->InventoryItems);
 		}
@@ -578,13 +648,18 @@ void UNightFlowSubsystem::ApplySaveToRuntime(UWorld* World, ABryceCharacter* Pla
 	{
 		if (UComputerProgressSubsystem* Prog = GI->GetSubsystem<UComputerProgressSubsystem>())
 		{
-			const FNightComputerSaveData* NightData = CurrentSave->NightComputerSaveDataByNight.Find(ActiveNightNumber);
-			FNightComputerSaveData DefaultNightData;
+			FNightComputerSaveData* NightData = CurrentSave->NightComputerSaveDataByNight.Find(ActiveNightNumber);
+			if (!NightData)
+			{
+				NightData = &CurrentSave->NightComputerSaveDataByNight.Add(ActiveNightNumber, FNightComputerSaveData());
+			}
 
-			Prog->PuzzleProgress = NightData ? NightData->PuzzleProgress : DefaultNightData.PuzzleProgress;
-			Prog->PuzzleBinaryCodes = NightData ? NightData->PuzzleBinaryCodes : DefaultNightData.PuzzleBinaryCodes;
+			Prog->ResetPuzzleProgressOnly();
+			Prog->PuzzleProgress = NightData->PuzzleProgress;
+			Prog->PuzzleBinaryCodes = NightData->PuzzleBinaryCodes;
 			Prog->bSumBatteryRewardGranted = CurrentSave->bSumBatteryRewardGranted;
 			Prog->bTutorialCircuitRewardGranted = CurrentSave->bTutorialCircuitRewardGranted;
+			WriteSaveToDisk();
 		}
 	}
 }
@@ -600,6 +675,7 @@ void UNightFlowSubsystem::CaptureRuntimeToSave(ABryceCharacter* Player)
 	if (UInventoryComponent* Inv = Player->GetInventoryComponent())
 	{
 		CurrentSave->InventoryItems = Inv->GetItems();
+		CurrentSave->bHasPersistentInventorySnapshot = true;
 	}
 
 	// Puzzle progress
@@ -664,7 +740,24 @@ void UNightFlowSubsystem::CompleteAndAdvanceActiveNight(float DelayBeforeTravelS
 		}
 
 		MarkNightCompletedInSave(CompletedNightNumber);
+		if (bHasNextImplementedNight)
+		{
+			CurrentSave->NightComputerSaveDataByNight.Remove(NextNightNumber);
+			CurrentSave->NightComputerSaveDataByNight.Add(NextNightNumber, FNightComputerSaveData());
+		}
 		WriteSaveToDisk();
+	}
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Prog = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			const bool bKeepBatteryReward = Prog->bSumBatteryRewardGranted;
+			const bool bKeepTutorialReward = Prog->bTutorialCircuitRewardGranted;
+			Prog->ResetPuzzleProgressOnly();
+			Prog->bSumBatteryRewardGranted = bKeepBatteryReward;
+			Prog->bTutorialCircuitRewardGranted = bKeepTutorialReward;
+		}
 	}
 
 	if (ActiveScenario)
@@ -690,6 +783,7 @@ void UNightFlowSubsystem::CompleteAndAdvanceActiveNight(float DelayBeforeTravelS
 		PendingStartMode = ENightStartMode::ContinueGame;
 		PendingNightNumber = NextNightNumber;
 		PendingDifficulty = ActiveDifficulty;
+		bPendingIntroStory = false;
 		LoadingAdvanceRecoveryCount = 0;
 		bFastAdvanceNextLoading = false;
 
@@ -707,6 +801,7 @@ void UNightFlowSubsystem::CompleteAndAdvanceActiveNight(float DelayBeforeTravelS
 	PendingStartMode = ENightStartMode::None;
 	PendingNightNumber = 1;
 	PendingDifficulty = EGameDifficulty::Normal;
+	bPendingIntroStory = false;
 
 	World->GetTimerManager().SetTimer(ReturnToTitleTimer, [this, WeakReturnWorld]()
 	{
@@ -716,6 +811,15 @@ void UNightFlowSubsystem::CompleteAndAdvanceActiveNight(float DelayBeforeTravelS
 			UGameplayStatics::OpenLevel(W, TitleMapName);
 		}
 	}, FMath::Max(0.f, DelayBeforeTravelSeconds), false);
+}
+
+bool UNightFlowSubsystem::ShouldEnterIntroStoryBeforeNight() const
+{
+	return bPendingIntroStory
+		&& !bStartWithTutorial
+		&& PendingStartMode == ENightStartMode::NewGame
+		&& PendingNightNumber == 1
+		&& !StorySceneMapName.IsNone();
 }
 
 FName UNightFlowSubsystem::ResolveNightMapName(int32 NightNumber) const

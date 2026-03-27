@@ -4,8 +4,10 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/TextBlock.h"
 #include "Fonts/SlateFontInfo.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
+#include "poc/UI/UIResponsiveUtils.h"
 
 TSharedRef<SWidget> UDialogueWidget::RebuildWidget()
 {
@@ -21,7 +23,7 @@ TSharedRef<SWidget> UDialogueWidget::RebuildWidget()
 	MessageText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MessageText"));
 	MessageText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
 	MessageText->SetJustification(ETextJustify::Center);
-	MessageText->SetAutoWrapText(false);
+	MessageText->SetAutoWrapText(true);
 	FSlateFontInfo MsgFont = MessageText->GetFont();
 	MsgFont.Size = 22;
 
@@ -33,7 +35,10 @@ TSharedRef<SWidget> UDialogueWidget::RebuildWidget()
 	CanvasSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
 	CanvasSlot->SetAlignment(FVector2D(0.5f, 1.f));
 	CanvasSlot->SetPosition(FVector2D(0.f, -100.f));
-	CanvasSlot->SetSize(FVector2D(1200.f, 80.f));
+	const FVector2D ViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
+	const float MessageWidth = FMath::Clamp(ViewportSize.X * 0.62f, 420.f, 1200.f);
+	CanvasSlot->SetSize(FVector2D(MessageWidth, 90.f));
+	MessageText->SetWrapTextAt(MessageWidth);
 	CanvasSlot->SetZOrder(140);
 
 	return Super::RebuildWidget();
@@ -52,6 +57,8 @@ void UDialogueWidget::Show(const FText& InText, float DisplayDuration, FLinearCo
 		AddToViewport(140);
 		TakeWidget();
 	}
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.45f, 1.0f, 0.62f, 220.f, 1200.f, 18, true);
+	UpdateResponsiveLayout();
 	if (MessageText)
 	{
 		MessageText->SetText(InText);
@@ -85,6 +92,33 @@ void UDialogueWidget::Hide()
 		World->GetTimerManager().ClearTimer(DisplayTimerHandle);
 	}
 	SetVisibility(ESlateVisibility::Hidden);
+}
+
+
+void UDialogueWidget::UpdateResponsiveLayout()
+{
+	if (!MessageText)
+	{
+		return;
+	}
+
+	const FVector2D ViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
+	const float MessageWidth = FMath::Clamp(ViewportSize.X * 0.62f, 220.f, 1200.f);
+	MessageText->SetWrapTextAt(MessageWidth);
+	if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(MessageText->Slot))
+	{
+		CanvasSlot->SetSize(FVector2D(MessageWidth, FMath::Clamp(ViewportSize.Y * 0.12f, 70.f, 140.f)));
+		CanvasSlot->SetPosition(FVector2D(0.f, -FMath::Clamp(ViewportSize.Y * 0.08f, 36.f, 100.f)));
+	}
+}
+
+void UDialogueWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.45f, 1.0f, 0.62f, 220.f, 1200.f, 18))
+	{
+		UpdateResponsiveLayout();
+	}
 }
 
 void UDialogueWidget::NativeDestruct()

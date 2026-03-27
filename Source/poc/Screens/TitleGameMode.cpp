@@ -2,6 +2,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "TitleWidget.h"
+#include "poc/UI/UIResponsiveUtils.h"
 
 ATitleGameMode::ATitleGameMode()
 {
@@ -58,7 +59,8 @@ void ATitleGameMode::BeginPlay()
 
 
     CreatedTitleWidget->AddToViewport();
-
+    PocUIResponsive::ApplyUniformRootScale(CreatedTitleWidget, FVector2D(1920.f, 1080.f), 0.60f, 1.0f);
+    PocUIResponsive::ApplyTextWrappingToTree(CreatedTitleWidget, 0.42f, 220.f, 720.f, 18);
 
     PC->bShowMouseCursor = true;
 

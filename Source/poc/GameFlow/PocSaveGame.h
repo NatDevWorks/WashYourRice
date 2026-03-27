@@ -49,4 +49,7 @@ public:
 	
 	UPROPERTY(BlueprintReadWrite, Category="Save")
 	TArray<FItemStack> InventoryItems;
+
+	UPROPERTY(BlueprintReadWrite, Category="Save")
+	bool bHasPersistentInventorySnapshot = false;
 };

@@ -23,6 +23,7 @@
 #include "InputCoreTypes.h"
 #include "Styling/SlateColor.h"
 #include "Fonts/SlateFontInfo.h"
+#include "Styling/CoreStyle.h"
 #include "FileButtonWidget.h"
 #include "GameFramework/SaveGame.h"
 #include "poc/BryceCharacter.h"
@@ -30,11 +31,56 @@
 #include "poc/GameFlow/NightFlowSubsystem.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Engine/Texture2D.h"
+#include "Sound/SoundBase.h"
+#include "Components/AudioComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Styling/SlateBrush.h"
 #include "InputCoreTypes.h"
 
 static const int32 Z_OVERLAY = 100;
+
+namespace
+{
+constexpr int32 Night2TrapHallwayWidth = 36;
+constexpr int32 Night2TrapHallwayHeight = 10;
+constexpr int32 Night2TrapHallwayFloorRow = Night2TrapHallwayHeight - 2;
+constexpr float Night2TrapStandingY = static_cast<float>(Night2TrapHallwayFloorRow - 1);
+constexpr float Night2TrapStartX = 2.0f;
+constexpr float Night2TrapGoalX = static_cast<float>(Night2TrapHallwayWidth - 3);
+constexpr float Night2TrapMoveSpeed = 8.0f;
+constexpr float Night2TrapGravity = 28.0f;
+constexpr float Night2TrapJumpVelocity = -10.5f;
+constexpr float Night2TrapCycleDuration = 1.45f;
+constexpr float Night2TrapActiveDuration = 0.62f;
+constexpr int32 Night2TrapHallwayHazardCount = 6;
+const int32 Night2TrapHallwayHazardXs[Night2TrapHallwayHazardCount] = { 8, 13, 18, 23, 28, 31 };
+const float Night2TrapHallwayHazardPhases[Night2TrapHallwayHazardCount] = { 0.00f, 0.16f, 0.42f, 0.73f, 1.02f, 1.21f };
+constexpr int32 Night2RedLightTrackCells = 30;
+constexpr float Night2RedLightGoalProgress = 33.0f;
+constexpr float Night2RedLightMoveSpeed = 8.25f;
+constexpr float Night2RedLightGreenDuration = 1.35f;
+constexpr float Night2RedLightRedDuration = 1.10f;
+constexpr float Night2RedLightCycleDuration = Night2RedLightGreenDuration + Night2RedLightRedDuration;
+constexpr int32 Night2WordleMaxAttempts = 6;
+constexpr int32 Night2WordleMaxWordLength = 5;
+constexpr int32 Night2WordleWordCount = 4;
+const TCHAR* Night2WordleWords[Night2WordleWordCount] = { TEXT("death"), TEXT("watch"), TEXT("kills"), TEXT("hunts") };
+
+int32 ChooseNight2WordleIndexDifferentFrom(int32 PreviousIndex)
+{
+    if (Night2WordleWordCount <= 1)
+    {
+        return 0;
+    }
+
+    int32 NewIndex = PreviousIndex;
+    while (NewIndex == PreviousIndex)
+    {
+        NewIndex = FMath::RandRange(0, Night2WordleWordCount - 1);
+    }
+    return NewIndex;
+}
+}
 
 UComputerWidget::UComputerWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -62,6 +108,22 @@ UComputerWidget::UComputerWidget(const FObjectInitializer& ObjectInitializer)
                 BackgroundTexture = DesktopTexAlt.Object;
             }
         }
+    }
+
+    if (Night2MusicMemorySounds.Num() == 0)
+    {
+        Night2MusicMemorySounds.SetNum(9);
+
+        // temp comments until i make sound assets
+        // Night2MusicMemorySounds[0] = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/Notes/Note_C.Note_C"));
+        // Night2MusicMemorySounds[1] = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/Notes/Note_D.Note_D"));
+        // .through index 8.
+        // Leaving entries as nullptr keeps the puzzle silent for that pad
+    }
+
+    if (!Night2RiddleImageTexture)
+    {
+        // Night2RiddleImageTexture = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/Night2/RiddleImage.RiddleImage"));
     }
 }
 
@@ -183,6 +245,10 @@ void UComputerWidget::BuildNotepadPanel()
 		TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
 	}
 
+	UScrollBox* NotepadScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("NotepadScroll"));
+	NotepadScroll->SetAlwaysShowScrollbar(false);
+	NotepadScroll->SetConsumeMouseWheel(EConsumeMouseWheel::WhenScrollingPossible);
+
 	NotepadBodyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NotepadBody"));
 	NotepadBodyText->SetText(FText::FromString(
 		TEXT("If you're seeing this, that means you were caught up in these stupid tests too... "
@@ -200,8 +266,9 @@ void UComputerWidget::BuildNotepadPanel()
 	}
 	NotepadBodyText->SetColorAndOpacity(FLinearColor(0.1f, 0.1f, 0.1f, 1.f));
 	NotepadBodyText->SetJustification(ETextJustify::Left);
+	NotepadScroll->AddChild(NotepadBodyText);
 	{
-		UVerticalBoxSlot* BodySlot  = VBox->AddChildToVerticalBox(NotepadBodyText);
+		UVerticalBoxSlot* BodySlot  = VBox->AddChildToVerticalBox(NotepadScroll);
 		BodySlot->SetPadding(FMargin(0.f));
 		BodySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
@@ -226,25 +293,267 @@ void UComputerWidget::UpdateResponsiveLayout(bool bForce)
 	}
 
 	const FVector2D ViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
-	if (!bForce && ViewportSize.Equals(LastViewportSize, 1.0f))
+	const float ViewportScale = UWidgetLayoutLibrary::GetViewportScale(this);
+
+	if (!bForce
+		&& ViewportSize.Equals(LastViewportSize, 1.0f)
+		&& FMath::IsNearlyEqual(ViewportScale, LastViewportScale, 0.01f))
 	{
 		return;
 	}
 
 	LastViewportSize = ViewportSize;
+	LastViewportScale = ViewportScale;
 
-	const float ViewW = FMath::Max(1.0f, ViewportSize.X);
-	const float ViewH = FMath::Max(1.0f, ViewportSize.Y);
+	const float SafeViewportScale = FMath::Max(0.01f, ViewportScale);
+	const float ViewW = FMath::Max(1.0f, ViewportSize.X / SafeViewportScale);
+	const float ViewH = FMath::Max(1.0f, ViewportSize.Y / SafeViewportScale);
+	const bool bHomeActive = ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == HomeScreen;
 	const bool bEditorActive = ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == EditorScreen;
-	const bool bUseWideLayout = ViewW >= 1500.0f;
-
 	const float Gap = FMath::Clamp(ViewW * 0.018f, 12.0f, 28.0f);
 	const float Pad = FMath::Clamp(ViewW * 0.015f, 10.0f, 24.0f);
+	const float EditorGap = bMazeModeActive
+		? Gap + FMath::Clamp(ViewW * 0.045f, 50.0f, 110.0f)
+		: Gap;
+	const float PuzzleNotepadInset = (!bHomeActive && !bIsTutorialMode)
+		? FMath::Clamp(ViewW * 0.008f, 8.0f, 18.0f)
+		: 0.0f;
 
 	float EditorWidth = 1000.0f;
 	float EditorHeight = 700.0f;
 	float NotepadWidth = 430.0f;
 	float NotepadHeight = 420.0f;
+
+	if (bHomeActive)
+	{
+		const float TopBandY = FMath::Clamp(ViewH * 0.025f, 16.0f, 26.0f);
+		const float ProgressHeight = FMath::Clamp(ViewH * 0.06f, 36.0f, 52.0f);
+		const float ButtonBarHeight = 70.0f;
+		const float Aspect = ViewW / FMath::Max(1.0f, ViewH);
+		const bool bWideHome = !bIsTutorialMode && ViewW >= 1200.0f && Aspect >= 1.45f;
+		const bool bShowObjective = !bIsTutorialMode;
+
+		if (ProgressTextCanvasSlot)
+		{
+			ProgressTextCanvasSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+			ProgressTextCanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+			ProgressTextCanvasSlot->SetPosition(FVector2D(0.f, TopBandY));
+			ProgressTextCanvasSlot->SetSize(FVector2D(FMath::Max(220.f, ViewW - (Pad * 2.0f)), ProgressHeight));
+		}
+		if (ProgressText)
+		{
+			FSlateFontInfo Font = ProgressText->GetFont();
+			Font.Size = FMath::Clamp(FMath::RoundToInt(ViewW / 48.0f), 18, 30);
+			ProgressText->SetFont(Font);
+		}
+
+		if (BottomBarCanvasSlot)
+		{
+			BottomBarCanvasSlot->SetAnchors(FAnchors(0.f, 1.f, 0.f, 1.f));
+			BottomBarCanvasSlot->SetAlignment(FVector2D(0.f, 1.f));
+			BottomBarCanvasSlot->SetPosition(FVector2D(Pad, -Pad));
+			BottomBarCanvasSlot->SetSize(FVector2D(190.f, FMath::Max(ButtonBarHeight, 86.0f)));
+		}
+
+		if (ObjectiveBox)
+		{
+			ObjectiveBox->SetVisibility(bShowObjective ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		}
+
+		float ObjectiveWidth = FMath::Clamp(ViewW * (bWideHome ? 0.34f : 0.62f), 320.f, bWideHome ? 620.f : 760.f);
+		ObjectiveWidth = FMath::Min(ObjectiveWidth, ViewW - (Pad * 2.0f));
+		const float ObjectiveHeight = FMath::Clamp(ViewH * 0.20f, 145.f, 210.f);
+
+		const float ContentTop = TopBandY + ProgressHeight + Gap;
+		const float ObjectiveTop = bShowObjective ? (ViewH - Pad - ObjectiveHeight) : (ViewH - Pad);
+
+		float HomeListWidth = 460.0f;
+		float HomeListHeight = 160.0f;
+		float HomeListCenterX = 0.0f;
+		float HomeListY = ContentTop;
+		float EffectiveNotepadWidth = NotepadWidth;
+		float EffectiveNotepadHeight = NotepadHeight;
+		float NotepadCenterX = 0.0f;
+		float NotepadY = ContentTop;
+
+		const int32 VisibleButtonCount = FMath::Max(HomeFileButtons.Num(), 1);
+		const float RowGap = FMath::Clamp(ViewH * 0.012f, 6.0f, 12.0f);
+		const float ButtonHeight = 78.0f;
+		const float DesiredListHeight = FMath::Max(96.0f, (VisibleButtonCount * ButtonHeight) + ((VisibleButtonCount - 1) * RowGap) + 12.0f);
+
+		if (!bIsTutorialMode)
+		{
+			NotepadSizeBox->SetVisibility(ESlateVisibility::Visible);
+
+			if (bWideHome)
+			{
+				HomeListWidth = FMath::Clamp(ViewW * 0.33f, 420.f, 560.f);
+				EffectiveNotepadWidth = FMath::Clamp(ViewW * 0.27f, 360.f, 460.f);
+				EffectiveNotepadHeight = FMath::Clamp(ViewH * 0.42f, 260.f, 420.f);
+
+				const float GroupGap = FMath::Clamp(ViewW * 0.025f, 20.0f, 40.0f);
+				HomeListCenterX = -((EffectiveNotepadWidth + GroupGap) * 0.5f);
+				NotepadCenterX = ((HomeListWidth + GroupGap) * 0.5f);
+				HomeListY = ContentTop;
+				NotepadY = ContentTop;
+
+				HomeListHeight = FMath::Min(FMath::Max(DesiredListHeight, 160.0f), FMath::Max(120.0f, ObjectiveTop - ContentTop - Gap));
+			}
+			else
+			{
+				EffectiveNotepadWidth = FMath::Clamp(ViewW * 0.52f, 360.f, 620.f);
+				EffectiveNotepadHeight = FMath::Clamp(ViewH * 0.20f, 150.f, 220.f);
+				HomeListWidth = FMath::Min(FMath::Clamp(ViewW * 0.52f, 360.f, 620.f), ViewW - (Pad * 2.0f));
+
+				HomeListCenterX = 0.0f;
+				NotepadCenterX = 0.0f;
+				NotepadY = ContentTop;
+				HomeListY = ContentTop + EffectiveNotepadHeight + Gap;
+
+				HomeListHeight = FMath::Min(FMath::Max(DesiredListHeight, 96.0f), FMath::Max(96.0f, ObjectiveTop - HomeListY - Gap));
+			}
+
+			if (NotepadCanvasSlot)
+			{
+				NotepadCanvasSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+				NotepadCanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+				NotepadCanvasSlot->SetPosition(FVector2D(NotepadCenterX, NotepadY));
+				NotepadCanvasSlot->SetSize(FVector2D(EffectiveNotepadWidth, EffectiveNotepadHeight));
+			}
+
+			if (ObjectiveBoxCanvasSlot)
+			{
+				ObjectiveBoxCanvasSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
+				ObjectiveBoxCanvasSlot->SetAlignment(FVector2D(0.5f, 1.f));
+				ObjectiveBoxCanvasSlot->SetPosition(FVector2D(0.f, -Pad));
+				ObjectiveBoxCanvasSlot->SetSize(FVector2D(ObjectiveWidth, ObjectiveHeight));
+			}
+		}
+		else
+		{
+			NotepadSizeBox->SetVisibility(ESlateVisibility::Collapsed);
+			HomeListWidth = FMath::Clamp(ViewW * 0.48f, 360.f, 620.f);
+			HomeListCenterX = 0.0f;
+			HomeListY = ContentTop;
+			HomeListHeight = FMath::Min(FMath::Max(DesiredListHeight, 96.0f), FMath::Max(120.0f, ObjectiveTop - HomeListY - Gap));
+
+			if (ObjectiveBoxCanvasSlot)
+			{
+				ObjectiveBoxCanvasSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
+				ObjectiveBoxCanvasSlot->SetAlignment(FVector2D(0.5f, 1.f));
+				ObjectiveBoxCanvasSlot->SetPosition(FVector2D(0.f, -Pad));
+				ObjectiveBoxCanvasSlot->SetSize(FVector2D(ObjectiveWidth, ObjectiveHeight));
+			}
+		}
+
+		NotepadWidth = EffectiveNotepadWidth;
+		NotepadHeight = EffectiveNotepadHeight;
+		NotepadSizeBox->SetWidthOverride(NotepadWidth);
+		NotepadSizeBox->SetHeightOverride(NotepadHeight);
+
+		if (HomeFileListCanvasSlot)
+		{
+			HomeFileListCanvasSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+			HomeFileListCanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+			HomeFileListCanvasSlot->SetPosition(FVector2D(HomeListCenterX, HomeListY));
+			HomeFileListCanvasSlot->SetSize(FVector2D(HomeListWidth, HomeListHeight));
+		}
+		if (HomeFileListSizeBox)
+		{
+			HomeFileListSizeBox->SetWidthOverride(HomeListWidth);
+			HomeFileListSizeBox->SetHeightOverride(HomeListHeight);
+		}
+
+		if (NightObjectivePrompt)
+		{
+			NightObjectivePrompt->SetWrapTextAt(FMath::Max(220.f, ObjectiveWidth - 24.f));
+			FSlateFontInfo Font = NightObjectivePrompt->GetFont();
+			Font.Size = FMath::Clamp(FMath::RoundToInt(ObjectiveWidth / 24.f), 14, 18);
+			NightObjectivePrompt->SetFont(Font);
+		}
+		if (NightObjectiveFeedback)
+		{
+			NightObjectiveFeedback->SetWrapTextAt(FMath::Max(220.f, ObjectiveWidth - 24.f));
+			FSlateFontInfo Font = NightObjectiveFeedback->GetFont();
+			Font.Size = FMath::Clamp(FMath::RoundToInt(ObjectiveWidth / 26.f), 14, 18);
+			NightObjectiveFeedback->SetFont(Font);
+		}
+		if (NightObjectiveInput)
+		{
+			FEditableTextBoxStyle Style = NightObjectiveInput->WidgetStyle;
+			FSlateFontInfo FontInfo = Style.TextStyle.Font;
+			FontInfo.Size = FMath::Clamp(FMath::RoundToInt(ObjectiveWidth / 20.f), 16, 22);
+			Style.TextStyle.SetFont(FontInfo);
+			NightObjectiveInput->WidgetStyle = Style;
+		}
+		if (NightObjectiveCompletionText)
+		{
+			NightObjectiveCompletionText->SetWrapTextAt(FMath::Max(220.f, ObjectiveWidth - 24.f));
+			FSlateFontInfo Font = NightObjectiveCompletionText->GetFont();
+			Font.Size = FMath::Clamp(FMath::RoundToInt(ObjectiveWidth / 20.f), 16, 26);
+			NightObjectiveCompletionText->SetFont(Font);
+		}
+
+		if (NotepadTitleText)
+		{
+			FSlateFontInfo TitleFont = NotepadTitleText->GetFont();
+			TitleFont.Size = FMath::Clamp(FMath::RoundToInt(NotepadWidth / 16.0f), 18, 30);
+			NotepadTitleText->SetFont(TitleFont);
+		}
+		if (NotepadBodyText)
+		{
+			NotepadBodyText->SetWrapTextAt(FMath::Max(180.0f, NotepadWidth - 48.0f));
+			FSlateFontInfo BodyFont = NotepadBodyText->GetFont();
+			BodyFont.Size = FMath::Clamp(FMath::RoundToInt(FMath::Min(NotepadWidth / 22.0f, NotepadHeight / 14.5f)), 13, 18);
+			NotepadBodyText->SetFont(BodyFont);
+		}
+
+		const float ButtonWidth = HomeListWidth;
+		const bool bStackBinary = ButtonWidth < 500.0f;
+
+		for (int32 i = 0; i < HomeFileButtons.Num(); ++i)
+		{
+			if (HomeFileButtons[i])
+			{
+				HomeFileButtons[i]->SetResponsiveLayout(ButtonWidth, ButtonHeight, bStackBinary);
+				HomeFileButtons[i]->InvalidateLayoutAndVolatility();
+				HomeFileButtons[i]->ForceLayoutPrepass();
+			}
+
+			if (UVerticalBoxSlot* ButtonVBoxSlot = Cast<UVerticalBoxSlot>(HomeFileButtons[i] ? HomeFileButtons[i]->Slot : nullptr))
+			{
+				ButtonVBoxSlot->SetHorizontalAlignment(HAlign_Fill);
+				ButtonVBoxSlot->SetVerticalAlignment(VAlign_Top);
+				ButtonVBoxSlot->SetPadding(FMargin(0.f, 0.f, 0.f, (i + 1 == HomeFileButtons.Num()) ? 0.f : RowGap));
+			}
+		}
+
+		if (HomeFileListBox)
+		{
+			HomeFileListBox->InvalidateLayoutAndVolatility();
+			HomeFileListBox->ForceLayoutPrepass();
+		}
+		if (HomeFileScrollBox)
+		{
+			HomeFileScrollBox->InvalidateLayoutAndVolatility();
+			HomeFileScrollBox->ForceLayoutPrepass();
+		}
+		if (HomeFileListSizeBox)
+		{
+			HomeFileListSizeBox->InvalidateLayoutAndVolatility();
+			HomeFileListSizeBox->ForceLayoutPrepass();
+		}
+		if (NotepadSizeBox)
+		{
+			NotepadSizeBox->InvalidateLayoutAndVolatility();
+			NotepadSizeBox->ForceLayoutPrepass();
+		}
+		InvalidateLayoutAndVolatility();
+		ForceLayoutPrepass();
+		return;
+	}
+
+	const bool bUseWideLayout = ViewW >= 1500.0f;
 
 	if (bIsTutorialMode)
 	{
@@ -258,7 +567,7 @@ void UComputerWidget::UpdateResponsiveLayout(bool bForce)
 
 		NotepadCanvasSlot->SetAnchors(FAnchors(1.0f, 0.0f, 1.0f, 0.0f));
 		NotepadCanvasSlot->SetAlignment(FVector2D(1.0f, 0.0f));
-		NotepadCanvasSlot->SetPosition(FVector2D(-Pad, Pad + 40.0f));
+		NotepadCanvasSlot->SetPosition(FVector2D(-(Pad + PuzzleNotepadInset), Pad + 40.0f));
 		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
 	}
 	else if (!bEditorActive)
@@ -275,7 +584,7 @@ void UComputerWidget::UpdateResponsiveLayout(bool bForce)
 
 		NotepadCanvasSlot->SetAnchors(FAnchors(1.0f, 0.0f, 1.0f, 0.0f));
 		NotepadCanvasSlot->SetAlignment(FVector2D(1.0f, 0.0f));
-		NotepadCanvasSlot->SetPosition(FVector2D(-Pad, Pad + 40.0f));
+		NotepadCanvasSlot->SetPosition(FVector2D(-(Pad + PuzzleNotepadInset), Pad + 40.0f));
 		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
 	}
 	else if (bUseWideLayout)
@@ -287,31 +596,36 @@ void UComputerWidget::UpdateResponsiveLayout(bool bForce)
 
 		EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		EditorCanvasSlot->SetPosition(FVector2D(-(NotepadWidth + Gap) * 0.5f, 0.0f));
+		EditorCanvasSlot->SetPosition(FVector2D(-(NotepadWidth + EditorGap) * 0.5f, 0.0f));
 		EditorCanvasSlot->SetSize(FVector2D(EditorWidth, EditorHeight));
 
 		NotepadCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		NotepadCanvasSlot->SetAlignment(FVector2D(0.0f, 0.5f));
-		NotepadCanvasSlot->SetPosition(FVector2D((EditorWidth * 0.5f) + (Gap * 0.5f), 0.0f));
+		NotepadCanvasSlot->SetPosition(FVector2D((EditorWidth * 0.5f) + (Gap * 0.5f) - 30.0f, 0.0f));
 		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
 	}
 	else
 	{
-		EditorWidth = FMath::Clamp(ViewW - (Pad * 2.0f), 620.0f, 980.0f);
-		NotepadWidth = FMath::Clamp(ViewW - (Pad * 2.0f), 320.0f, 620.0f);
+		EditorWidth = FMath::Min(FMath::Clamp(ViewW - (Pad * 2.0f), 520.0f, 980.0f), ViewW - (Pad * 2.0f));
+		NotepadWidth = FMath::Min(FMath::Clamp(ViewW - (Pad * 2.0f), 320.0f, 620.0f), ViewW - (Pad * 2.0f));
 		NotepadHeight = FMath::Clamp(ViewH * 0.20f, 150.0f, 220.0f);
-		const float MaxEditorHeightFromViewport = ViewH - NotepadHeight - Gap - (Pad * 2.0f);
+		const float MaxEditorHeightFromViewport = ViewH - NotepadHeight - EditorGap - (Pad * 2.0f);
 		EditorHeight = FMath::Clamp(MaxEditorHeightFromViewport, 320.0f, 620.0f);
 
 		EditorCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		EditorCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		EditorCanvasSlot->SetPosition(FVector2D(0.0f, -((NotepadHeight + Gap) * 0.5f)));
+		EditorCanvasSlot->SetPosition(FVector2D(0.0f, -((NotepadHeight + EditorGap) * 0.5f)));
 		EditorCanvasSlot->SetSize(FVector2D(EditorWidth, EditorHeight));
 
 		NotepadCanvasSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		NotepadCanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		NotepadCanvasSlot->SetPosition(FVector2D(0.0f, (EditorHeight + Gap) * 0.5f));
+		NotepadCanvasSlot->SetPosition(FVector2D(-PuzzleNotepadInset, (EditorHeight + EditorGap) * 0.5f));
 		NotepadCanvasSlot->SetSize(FVector2D(NotepadWidth, NotepadHeight));
+	}
+
+	if (NotepadSizeBox && !bIsTutorialMode && !bHomeActive)
+	{
+		NotepadSizeBox->SetVisibility(ESlateVisibility::Visible);
 	}
 
 	EditorSizeBox->SetWidthOverride(EditorWidth);
@@ -319,9 +633,19 @@ void UComputerWidget::UpdateResponsiveLayout(bool bForce)
 	NotepadSizeBox->SetWidthOverride(NotepadWidth);
 	NotepadSizeBox->SetHeightOverride(NotepadHeight);
 
+	if (NotepadTitleText)
+	{
+		FSlateFontInfo TitleFont = NotepadTitleText->GetFont();
+		TitleFont.Size = FMath::Clamp(FMath::RoundToInt(NotepadWidth / 16.0f), 20, 28);
+		NotepadTitleText->SetFont(TitleFont);
+	}
+
 	if (NotepadBodyText)
 	{
 		NotepadBodyText->SetWrapTextAt(FMath::Max(180.0f, NotepadWidth - 48.0f));
+		FSlateFontInfo BodyFont = NotepadBodyText->GetFont();
+		BodyFont.Size = FMath::Clamp(FMath::RoundToInt(FMath::Min(NotepadWidth / 23.0f, NotepadHeight / 18.0f)), 13, 18);
+		NotepadBodyText->SetFont(BodyFont);
 	}
 }
 
@@ -406,13 +730,22 @@ void UComputerWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	Super::NativeTick(MyGeometry, InDeltaTime);
 	UpdateResponsiveLayout();
 
-	if (!bMazeModeActive || !MazeRenderText)
+	if (bMazeModeActive && MazeRenderText)
 	{
+		MazeGame.Tick(InDeltaTime);
+		UpdateMazeRender();
 		return;
 	}
 
-	MazeGame.Tick(InDeltaTime);
-	UpdateMazeRender();
+	if (IsNight2TrapHallwayFile(CurrentFile) && Night2TrapHallwayRenderText)
+	{
+		TickNight2TrapHallway(InDeltaTime);
+	}
+
+	if (IsNight2RedLightFile(CurrentFile) && Night2RedLightRenderText)
+	{
+		TickNight2RedLight(InDeltaTime);
+	}
 }
 
 void UComputerWidget::EnsureBinaryCodeArrayInitialized()
@@ -454,13 +787,111 @@ FReply UComputerWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyE
 		UpdateMazeRender();
 		return FReply::Handled();
 	}
+
+	if (IsNight2RedLightFile(CurrentFile) && ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == EditorScreen)
+	{
+		const FKey Key = InKeyEvent.GetKey();
+		if (Key == EKeys::SpaceBar && !InKeyEvent.IsRepeat())
+		{
+			EnsureNight2RedLightStateInitialized();
+			const bool bPuzzleSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+			if (!bPuzzleSolved)
+			{
+				const bool bWantsToMove = !bNight2RedLightIsMoving;
+				if (bWantsToMove && IsNight2RedLightCurrentlyRed())
+				{
+					++Night2RedLightStrikes;
+					Night2RedLightProgress = 0.0f;
+					bNight2RedLightIsMoving = false;
+					if (FeedbackText)
+					{
+						FeedbackText->SetText(FText::FromString(TEXT("You started moving on red. Back to the start.")));
+						FeedbackText->SetColorAndOpacity(FLinearColor(1.0f, 0.4f, 0.4f, 1.f));
+					}
+				}
+				else
+				{
+					bNight2RedLightIsMoving = bWantsToMove;
+					if (FeedbackText)
+					{
+						FeedbackText->SetText(FText::FromString(bNight2RedLightIsMoving ? TEXT("Moving.") : TEXT("Stopped.")));
+						FeedbackText->SetColorAndOpacity(FLinearColor(0.88f, 0.88f, 0.5f, 1.f));
+					}
+				}
+				CacheCurrentEditorInputsToSubsystem();
+				RefreshNight2RedLightText();
+			}
+			return FReply::Handled();
+		}
+	}
+
+	if (IsNight2TrapHallwayFile(CurrentFile) && ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == EditorScreen)
+	{
+		const FKey Key = InKeyEvent.GetKey();
+		if (Key == EKeys::A || Key == EKeys::Left)
+		{
+			bNight2TrapHallwayMoveLeft = true;
+			return FReply::Handled();
+		}
+		if (Key == EKeys::D || Key == EKeys::Right)
+		{
+			bNight2TrapHallwayMoveRight = true;
+			return FReply::Handled();
+		}
+		if (Key == EKeys::W || Key == EKeys::Up || Key == EKeys::SpaceBar)
+		{
+			EnsureNight2TrapHallwayStateInitialized();
+			const bool bPuzzleSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+			const bool bIsGrounded = Night2TrapHallwayPlayerY >= (Night2TrapStandingY - 0.02f);
+			if (!bPuzzleSolved && bIsGrounded)
+			{
+				Night2TrapHallwayVelocityY = Night2TrapJumpVelocity;
+				RefreshNight2TrapHallwayText();
+			}
+			return FReply::Handled();
+		}
+		if (Key == EKeys::S || Key == EKeys::Down)
+		{
+			EnsureNight2TrapHallwayStateInitialized();
+			ResetNight2TrapHallwayState(false);
+			if (FeedbackText)
+			{
+				FeedbackText->SetText(FText::FromString(TEXT("Hallway reset.")));
+				FeedbackText->SetColorAndOpacity(FLinearColor(0.9f, 0.9f, 0.5f, 1.f));
+			}
+			CacheCurrentEditorInputsToSubsystem();
+			RefreshNight2TrapHallwayText();
+			return FReply::Handled();
+		}
+	}
 	
     return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+FReply UComputerWidget::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (IsNight2TrapHallwayFile(CurrentFile) && ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == EditorScreen)
+	{
+		const FKey Key = InKeyEvent.GetKey();
+		if (Key == EKeys::A || Key == EKeys::Left)
+		{
+			bNight2TrapHallwayMoveLeft = false;
+			return FReply::Handled();
+		}
+		if (Key == EKeys::D || Key == EKeys::Right)
+		{
+			bNight2TrapHallwayMoveRight = false;
+			return FReply::Handled();
+		}
+	}
+
+	return Super::NativeOnKeyUp(InGeometry, InKeyEvent);
 }
 
 // Closes Computer Interface
 void UComputerWidget::CloseComputer()
 {
+	StopNight2MusicMemoryPlayback();
 	PersistRuntimeState();
 	OnComputerClosed.Broadcast();
 
@@ -510,13 +941,26 @@ void UComputerWidget::BuildHomeScreen()
 {
 	HomeScreen = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HomeScreen"));
 	ScreenSwitcher->AddChild(HomeScreen);
-	
+
+	HomeFileListSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HomeFileListSizeBox"));
+	HomeFileScrollBox = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("HomeFileScrollBox"));
+	HomeFileScrollBox->SetAlwaysShowScrollbar(false);
+	HomeFileScrollBox->SetConsumeMouseWheel(EConsumeMouseWheel::WhenScrollingPossible);
+	HomeFileListBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HomeFileListBox"));
+	HomeFileScrollBox->AddChild(HomeFileListBox);
+	HomeFileListSizeBox->AddChild(HomeFileScrollBox);
+	HomeFileListCanvasSlot = HomeScreen->AddChildToCanvas(HomeFileListSizeBox);
+	HomeFileListCanvasSlot->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+	HomeFileListCanvasSlot->SetAlignment(FVector2D(0.f, 0.f));
+	HomeFileListCanvasSlot->SetPosition(FVector2D(20.f, 90.f));
+	HomeFileListCanvasSlot->SetSize(FVector2D(420.f, 320.f));
+
 	UHorizontalBox* BottomBar = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HomeBottomBar"));
-	UCanvasPanelSlot* BarSlot = HomeScreen->AddChildToCanvas(BottomBar);
-	BarSlot->SetAnchors(FAnchors(0.f, 1.f, 0.f, 1.f));
-	BarSlot->SetAlignment(FVector2D(0.f, 1.f));
-	BarSlot->SetPosition(FVector2D(150.f, -5.f));
-	BarSlot->SetSize(FVector2D(150.f, 70.f));
+	BottomBarCanvasSlot = HomeScreen->AddChildToCanvas(BottomBar);
+	BottomBarCanvasSlot->SetAnchors(FAnchors(0.f, 1.f, 0.f, 1.f));
+	BottomBarCanvasSlot->SetAlignment(FVector2D(0.f, 1.f));
+	BottomBarCanvasSlot->SetPosition(FVector2D(12.f, -8.f));
+	BottomBarCanvasSlot->SetSize(FVector2D(190.f, 86.f));
 
 	// ShutDownButton
 	ShutDownButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ShutDownButton"));
@@ -531,37 +975,24 @@ void UComputerWidget::BuildHomeScreen()
 	ShutDownButton->AddChild(ShutLabel);
 	ShutDownButton->OnClicked.AddDynamic(this, &UComputerWidget::OnShutDownClicked);
 
-	// ResetButton - no longer used; kept commented for reference.
-	// ResetButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ResetButton"));
-	// UHorizontalBoxSlot* ResetSlot = BottomBar->AddChildToHorizontalBox(ResetButton);
-	// ResetSlot->SetPadding(fFMargin(10.f, 0.f, 0.f, 0.f));
-	// ResetSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	// ResetButton->SetBackgroundColor(ColorAccent);
-	// UTextBlock* ResetLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ResetLabel"));
-	// ResetLabel->SetText(FText::FromString(TEXT("Reset")));
-	// FSlateFontInfo ResetFont = ResetLabel->GetFont(); ResetFont.Size = 30; ResetLabel->SetFont(ResetFont);
-	// ResetLabel->SetColorAndOpacity(ColorLight);
-	// ResetLabel->SetJustification(ETextJustify::Center);
-	// ResetButton->AddChild(ResetLabel);
-	// ResetButton->OnClicked.AddDynamic(this, &UComputerWidget::OnResetClicked);
-
 	// Progress Text
 	ProgressText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ProgressText"));
-	UCanvasPanelSlot* TextSlot = HomeScreen->AddChildToCanvas(ProgressText);
-	TextSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
-	TextSlot->SetAlignment(FVector2D(0.5f, 0.f));
-	TextSlot->SetPosition(FVector2D(0.f, 20.f));
-	TextSlot->SetSize(FVector2D(200.f, 50.f));
+	ProgressTextCanvasSlot = HomeScreen->AddChildToCanvas(ProgressText);
+	ProgressTextCanvasSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
+	ProgressTextCanvasSlot->SetAlignment(FVector2D(0.5f, 0.f));
+	ProgressTextCanvasSlot->SetPosition(FVector2D(0.f, 20.f));
+	ProgressTextCanvasSlot->SetSize(FVector2D(300.f, 50.f));
 	FSlateFontInfo ProgFont = ProgressText->GetFont(); ProgFont.Size = 30; ProgressText->SetFont(ProgFont);
 	ProgressText->SetColorAndOpacity(ColorLight);
 	ProgressText->SetJustification(ETextJustify::Center);
-	// pc bottom right prompt
-	UVerticalBox* ObjectiveBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("NightObjectiveBox"));
-	UCanvasPanelSlot* ObjSlot = HomeScreen->AddChildToCanvas(ObjectiveBox);
-	ObjSlot->SetAnchors(FAnchors(1.f, 1.f, 1.f, 1.f));
-	ObjSlot->SetAlignment(FVector2D(1.f, 1.f));
-	ObjSlot->SetPosition(FVector2D(-20.f, -20.f));
-	ObjSlot->SetSize(FVector2D(520.f, 150.f));
+
+	// Bottom-right / bottom-center prompt box.
+	ObjectiveBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("NightObjectiveBox"));
+	ObjectiveBoxCanvasSlot = HomeScreen->AddChildToCanvas(ObjectiveBox);
+	ObjectiveBoxCanvasSlot->SetAnchors(FAnchors(1.f, 1.f, 1.f, 1.f));
+	ObjectiveBoxCanvasSlot->SetAlignment(FVector2D(1.f, 1.f));
+	ObjectiveBoxCanvasSlot->SetPosition(FVector2D(-20.f, -20.f));
+	ObjectiveBoxCanvasSlot->SetSize(FVector2D(520.f, 190.f));
 
 	NightObjectivePrompt = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NightObjectivePrompt"));
 	NightObjectivePrompt->SetText(FText::FromString(TEXT("Enter the binary string from the puzzles to complete the night.")));
@@ -573,6 +1004,22 @@ void UComputerWidget::BuildHomeScreen()
 	}
 	NightObjectivePrompt->SetColorAndOpacity(ColorLight);
 	ObjectiveBox->AddChildToVerticalBox(NightObjectivePrompt);
+
+	NightObjectiveCompletionText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NightObjectiveCompletionText"));
+	NightObjectiveCompletionText->SetText(FText::GetEmpty());
+	{
+		FSlateFontInfo Font = NightObjectiveCompletionText->GetFont();
+		Font.Size = 22;
+		NightObjectiveCompletionText->SetFont(Font);
+	}
+	NightObjectiveCompletionText->SetColorAndOpacity(FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+	NightObjectiveCompletionText->SetJustification(ETextJustify::Center);
+	NightObjectiveCompletionText->SetAutoWrapText(true);
+	NightObjectiveCompletionText->SetVisibility(ESlateVisibility::Collapsed);
+	{
+		UVerticalBoxSlot* CompletionSlot = ObjectiveBox->AddChildToVerticalBox(NightObjectiveCompletionText);
+		CompletionSlot->SetPadding(FMargin(0.f, 4.f, 0.f, 6.f));
+	}
 
 	NightObjectiveInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("NightObjectiveInput"));
 	NightObjectiveInput->SetHintText(FText::FromString(TEXT("e.g. 10011010101001101100")));
@@ -588,7 +1035,6 @@ void UComputerWidget::BuildHomeScreen()
 	}
 	ObjectiveBox->AddChildToVerticalBox(NightObjectiveInput);
 	NightObjectiveInput->OnTextCommitted.AddDynamic(this, &UComputerWidget::OnNightObjectiveCommitted);
-	// restore last entered objective input
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
@@ -609,28 +1055,7 @@ void UComputerWidget::BuildHomeScreen()
 	}
 	NightObjectiveFeedback->SetColorAndOpacity(ColorLight);
 	ObjectiveBox->AddChildToVerticalBox(NightObjectiveFeedback);
-	
-	NightObjectiveCompletionText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NightObjectiveCompletionText"));
-	NightObjectiveCompletionText->SetText(FText::GetEmpty());
-	{
-		FSlateFontInfo Font = NightObjectiveCompletionText->GetFont();
-		Font.Size = 40;
-		NightObjectiveCompletionText->SetFont(Font);
-	}
-	NightObjectiveCompletionText->SetColorAndOpacity(FLinearColor(0.2f, 1.f, 0.3f, 1.f));
-	NightObjectiveCompletionText->SetJustification(ETextJustify::Center);
-	NightObjectiveCompletionText->SetVisibility(ESlateVisibility::Collapsed);
 
-	{
-		UCanvasPanelSlot* BannerSlot = HomeScreen->AddChildToCanvas(NightObjectiveCompletionText);
-		BannerSlot->SetAnchors(FAnchors(0.5f, 0.f, 0.5f, 0.f));
-		BannerSlot->SetAlignment(FVector2D(0.5f, 0.f));
-		BannerSlot->SetPosition(FVector2D(0.f, 45.f));
-		BannerSlot->SetSize(FVector2D(900.f, 90.f));
-		BannerSlot->SetZOrder(9999);
-	}
-
-	
 }
 
 void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::Type CommitMethod)
@@ -819,17 +1244,11 @@ void UComputerWidget::BuildEditorScreen()
 // Builds Home screen file buttons based on progress
 void UComputerWidget::PopulateHomeButtons()
 {
-	if (!HomeScreen) return;
-	
-	for (int32 i = HomeScreen->GetChildrenCount() - 1; i >= 0; --i)
-	{
-		UWidget* Child = HomeScreen->GetChildAt(i);
-		if (Child && Child->IsA(UFileButtonWidget::StaticClass()))
-		{
-			HomeScreen->RemoveChildAt(i);
-		}
-	}
-    
+	if (!HomeFileListBox) return;
+
+	HomeFileListBox->ClearChildren();
+	HomeFileButtons.Empty();
+
 	int32 NumPuzzles = FMath::Clamp<int32>(FMath::Min(CurrentProgress, MaxPuzzleCount), 1, MaxPuzzleCount);
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
 	{
@@ -838,45 +1257,90 @@ void UComputerWidget::PopulateHomeButtons()
 			NumPuzzles = 1;
 		}
 	}
-	float Spacing = 160.f;
-	float StartY = -((NumPuzzles - 1) * Spacing / 2.f);
-    
+
 	for (int32 i = 1; i <= NumPuzzles; ++i)
 	{
 		EComputerFile File = static_cast<EComputerFile>(static_cast<uint8>(i));
-		FString Name = GetFileName(File);
+		const FString Name = GetFileName(File);
 		if (Name.IsEmpty()) continue;
+
 		const bool bCompleted = (i < CurrentProgress);
 		const FString Bin = (bCompleted && !bIsTutorialMode) ? EnsureBinaryCodeForFile(File) : FString();
 
 		UFileButtonWidget* FileButton = CreateWidget<UFileButtonWidget>(this, UFileButtonWidget::StaticClass());
+		if (!FileButton) continue;
 		FileButton->Setup(File, this, Bin);
-
-		UCanvasPanelSlot* ButtonSlot = HomeScreen->AddChildToCanvas(FileButton);
-		ButtonSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		ButtonSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		float Y = StartY + (i - 1) * Spacing;
-		ButtonSlot->SetPosition(FVector2D(0.f, Y));
-		ButtonSlot->SetSize(FVector2D(380.f, 110.f));
+		UVerticalBoxSlot* ButtonSlot = HomeFileListBox->AddChildToVerticalBox(FileButton);
+		ButtonSlot->SetHorizontalAlignment(HAlign_Center);
+		ButtonSlot->SetVerticalAlignment(VAlign_Top);
+		ButtonSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
+		HomeFileButtons.Add(FileButton);
 	}
-	
+
 	if (ProgressText)
 	{
 		ProgressText->SetText(FText::FromString(FString::Printf(TEXT("Progress: %d/%d"), NumPuzzles, MaxPuzzleCount)));
 	}
 
+	if (ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == HomeScreen)
+	{
+		UpdateResponsiveLayout(true);
+	}
+}
+
+int32 UComputerWidget::GetActiveNightNumberForComputer() const
+{
+	if (const ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
+	{
+		return FMath::Max(1, Bryce->GetCurrentNightNumber());
+	}
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			return FMath::Max(1, Flow->GetActiveNightNumber());
+		}
+	}
+
+	return 1;
+}
+
+bool UComputerWidget::IsNight2MusicMemoryFile(EComputerFile File) const
+{
+	return !bIsTutorialMode && GetActiveNightNumberForComputer() == 2 && File == EComputerFile::SumCpp;
+}
+
+bool UComputerWidget::IsNight2RiddleFile(EComputerFile File) const
+{
+	return !bIsTutorialMode && GetActiveNightNumberForComputer() == 2 && File == EComputerFile::FibCpp;
+}
+
+bool UComputerWidget::IsNight2TrapHallwayFile(EComputerFile File) const
+{
+	return !bIsTutorialMode && GetActiveNightNumberForComputer() == 2 && File == EComputerFile::SeventeenC;
+}
+
+bool UComputerWidget::IsNight2RedLightFile(EComputerFile File) const
+{
+	return !bIsTutorialMode && GetActiveNightNumberForComputer() == 2 && File == EComputerFile::PrimeCpp;
+}
+
+bool UComputerWidget::IsNight2WordleFile(EComputerFile File) const
+{
+	return !bIsTutorialMode && GetActiveNightNumberForComputer() == 2 && File == EComputerFile::SlideCpp;
 }
 
 FString UComputerWidget::GetFileName(EComputerFile File)
 {
 	switch (File)
 	{
-	case EComputerFile::SumCpp: return bIsTutorialMode ? TEXT("helloworld.py") : TEXT("sum.cpp");
-	case EComputerFile::FibCpp: return TEXT("maze.exe");
-	case EComputerFile::SeventeenC: return TEXT("Seventeen.c");
+	case EComputerFile::SumCpp: return bIsTutorialMode ? TEXT("helloworld.py") : (IsNight2MusicMemoryFile(File) ? TEXT("melody.exe") : TEXT("sum.cpp"));
+	case EComputerFile::FibCpp: return IsNight2RiddleFile(File) ? TEXT("riddle.txt") : TEXT("maze.exe");
+	case EComputerFile::SeventeenC: return IsNight2TrapHallwayFile(File) ? TEXT("hallway.exe") : TEXT("Seventeen.c");
 	// case EComputerFile::FactCpp: return TEXT("fact.cpp");
-	case EComputerFile::PrimeCpp: return TEXT("prime.cpp");
-	case EComputerFile::SlideCpp: return TEXT("slide.cpp");
+	case EComputerFile::PrimeCpp: return IsNight2RedLightFile(File) ? TEXT("redlight.exe") : TEXT("prime.cpp");
+	case EComputerFile::SlideCpp: return IsNight2WordleFile(File) ? TEXT("wordle.exe") : TEXT("slide.cpp");
 	default: return TEXT("");
 	}
 }
@@ -884,6 +1348,7 @@ FString UComputerWidget::GetFileName(EComputerFile File)
 // Displays Home Screen
 void UComputerWidget::ShowHome()
 {
+	StopNight2MusicMemoryPlayback();
 	SetLastScreenHomeInSubsystem();
 	ScreenSwitcher->SetActiveWidget(HomeScreen);
 	PopulateHomeButtons();
@@ -894,9 +1359,10 @@ void UComputerWidget::ShowHome()
 // Displays file editor
 void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 {
+	StopNight2MusicMemoryPlayback();
 	CacheCurrentEditorInputsToSubsystem();
 	SetLastScreenEditorInSubsystem(FileToShow);
-	if (FileToShow == EComputerFile::FibCpp)
+	if (FileToShow == EComputerFile::FibCpp && !IsNight2RiddleFile(FileToShow))
 	{
 		EnterMazeMode();
 		return;
@@ -908,6 +1374,10 @@ void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 	if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
 	UpdateSubmitButtonVisibility();
 	UpdateResponsiveLayout(true);
+	if (IsNight2TrapHallwayFile(FileToShow) || IsNight2RedLightFile(FileToShow))
+	{
+		SetKeyboardFocus();
+	}
 }
 
 
@@ -973,6 +1443,20 @@ bool UComputerWidget::IsSubmitButtonVisibleTest() const
 void UComputerWidget::LoadFile(EComputerFile FileToShow)
 {
 	FeedbackIcons.Empty();
+	Night2TrapHallwayStatusText = nullptr;
+	Night2TrapHallwayRenderText = nullptr;
+	Night2TrapHallwayBypassInput = nullptr;
+	bNight2TrapHallwayMoveLeft = false;
+	bNight2TrapHallwayMoveRight = false;
+	Night2RedLightStatusText = nullptr;
+	Night2RedLightRenderText = nullptr;
+	Night2RedLightBypassInput = nullptr;
+	Night2WordleStatusText = nullptr;
+	Night2WordleGrid = nullptr;
+	Night2WordleTileBorders.Empty();
+	Night2WordleTileTexts.Empty();
+	Night2WordleGuessInput = nullptr;
+	Night2WordleBypassInput = nullptr;
     if (!FileBodyText) return;
     
     // Clear previous answer boxes and feedback
@@ -996,20 +1480,34 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 		case EComputerFile::SumCpp:
 			if (bIsTutorialMode)
 				BuildHelloWorldPy(CodeVBox, bFileCompleted);
+			else if (IsNight2MusicMemoryFile(FileToShow))
+				BuildNight2MusicMemory(CodeVBox, bFileCompleted);
 			else
 				BuildSumCpp(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::FibCpp:
-			BuildFibCpp(CodeVBox, bFileCompleted);
+			if (IsNight2RiddleFile(FileToShow))
+				BuildNight2Riddle(CodeVBox, bFileCompleted);
+			else
+				BuildFibCpp(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::SeventeenC:
-			BuildSeventeenC(CodeVBox, bFileCompleted);
+			if (IsNight2TrapHallwayFile(FileToShow))
+				BuildNight2TrapHallway(CodeVBox, bFileCompleted);
+			else
+				BuildSeventeenC(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::PrimeCpp:
-			BuildPrimeCpp(CodeVBox, bFileCompleted);
+			if (IsNight2RedLightFile(FileToShow))
+				BuildNight2RedLight(CodeVBox, bFileCompleted);
+			else
+				BuildPrimeCpp(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::SlideCpp:
-			BuildSlideCpp(CodeVBox, bFileCompleted);
+			if (IsNight2WordleFile(FileToShow))
+				BuildNight2Wordle(CodeVBox, bFileCompleted);
+			else
+				BuildSlideCpp(CodeVBox, bFileCompleted);
 			break;
 		default:
 			break;
@@ -1109,6 +1607,1125 @@ UEditableTextBox* UComputerWidget::AddAnswerBox(UHorizontalBox* Parent)
     return AnswerBox;
 }
 
+FString UComputerWidget::SerializeMusicMemoryIndices(const TArray<int32>& InValues) const
+{
+	FString Out;
+	for (int32 Index = 0; Index < InValues.Num(); ++Index)
+	{
+		if (Index > 0)
+		{
+			Out += TEXT(",");
+		}
+		Out += FString::FromInt(InValues[Index]);
+	}
+	return Out;
+}
+
+TArray<int32> UComputerWidget::DeserializeMusicMemoryIndices(const FString& InText) const
+{
+	TArray<int32> Out;
+	TArray<FString> Parts;
+	InText.ParseIntoArray(Parts, TEXT(","), true);
+	for (const FString& Part : Parts)
+	{
+		if (!Part.IsNumeric())
+		{
+			continue;
+		}
+		const int32 Value = FCString::Atoi(*Part);
+		if (Value >= 0 && Value < 9)
+		{
+			Out.Add(Value);
+		}
+	}
+	return Out;
+}
+
+void UComputerWidget::EnsureNight2MusicMemoryStateInitialized()
+{
+	if (!GetGameInstance())
+	{
+		return;
+	}
+
+	UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>();
+	if (!Sub)
+	{
+		return;
+	}
+
+	constexpr int32 SequenceLength = 6;
+	FComputerFileRuntimeState& State = Sub->FileRuntimeStates.FindOrAdd(EComputerFile::SumCpp);
+	Night2MusicMemorySequence = (State.AnswerTexts.Num() > 0) ? DeserializeMusicMemoryIndices(State.AnswerTexts[0]) : TArray<int32>();
+	Night2MusicMemoryPlayerInput = (State.AnswerTexts.Num() > 1) ? DeserializeMusicMemoryIndices(State.AnswerTexts[1]) : TArray<int32>();
+
+	Night2MusicMemorySequence.RemoveAll([](int32 Value) { return Value < 0 || Value >= 9; });
+	Night2MusicMemoryPlayerInput.RemoveAll([](int32 Value) { return Value < 0 || Value >= 9; });
+
+	if (Night2MusicMemorySequence.Num() != SequenceLength)
+	{
+		Night2MusicMemorySequence.Reset();
+		for (int32 Index = 0; Index < SequenceLength; ++Index)
+		{
+			Night2MusicMemorySequence.Add(FMath::RandRange(0, 8));
+		}
+	}
+
+	if (Night2MusicMemoryPlayerInput.Num() > SequenceLength)
+	{
+		Night2MusicMemoryPlayerInput.SetNum(SequenceLength);
+	}
+
+	State.AnswerTexts.SetNum(2);
+	State.AnswerTexts[0] = SerializeMusicMemoryIndices(Night2MusicMemorySequence);
+	State.AnswerTexts[1] = SerializeMusicMemoryIndices(Night2MusicMemoryPlayerInput);
+}
+
+void UComputerWidget::RefreshNight2MusicMemoryText()
+{
+	static const TCHAR* NoteNames[9] = { TEXT("C"), TEXT("D"), TEXT("E"), TEXT("F"), TEXT("G"), TEXT("A"), TEXT("B"), TEXT("C5"), TEXT("D5") };
+	const bool bCompleted = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	const bool bCanInteract = (!bCompleted && static_cast<int32>(CurrentFile) == CurrentProgress && !bNight2MusicMemoryIsPlaying);
+
+	if (Night2MusicMemoryStatusText)
+	{
+		if (bCompleted)
+		{
+			Night2MusicMemoryStatusText->SetText(FText::FromString(TEXT("Melody recovered. Binary string unlocked.")));
+			Night2MusicMemoryStatusText->SetColorAndOpacity(FLinearColor(0.2f, 0.55f, 0.2f, 1.f));
+		}
+		else if (bNight2MusicMemoryIsPlaying)
+		{
+			Night2MusicMemoryStatusText->SetText(FText::FromString(TEXT("Listen carefully...")));
+			Night2MusicMemoryStatusText->SetColorAndOpacity(FLinearColor(0.9f, 0.9f, 0.5f, 1.f));
+		}
+		else
+		{
+			Night2MusicMemoryStatusText->SetText(FText::FromString(TEXT("Replay the 6-note melody by clicking the matching buttons.")));
+			Night2MusicMemoryStatusText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+		}
+	}
+
+	if (Night2MusicMemoryInputText)
+	{
+		FString InputLine = FString::Printf(TEXT("Input: %d / %d"), Night2MusicMemoryPlayerInput.Num(), Night2MusicMemorySequence.Num());
+		if (Night2MusicMemoryPlayerInput.Num() > 0)
+		{
+			InputLine += TEXT("    ");
+			for (int32 Index = 0; Index < Night2MusicMemoryPlayerInput.Num(); ++Index)
+			{
+				if (Index > 0)
+				{
+					InputLine += TEXT(" - ");
+				}
+				const int32 Value = Night2MusicMemoryPlayerInput[Index];
+				InputLine += (Value >= 0 && Value < 9) ? NoteNames[Value] : TEXT("?");
+			}
+		}
+		Night2MusicMemoryInputText->SetText(FText::FromString(InputLine));
+	}
+
+	for (UButton* Button : Night2MusicMemoryButtons)
+	{
+		if (Button)
+		{
+			Button->SetIsEnabled(bCanInteract);
+		}
+	}
+
+	UpdateNight2MusicMemoryButtonVisuals();
+
+	if (Night2MusicMemoryReplayButton)
+	{
+		Night2MusicMemoryReplayButton->SetIsEnabled(!bNight2MusicMemoryIsPlaying && Night2MusicMemorySequence.Num() > 0);
+	}
+
+	if (Night2MusicMemoryClearButton)
+	{
+		Night2MusicMemoryClearButton->SetIsEnabled(!bNight2MusicMemoryIsPlaying && !bCompleted);
+	}
+
+	if (Night2MusicMemoryBypassInput)
+	{
+		Night2MusicMemoryBypassInput->SetIsEnabled(!bNight2MusicMemoryIsPlaying && !bCompleted);
+	}
+}
+
+void UComputerWidget::UpdateNight2MusicMemoryButtonVisuals()
+{
+	for (int32 Index = 0; Index < Night2MusicMemoryButtons.Num(); ++Index)
+	{
+		if (UButton* Button = Night2MusicMemoryButtons[Index])
+		{
+			const bool bHighlighted = (Index == Night2MusicMemoryHighlightedIndex);
+			const FLinearColor BaseColor = Night2MusicMemoryButtonBaseColors.IsValidIndex(Index)
+				? Night2MusicMemoryButtonBaseColors[Index]
+				: FLinearColor(0.75f, 0.82f, 0.95f, 1.f);
+			Button->SetBackgroundColor(bHighlighted ? FLinearColor::White : BaseColor);
+		}
+
+		if (Night2MusicMemoryButtonTexts.IsValidIndex(Index) && Night2MusicMemoryButtonTexts[Index])
+		{
+			Night2MusicMemoryButtonTexts[Index]->SetColorAndOpacity((Index == Night2MusicMemoryHighlightedIndex)
+				? FLinearColor(0.05f, 0.05f, 0.05f, 1.f)
+				: FLinearColor(0.f, 0.f, 0.f, 1.f));
+		}
+	}
+}
+
+void UComputerWidget::ClearNight2MusicMemoryHighlight()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(Night2MusicMemoryHighlightTimerHandle);
+	}
+	Night2MusicMemoryHighlightedIndex = INDEX_NONE;
+	UpdateNight2MusicMemoryButtonVisuals();
+}
+
+void UComputerWidget::HighlightNight2MusicMemoryButton(int32 ButtonIndex, float HighlightDuration)
+{
+	if (!Night2MusicMemoryButtons.IsValidIndex(ButtonIndex))
+	{
+		ClearNight2MusicMemoryHighlight();
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(Night2MusicMemoryHighlightTimerHandle);
+	}
+
+	Night2MusicMemoryHighlightedIndex = ButtonIndex;
+	UpdateNight2MusicMemoryButtonVisuals();
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(
+			Night2MusicMemoryHighlightTimerHandle,
+			FTimerDelegate::CreateWeakLambda(this, [this, ButtonIndex]()
+			{
+				if (Night2MusicMemoryHighlightedIndex == ButtonIndex)
+				{
+					Night2MusicMemoryHighlightedIndex = INDEX_NONE;
+					UpdateNight2MusicMemoryButtonVisuals();
+				}
+			}),
+			HighlightDuration,
+			false);
+	}
+}
+
+void UComputerWidget::PlayNight2MusicMemoryButtonSound(int32 ButtonIndex)
+{
+	const int32 SafeIndex = FMath::Clamp(ButtonIndex, 0, 8);
+	HighlightNight2MusicMemoryButton(SafeIndex, 0.30f);
+
+	if (Night2MusicMemorySounds.Num() <= SafeIndex || !Night2MusicMemorySounds[SafeIndex])
+	{
+		return;
+	}
+
+	UGameplayStatics::SpawnSound2D(this, Night2MusicMemorySounds[SafeIndex]);
+}
+
+void UComputerWidget::StopNight2MusicMemoryPlayback()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(Night2MusicMemoryPlaybackTimerHandle);
+	}
+	bNight2MusicMemoryInitialPlaybackQueued = false;
+	bNight2MusicMemoryIsPlaying = false;
+	Night2MusicMemoryPlaybackIndex = INDEX_NONE;
+	ClearNight2MusicMemoryHighlight();
+	RefreshNight2MusicMemoryText();
+}
+
+void UComputerWidget::StartNight2MusicMemoryPlayback()
+{
+	if (!IsNight2MusicMemoryFile(CurrentFile) || Night2MusicMemorySequence.Num() == 0)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	StopNight2MusicMemoryPlayback();
+	bNight2MusicMemoryIsPlaying = true;
+	Night2MusicMemoryPlaybackIndex = 0;
+	RefreshNight2MusicMemoryText();
+
+	PlayNight2MusicMemoryButtonSound(Night2MusicMemorySequence[Night2MusicMemoryPlaybackIndex]);
+	++Night2MusicMemoryPlaybackIndex;
+
+	World->GetTimerManager().SetTimer(
+		Night2MusicMemoryPlaybackTimerHandle,
+		FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			if (Night2MusicMemoryPlaybackIndex < 0 || Night2MusicMemoryPlaybackIndex >= Night2MusicMemorySequence.Num())
+			{
+				StopNight2MusicMemoryPlayback();
+				return;
+			}
+
+			PlayNight2MusicMemoryButtonSound(Night2MusicMemorySequence[Night2MusicMemoryPlaybackIndex]);
+			++Night2MusicMemoryPlaybackIndex;
+		}),
+		0.55f,
+		true);
+}
+
+void UComputerWidget::QueueNight2MusicMemoryInitialPlayback()
+{
+	if (!IsNight2MusicMemoryFile(CurrentFile) || static_cast<int32>(CurrentFile) < CurrentProgress)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	bNight2MusicMemoryInitialPlaybackQueued = true;
+	World->GetTimerManager().ClearTimer(Night2MusicMemoryPlaybackTimerHandle);
+	World->GetTimerManager().SetTimer(
+		Night2MusicMemoryPlaybackTimerHandle,
+		FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			bNight2MusicMemoryInitialPlaybackQueued = false;
+			if (CurrentFile == EComputerFile::SumCpp && IsNight2MusicMemoryFile(CurrentFile))
+			{
+				StartNight2MusicMemoryPlayback();
+			}
+		}),
+		0.25f,
+		false);
+}
+
+void UComputerWidget::EvaluateNight2MusicMemoryInput()
+{
+	if (Night2MusicMemorySequence.Num() == 0)
+	{
+		return;
+	}
+
+	if (Night2MusicMemoryPlayerInput.Num() < Night2MusicMemorySequence.Num())
+	{
+		RefreshNight2MusicMemoryText();
+		return;
+	}
+
+	const bool bCorrect = Night2MusicMemoryPlayerInput == Night2MusicMemorySequence;
+	ShowFeedback(bCorrect, TArray<bool>());
+	OnAnswerValidated.Broadcast(bCorrect);
+	if (!bCorrect)
+	{
+		Night2MusicMemoryPlayerInput.Reset();
+	}
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight2MusicMemoryText();
+}
+
+void UComputerWidget::HandleNight2MusicMemoryButtonPressed(int32 ButtonIndex)
+{
+	const bool bCompleted = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	const bool bCanInteract = (!bCompleted && static_cast<int32>(CurrentFile) == CurrentProgress && !bNight2MusicMemoryIsPlaying);
+	if (!bCanInteract)
+	{
+		return;
+	}
+
+	PlayNight2MusicMemoryButtonSound(ButtonIndex);
+	Night2MusicMemoryPlayerInput.Add(ButtonIndex);
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight2MusicMemoryText();
+
+	if (Night2MusicMemoryPlayerInput.Num() >= Night2MusicMemorySequence.Num())
+	{
+		EvaluateNight2MusicMemoryInput();
+	}
+}
+
+
+void UComputerWidget::EnsureNight2TrapHallwayStateInitialized()
+{
+	if (bNight2TrapHallwayInitialized)
+	{
+		return;
+	}
+
+	bNight2TrapHallwayInitialized = true;
+	ResetNight2TrapHallwayState(true);
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			if (const FComputerFileRuntimeState* State = Sub->FileRuntimeStates.Find(EComputerFile::SeventeenC))
+			{
+				if (State->AnswerTexts.Num() > 0)
+				{
+					DeserializeNight2TrapHallwayState(State->AnswerTexts[0]);
+				}
+			}
+		}
+	}
+}
+
+void UComputerWidget::ResetNight2TrapHallwayState(bool bResetElapsedTime)
+{
+	Night2TrapHallwayPlayerX = Night2TrapStartX;
+	Night2TrapHallwayPlayerY = Night2TrapStandingY;
+	Night2TrapHallwayVelocityY = 0.0f;
+	bNight2TrapHallwayMoveLeft = false;
+	bNight2TrapHallwayMoveRight = false;
+	if (bResetElapsedTime)
+	{
+		Night2TrapHallwayElapsed = 0.0f;
+		Night2TrapHallwayDeaths = 0;
+	}
+}
+
+FString UComputerWidget::SerializeNight2TrapHallwayState() const
+{
+	return FString::Printf(TEXT("%.3f,%.3f,%.3f,%.3f,%d"),
+		Night2TrapHallwayPlayerX,
+		Night2TrapHallwayPlayerY,
+		Night2TrapHallwayVelocityY,
+		Night2TrapHallwayElapsed,
+		Night2TrapHallwayDeaths);
+}
+
+void UComputerWidget::DeserializeNight2TrapHallwayState(const FString& InText)
+{
+	TArray<FString> Parts;
+	InText.ParseIntoArray(Parts, TEXT(","), true);
+	if (Parts.Num() != 5)
+	{
+		ResetNight2TrapHallwayState(true);
+		return;
+	}
+
+	Night2TrapHallwayPlayerX = FCString::Atof(*Parts[0]);
+	Night2TrapHallwayPlayerY = FCString::Atof(*Parts[1]);
+	Night2TrapHallwayVelocityY = FCString::Atof(*Parts[2]);
+	Night2TrapHallwayElapsed = FCString::Atof(*Parts[3]);
+	Night2TrapHallwayDeaths = FCString::Atoi(*Parts[4]);
+
+	Night2TrapHallwayPlayerX = FMath::Clamp(Night2TrapHallwayPlayerX, 1.0f, Night2TrapGoalX);
+	Night2TrapHallwayPlayerY = FMath::Clamp(Night2TrapHallwayPlayerY, 0.0f, Night2TrapStandingY);
+	Night2TrapHallwayElapsed = FMath::Max(0.0f, Night2TrapHallwayElapsed);
+	Night2TrapHallwayDeaths = FMath::Max(0, Night2TrapHallwayDeaths);
+	if (Night2TrapHallwayPlayerY >= Night2TrapStandingY)
+	{
+		Night2TrapHallwayPlayerY = Night2TrapStandingY;
+		Night2TrapHallwayVelocityY = 0.0f;
+	}
+}
+
+void UComputerWidget::CompleteNight2TrapHallway()
+{
+	if (CurrentFile != EComputerFile::SeventeenC || static_cast<int32>(CurrentFile) != CurrentProgress)
+	{
+		return;
+	}
+
+	EnsureBinaryCodeForFile(EComputerFile::SeventeenC);
+	OnPuzzleCompleted.Broadcast(EComputerFile::SeventeenC);
+
+	if (CurrentProgress <= MaxPuzzleCount)
+	{
+		CurrentProgress++;
+		if (CurrentProgress == AllPuzzlesCompleteProgressValue)
+		{
+			OnAllPuzzlesCompleted.Broadcast();
+		}
+	}
+
+	if (FeedbackText)
+	{
+		FeedbackText->SetText(FText::FromString(TEXT("Hallway clear. Binary string unlocked.")));
+		FeedbackText->SetColorAndOpacity(FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+	}
+
+	SaveProgress();
+	CacheCurrentEditorInputsToSubsystem();
+	PopulateHomeButtons();
+	UpdateSubmitButtonVisibility();
+	RefreshNight2TrapHallwayText();
+}
+
+void UComputerWidget::RefreshNight2TrapHallwayText()
+{
+	if (!Night2TrapHallwayRenderText)
+	{
+		return;
+	}
+
+	EnsureNight2TrapHallwayStateInitialized();
+
+	TArray<FString> Rows;
+	Rows.SetNum(Night2TrapHallwayHeight);
+	for (int32 Y = 0; Y < Night2TrapHallwayHeight; ++Y)
+	{
+		Rows[Y] = FString::ChrN(Night2TrapHallwayWidth, ' ');
+	}
+
+	for (int32 X = 0; X < Night2TrapHallwayWidth; ++X)
+	{
+		Rows[0][X] = '#';
+		Rows[Night2TrapHallwayFloorRow][X] = (X == 0 || X == Night2TrapHallwayWidth - 1) ? '#' : '=';
+		Rows[Night2TrapHallwayHeight - 1][X] = '#';
+	}
+	for (int32 Y = 1; Y < Night2TrapHallwayHeight - 1; ++Y)
+	{
+		Rows[Y][0] = '#';
+		Rows[Y][Night2TrapHallwayWidth - 1] = '#';
+	}
+
+	Rows[Night2TrapHallwayFloorRow - 1][1] = 'S';
+	Rows[Night2TrapHallwayFloorRow - 2][static_cast<int32>(Night2TrapGoalX)] = '|';
+	Rows[Night2TrapHallwayFloorRow - 1][static_cast<int32>(Night2TrapGoalX)] = '>';
+
+	for (int32 HazardIndex = 0; HazardIndex < Night2TrapHallwayHazardCount; ++HazardIndex)
+	{
+		const int32 HazardX = Night2TrapHallwayHazardXs[HazardIndex];
+		const float LocalTime = FMath::Fmod(Night2TrapHallwayElapsed + Night2TrapHallwayHazardPhases[HazardIndex], Night2TrapCycleDuration);
+		const bool bActive = LocalTime < Night2TrapActiveDuration;
+		Rows[Night2TrapHallwayFloorRow - 1][HazardX] = bActive ? '^' : '.';
+		Rows[Night2TrapHallwayFloorRow - 2][HazardX] = bActive ? '^' : ' ';
+	}
+
+	const int32 PlayerX = FMath::Clamp(FMath::RoundToInt(Night2TrapHallwayPlayerX), 1, Night2TrapHallwayWidth - 2);
+	const int32 PlayerY = FMath::Clamp(FMath::RoundToInt(Night2TrapHallwayPlayerY), 1, Night2TrapHallwayFloorRow - 1);
+	Rows[PlayerY][PlayerX] = '@';
+
+	Night2TrapHallwayRenderText->SetText(FText::FromString(FString::Join(Rows, TEXT("\n"))));
+
+	if (Night2TrapHallwayStatusText)
+	{
+		if (static_cast<int32>(CurrentFile) < CurrentProgress)
+		{
+			Night2TrapHallwayStatusText->SetText(FText::FromString(TEXT("Trap hallway cleared. Binary string unlocked.")));
+			Night2TrapHallwayStatusText->SetColorAndOpacity(FLinearColor(0.2f, 0.55f, 0.2f, 1.f));
+		}
+		else
+		{
+			Night2TrapHallwayStatusText->SetText(FText::FromString(FString::Printf(TEXT("W jump  |  A/D move  |  S reset\nReach the > door without touching the spikes.  Deaths: %d"), Night2TrapHallwayDeaths)));
+			Night2TrapHallwayStatusText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+		}
+	}
+}
+
+void UComputerWidget::TickNight2TrapHallway(float InDeltaTime)
+{
+	EnsureNight2TrapHallwayStateInitialized();
+
+	const bool bPuzzleSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	const bool bCanPlay = (!bPuzzleSolved && static_cast<int32>(CurrentFile) == CurrentProgress);
+	if (!bCanPlay)
+	{
+		RefreshNight2TrapHallwayText();
+		return;
+	}
+
+	Night2TrapHallwayElapsed += InDeltaTime;
+
+	float MoveDirection = 0.0f;
+	if (bNight2TrapHallwayMoveLeft != bNight2TrapHallwayMoveRight)
+	{
+		MoveDirection = bNight2TrapHallwayMoveRight ? 1.0f : -1.0f;
+	}
+	Night2TrapHallwayPlayerX = FMath::Clamp(Night2TrapHallwayPlayerX + (MoveDirection * Night2TrapMoveSpeed * InDeltaTime), 1.0f, Night2TrapGoalX);
+
+	Night2TrapHallwayVelocityY += Night2TrapGravity * InDeltaTime;
+	Night2TrapHallwayPlayerY += Night2TrapHallwayVelocityY * InDeltaTime;
+	if (Night2TrapHallwayPlayerY >= Night2TrapStandingY)
+	{
+		Night2TrapHallwayPlayerY = Night2TrapStandingY;
+		Night2TrapHallwayVelocityY = 0.0f;
+	}
+
+	for (int32 HazardIndex = 0; HazardIndex < Night2TrapHallwayHazardCount; ++HazardIndex)
+	{
+		const float LocalTime = FMath::Fmod(Night2TrapHallwayElapsed + Night2TrapHallwayHazardPhases[HazardIndex], Night2TrapCycleDuration);
+		const bool bActive = LocalTime < Night2TrapActiveDuration;
+		if (!bActive)
+		{
+			continue;
+		}
+
+		const float HazardX = static_cast<float>(Night2TrapHallwayHazardXs[HazardIndex]);
+		const bool bHitHorizontally = FMath::Abs(Night2TrapHallwayPlayerX - HazardX) <= 0.45f;
+		const bool bLowEnoughToHit = Night2TrapHallwayPlayerY >= (Night2TrapStandingY - 1.45f);
+		if (bHitHorizontally && bLowEnoughToHit)
+		{
+			++Night2TrapHallwayDeaths;
+			ResetNight2TrapHallwayState(false);
+			if (FeedbackText)
+			{
+				FeedbackText->SetText(FText::FromString(TEXT("A trap killed you. Try again.")));
+				FeedbackText->SetColorAndOpacity(FLinearColor(1.0f, 0.4f, 0.4f, 1.f));
+			}
+			CacheCurrentEditorInputsToSubsystem();
+			RefreshNight2TrapHallwayText();
+			return;
+		}
+	}
+
+	if (Night2TrapHallwayPlayerX >= (Night2TrapGoalX - 0.15f))
+	{
+		CompleteNight2TrapHallway();
+		return;
+	}
+
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight2TrapHallwayText();
+}
+
+bool UComputerWidget::IsNight2RedLightCurrentlyRed() const
+{
+	const float LocalTime = FMath::Fmod(FMath::Max(0.0f, Night2RedLightElapsed), Night2RedLightCycleDuration);
+	return LocalTime >= Night2RedLightGreenDuration;
+}
+
+void UComputerWidget::EnsureNight2RedLightStateInitialized()
+{
+	if (bNight2RedLightInitialized)
+	{
+		return;
+	}
+
+	bNight2RedLightInitialized = true;
+	ResetNight2RedLightState(true);
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			if (const FComputerFileRuntimeState* State = Sub->FileRuntimeStates.Find(EComputerFile::PrimeCpp))
+			{
+				if (State->AnswerTexts.Num() > 0)
+				{
+					DeserializeNight2RedLightState(State->AnswerTexts[0]);
+				}
+			}
+		}
+	}
+}
+
+void UComputerWidget::ResetNight2RedLightState(bool bResetElapsedTime)
+{
+	Night2RedLightProgress = 0.0f;
+	bNight2RedLightIsMoving = false;
+	if (bResetElapsedTime)
+	{
+		Night2RedLightElapsed = 0.0f;
+		Night2RedLightStrikes = 0;
+	}
+}
+
+FString UComputerWidget::SerializeNight2RedLightState() const
+{
+	return FString::Printf(TEXT("%.3f|%.3f|%d|%d"),
+		Night2RedLightProgress,
+		Night2RedLightElapsed,
+		bNight2RedLightIsMoving ? 1 : 0,
+		Night2RedLightStrikes);
+}
+
+void UComputerWidget::DeserializeNight2RedLightState(const FString& InText)
+{
+	TArray<FString> Parts;
+	InText.ParseIntoArray(Parts, TEXT("|"), false);
+	if (Parts.Num() >= 4)
+	{
+		Night2RedLightProgress = FCString::Atof(*Parts[0]);
+		Night2RedLightElapsed = FCString::Atof(*Parts[1]);
+		bNight2RedLightIsMoving = FCString::Atoi(*Parts[2]) != 0;
+		Night2RedLightStrikes = FCString::Atoi(*Parts[3]);
+	}
+}
+
+void UComputerWidget::CompleteNight2RedLight()
+{
+	if (CurrentFile != EComputerFile::PrimeCpp || static_cast<int32>(CurrentFile) != CurrentProgress)
+	{
+		return;
+	}
+
+	Night2RedLightProgress = Night2RedLightGoalProgress;
+	bNight2RedLightIsMoving = false;
+
+	EnsureBinaryCodeForFile(EComputerFile::PrimeCpp);
+	OnPuzzleCompleted.Broadcast(EComputerFile::PrimeCpp);
+
+	if (CurrentProgress <= MaxPuzzleCount)
+	{
+		CurrentProgress++;
+		if (CurrentProgress == AllPuzzlesCompleteProgressValue)
+		{
+			OnAllPuzzlesCompleted.Broadcast();
+		}
+	}
+
+	if (FeedbackText)
+	{
+		FeedbackText->SetText(FText::FromString(TEXT("Track clear. Binary string unlocked.")));
+		FeedbackText->SetColorAndOpacity(FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+	}
+
+	SaveProgress();
+	CacheCurrentEditorInputsToSubsystem();
+	PopulateHomeButtons();
+	UpdateSubmitButtonVisibility();
+	RefreshNight2RedLightText();
+}
+
+void UComputerWidget::RefreshNight2RedLightText()
+{
+	if (!Night2RedLightRenderText)
+	{
+		return;
+	}
+
+	EnsureNight2RedLightStateInitialized();
+
+	const bool bPuzzleSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	const bool bRed = IsNight2RedLightCurrentlyRed();
+	const float DisplayProgress = bPuzzleSolved ? Night2RedLightGoalProgress : Night2RedLightProgress;
+	const int32 PlayerCell = FMath::Clamp(FMath::RoundToInt((DisplayProgress / Night2RedLightGoalProgress) * (Night2RedLightTrackCells - 1)), 0, Night2RedLightTrackCells - 1);
+
+	FString Track = FString::ChrN(Night2RedLightTrackCells, '-');
+	if (Track.Len() > 0)
+	{
+		Track[0] = 'S';
+		Track[Night2RedLightTrackCells - 1] = 'G';
+		Track[PlayerCell] = '@';
+	}
+
+	const FString LightLabel = bPuzzleSolved ? TEXT("CLEAR") : (bRed ? TEXT("RED") : TEXT("GREEN"));
+	const FString MotionLabel = bPuzzleSolved ? TEXT("STOPPED") : (bNight2RedLightIsMoving ? TEXT("MOVING") : TEXT("STOPPED"));
+	const FString Render = FString::Printf(
+	TEXT("Track : |%s|"),
+	*Track);
+	Night2RedLightRenderText->SetText(FText::FromString(Render));
+
+	if (Night2RedLightStatusText)
+	{
+		if (bPuzzleSolved)
+		{
+			Night2RedLightStatusText->SetText(FText::FromString(TEXT("Red light / green light cleared. Binary string unlocked.")));
+			Night2RedLightStatusText->SetColorAndOpacity(FLinearColor(0.2f, 0.55f, 0.2f, 1.f));
+		}
+		else
+		{
+			Night2RedLightStatusText->SetText(FText::FromString(FString::Printf(TEXT("Press Space to start or stop moving. Reach G without moving on RED.  Strikes: %d"), Night2RedLightStrikes)));
+			Night2RedLightStatusText->SetColorAndOpacity(bRed ? FLinearColor(0.8f, 0.15f, 0.15f, 1.f) : FLinearColor(0.15f, 0.55f, 0.15f, 1.f));
+		}
+	}
+}
+
+void UComputerWidget::TickNight2RedLight(float InDeltaTime)
+{
+	EnsureNight2RedLightStateInitialized();
+
+	const bool bPuzzleSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	const bool bCanPlay = (!bPuzzleSolved && static_cast<int32>(CurrentFile) == CurrentProgress);
+	if (!bCanPlay)
+	{
+		RefreshNight2RedLightText();
+		return;
+	}
+
+	Night2RedLightElapsed += InDeltaTime;
+
+	if (bNight2RedLightIsMoving && IsNight2RedLightCurrentlyRed())
+	{
+		++Night2RedLightStrikes;
+		Night2RedLightProgress = 0.0f;
+		bNight2RedLightIsMoving = false;
+		if (FeedbackText)
+		{
+			FeedbackText->SetText(FText::FromString(TEXT("You moved on red. Back to the start.")));
+			FeedbackText->SetColorAndOpacity(FLinearColor(1.0f, 0.4f, 0.4f, 1.f));
+		}
+		CacheCurrentEditorInputsToSubsystem();
+		RefreshNight2RedLightText();
+		return;
+	}
+
+	if (bNight2RedLightIsMoving)
+	{
+		Night2RedLightProgress = FMath::Clamp(Night2RedLightProgress + (Night2RedLightMoveSpeed * InDeltaTime), 0.0f, Night2RedLightGoalProgress);
+		if (Night2RedLightProgress >= (Night2RedLightGoalProgress - KINDA_SMALL_NUMBER))
+		{
+			CompleteNight2RedLight();
+			return;
+		}
+	}
+
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight2RedLightText();
+}
+
+
+void UComputerWidget::EnsureNight2WordleStateInitialized()
+{
+	if (bNight2WordleInitialized)
+	{
+		return;
+	}
+
+	bNight2WordleInitialized = true;
+	Night2WordleGuesses.Reset();
+	Night2WordleCurrentWordIndex = INDEX_NONE;
+	Night2WordlePreviousWordIndex = INDEX_NONE;
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			if (const FComputerFileRuntimeState* State = Sub->FileRuntimeStates.Find(EComputerFile::SlideCpp))
+			{
+				if (State->AnswerTexts.Num() > 0)
+				{
+					DeserializeNight2WordleState(State->AnswerTexts[0]);
+				}
+			}
+		}
+	}
+
+	if (Night2WordleCurrentWordIndex == INDEX_NONE || Night2WordleCurrentWordIndex < 0 || Night2WordleCurrentWordIndex >= Night2WordleWordCount)
+	{
+		StartNewNight2WordleRound(true);
+	}
+}
+
+void UComputerWidget::StartNewNight2WordleRound(bool bChooseDifferentWord)
+{
+	if (bChooseDifferentWord)
+	{
+		if (Night2WordleCurrentWordIndex != INDEX_NONE)
+		{
+			Night2WordlePreviousWordIndex = Night2WordleCurrentWordIndex;
+		}
+		Night2WordleCurrentWordIndex = ChooseNight2WordleIndexDifferentFrom(Night2WordlePreviousWordIndex);
+	}
+	else if (Night2WordleCurrentWordIndex == INDEX_NONE)
+	{
+		Night2WordleCurrentWordIndex = FMath::RandRange(0, Night2WordleWordCount - 1);
+	}
+
+	Night2WordleGuesses.Reset();
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight2WordleBoard();
+}
+
+FString UComputerWidget::SerializeNight2WordleState() const
+{
+	FString GuessBlob;
+	for (int32 Index = 0; Index < Night2WordleGuesses.Num(); ++Index)
+	{
+		if (Index > 0)
+		{
+			GuessBlob += TEXT(",");
+		}
+		GuessBlob += Night2WordleGuesses[Index];
+	}
+
+	return FString::Printf(TEXT("%d|%d|%s"), Night2WordleCurrentWordIndex, Night2WordlePreviousWordIndex, *GuessBlob);
+}
+
+void UComputerWidget::DeserializeNight2WordleState(const FString& InText)
+{
+	TArray<FString> Parts;
+	InText.ParseIntoArray(Parts, TEXT("|"), false);
+	if (Parts.Num() < 3)
+	{
+		return;
+	}
+
+	Night2WordleCurrentWordIndex = FCString::Atoi(*Parts[0]);
+	Night2WordlePreviousWordIndex = FCString::Atoi(*Parts[1]);
+	Night2WordleGuesses.Reset();
+	if (!Parts[2].IsEmpty())
+	{
+		Parts[2].ParseIntoArray(Night2WordleGuesses, TEXT(","), true);
+	}
+
+	Night2WordleGuesses.RemoveAll([](const FString& Guess)
+	{
+		return Guess.IsEmpty() || Guess.Len() > Night2WordleMaxWordLength;
+	});
+
+	if (Night2WordleCurrentWordIndex < 0 || Night2WordleCurrentWordIndex >= Night2WordleWordCount)
+	{
+		Night2WordleCurrentWordIndex = INDEX_NONE;
+	}
+	if (Night2WordlePreviousWordIndex < -1 || Night2WordlePreviousWordIndex >= Night2WordleWordCount)
+	{
+		Night2WordlePreviousWordIndex = INDEX_NONE;
+	}
+}
+
+TArray<int32> UComputerWidget::EvaluateNight2WordleGuess(const FString& GuessText) const
+{
+	TArray<int32> Result;
+	if (Night2WordleCurrentWordIndex < 0 || Night2WordleCurrentWordIndex >= Night2WordleWordCount)
+	{
+		return Result;
+	}
+
+	const FString Target = FString(Night2WordleWords[Night2WordleCurrentWordIndex]).ToLower();
+	Result.Init(0, Target.Len());
+	TArray<int32> RemainingCounts;
+	RemainingCounts.Init(0, 26);
+
+	for (int32 Index = 0; Index < Target.Len(); ++Index)
+	{
+		const TCHAR TargetCh = Target[Index];
+		if (Index < GuessText.Len() && GuessText[Index] == TargetCh)
+		{
+			Result[Index] = 2;
+		}
+		else if (TargetCh >= 'a' && TargetCh <= 'z')
+		{
+			RemainingCounts[TargetCh - 'a']++;
+		}
+	}
+
+	for (int32 Index = 0; Index < Target.Len() && Index < GuessText.Len(); ++Index)
+	{
+		if (Result[Index] == 2)
+		{
+			continue;
+		}
+
+		const TCHAR GuessCh = GuessText[Index];
+		if (GuessCh >= 'a' && GuessCh <= 'z')
+		{
+			int32& Count = RemainingCounts[GuessCh - 'a'];
+			if (Count > 0)
+			{
+				Result[Index] = 1;
+				--Count;
+			}
+		}
+	}
+
+	return Result;
+}
+
+void UComputerWidget::RefreshNight2WordleBoard()
+{
+	if (!Night2WordleStatusText)
+	{
+		return;
+	}
+
+	EnsureNight2WordleStateInitialized();
+	const bool bCompleted = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	const FString Target = (Night2WordleCurrentWordIndex >= 0 && Night2WordleCurrentWordIndex < Night2WordleWordCount)
+		? FString(Night2WordleWords[Night2WordleCurrentWordIndex]).ToLower()
+		: FString();
+	const int32 WordLength = Target.IsEmpty() ? 5 : Target.Len();
+
+	if (Night2WordleStatusText)
+	{
+		if (bCompleted)
+		{
+			Night2WordleStatusText->SetText(FText::FromString(FString::Printf(TEXT("Pattern recovered: %s. Binary string unlocked."), *Target.ToUpper())));
+			Night2WordleStatusText->SetColorAndOpacity(FLinearColor(0.55f, 0.12f, 0.16f, 1.f));
+		}
+		else
+		{
+			Night2WordleStatusText->SetText(FText::FromString(FString::Printf(TEXT("Recover the hidden %d-letter kill-word in 6 tries. Attempt %d / 6."), WordLength, Night2WordleGuesses.Num() + 1)));
+			Night2WordleStatusText->SetColorAndOpacity(FLinearColor(0.07f, 0.10f, 0.15f, 1.f));
+		}
+	}
+
+	for (int32 Row = 0; Row < Night2WordleMaxAttempts; ++Row)
+	{
+		FString Guess = Night2WordleGuesses.IsValidIndex(Row) ? Night2WordleGuesses[Row].ToUpper() : FString();
+		TArray<int32> Eval = Night2WordleGuesses.IsValidIndex(Row) ? EvaluateNight2WordleGuess(Night2WordleGuesses[Row]) : TArray<int32>();
+		for (int32 Col = 0; Col < Night2WordleMaxWordLength; ++Col)
+		{
+			const int32 TileIndex = (Row * Night2WordleMaxWordLength) + Col;
+			if (!Night2WordleTileBorders.IsValidIndex(TileIndex) || !Night2WordleTileTexts.IsValidIndex(TileIndex))
+			{
+				continue;
+			}
+
+			UBorder* TileBorder = Night2WordleTileBorders[TileIndex];
+			UTextBlock* TileText = Night2WordleTileTexts[TileIndex];
+			if (!TileBorder || !TileText)
+			{
+				continue;
+			}
+
+			if (Col >= WordLength)
+			{
+				TileBorder->SetVisibility(ESlateVisibility::Hidden);
+				TileText->SetText(FText::GetEmpty());
+				continue;
+			}
+
+			TileBorder->SetVisibility(ESlateVisibility::Visible);
+			TileText->SetText(FText::FromString((Col < Guess.Len()) ? Guess.Mid(Col, 1) : TEXT("")));
+
+			FLinearColor TileColor(0.09f, 0.11f, 0.16f, 1.f);
+			FLinearColor LetterColor(0.78f, 0.89f, 0.96f, 1.f);
+			if (Eval.IsValidIndex(Col))
+			{
+				switch (Eval[Col])
+				{
+				case 2:
+					TileColor = FLinearColor(0.50f, 0.10f, 0.14f, 1.f);
+					LetterColor = FLinearColor(1.0f, 0.90f, 0.90f, 1.f);
+					break;
+				case 1:
+					TileColor = FLinearColor(0.63f, 0.47f, 0.31f, 1.f);
+					LetterColor = FLinearColor(0.99f, 0.95f, 0.88f, 1.f);
+					break;
+				default:
+					TileColor = FLinearColor(0.17f, 0.20f, 0.24f, 1.f);
+					LetterColor = FLinearColor(0.70f, 0.76f, 0.82f, 1.f);
+					break;
+				}
+			}
+			else if (Col < Guess.Len())
+			{
+				TileColor = FLinearColor(0.15f, 0.18f, 0.24f, 1.f);
+			}
+			TileBorder->SetBrushColor(TileColor);
+			TileText->SetColorAndOpacity(LetterColor);
+		}
+	}
+
+	if (Night2WordleGuessInput)
+	{
+		Night2WordleGuessInput->SetIsEnabled(!bCompleted && static_cast<int32>(CurrentFile) == CurrentProgress);
+		Night2WordleGuessInput->SetHintText(FText::FromString(FString::Printf(TEXT("Enter a %d-letter guess and press Enter"), WordLength)));
+	}
+	if (Night2WordleBypassInput)
+	{
+		Night2WordleBypassInput->SetIsEnabled(!bCompleted && static_cast<int32>(CurrentFile) == CurrentProgress);
+	}
+}
+
+void UComputerWidget::CompleteNight2Wordle()
+{
+	if (CurrentFile != EComputerFile::SlideCpp || static_cast<int32>(CurrentFile) != CurrentProgress)
+	{
+		return;
+	}
+
+	EnsureBinaryCodeForFile(EComputerFile::SlideCpp);
+	OnPuzzleCompleted.Broadcast(EComputerFile::SlideCpp);
+
+	if (CurrentProgress <= MaxPuzzleCount)
+	{
+		CurrentProgress++;
+		if (CurrentProgress == AllPuzzlesCompleteProgressValue)
+		{
+			OnAllPuzzlesCompleted.Broadcast();
+		}
+	}
+
+	if (FeedbackText)
+	{
+		FeedbackText->SetText(FText::FromString(TEXT("Pattern solved. Binary string unlocked.")));
+		FeedbackText->SetColorAndOpacity(FLinearColor(0.90f, 0.18f, 0.22f, 1.f));
+	}
+
+	SaveProgress();
+	CacheCurrentEditorInputsToSubsystem();
+	PopulateHomeButtons();
+	UpdateSubmitButtonVisibility();
+	RefreshNight2WordleBoard();
+}
+
+void UComputerWidget::SubmitNight2WordleGuess(const FString& GuessText)
+{
+	EnsureNight2WordleStateInitialized();
+	const bool bPuzzleSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	if (bPuzzleSolved || static_cast<int32>(CurrentFile) != CurrentProgress || Night2WordleCurrentWordIndex < 0 || Night2WordleCurrentWordIndex >= Night2WordleWordCount)
+	{
+		return;
+	}
+
+	FString Guess = GuessText.TrimStartAndEnd().ToLower();
+	Guess.ReplaceInline(TEXT(" "), TEXT(""));
+	Guess.ReplaceInline(TEXT("\t"), TEXT(""));
+	Guess.ReplaceInline(TEXT("\n"), TEXT(""));
+	Guess.ReplaceInline(TEXT("\r"), TEXT(""));
+
+	const FString Target = FString(Night2WordleWords[Night2WordleCurrentWordIndex]).ToLower();
+	if (Guess.Len() != Target.Len())
+	{
+		if (FeedbackText)
+		{
+			FeedbackText->SetText(FText::FromString(FString::Printf(TEXT("Guess must be %d letters."), Target.Len())));
+			FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+		}
+		return;
+	}
+
+	for (TCHAR Ch : Guess)
+	{
+		if (!FChar::IsAlpha(Ch))
+		{
+			if (FeedbackText)
+			{
+				FeedbackText->SetText(FText::FromString(TEXT("Guesses must use letters only.")));
+				FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+			}
+			return;
+		}
+	}
+
+	Night2WordleGuesses.Add(Guess);
+	RefreshNight2WordleBoard();
+
+	if (Guess.Equals(Target, ESearchCase::IgnoreCase))
+	{
+		CompleteNight2Wordle();
+		OnAnswerValidated.Broadcast(true);
+		return;
+	}
+
+	if (FeedbackText)
+	{
+		FeedbackText->SetText(FText::FromString(TEXT("Pattern mismatch.")));
+		FeedbackText->SetColorAndOpacity(FLinearColor(0.95f, 0.45f, 0.20f, 1.f));
+	}
+
+	if (Night2WordleGuesses.Num() >= Night2WordleMaxAttempts)
+	{
+		const FString FailedWord = Target.ToUpper();
+		StartNewNight2WordleRound(true);
+		if (FeedbackText)
+		{
+			FeedbackText->SetText(FText::FromString(FString::Printf(TEXT("Out of attempts. The word was %s. New pattern loaded."), *FailedWord)));
+			FeedbackText->SetColorAndOpacity(FLinearColor(0.95f, 0.45f, 0.20f, 1.f));
+		}
+		OnAnswerValidated.Broadcast(false);
+	}
+	else
+	{
+		CacheCurrentEditorInputsToSubsystem();
+		RefreshNight2WordleBoard();
+	}
+}
+
 void UComputerWidget::EnterMazeMode()
 {
 	CurrentFile = EComputerFile::FibCpp;
@@ -1147,6 +2764,7 @@ void UComputerWidget::EnterMazeMode()
 
 	MazeGame.Reset();
 	UpdateMazeRender();
+	UpdateResponsiveLayout(true);
 
 	SetKeyboardFocus();
 }
@@ -1160,6 +2778,13 @@ void UComputerWidget::ExitMazeMode()
 	{
 		CodeScroll->SetScrollBarVisibility(ESlateVisibility::Visible);
 	}
+
+	if (NotepadSizeBox && !bIsTutorialMode)
+	{
+		NotepadSizeBox->SetVisibility(ESlateVisibility::Visible);
+	}
+
+	UpdateResponsiveLayout(true);
 }
 
 void UComputerWidget::UpdateMazeRender()
@@ -1256,6 +2881,127 @@ void UComputerWidget::OnSeventeenBoxTextChanged(const FText& Text)
 	}
 }
 
+void UComputerWidget::OnNight2MusicMemoryReplayClicked()
+{
+	StartNight2MusicMemoryPlayback();
+}
+
+void UComputerWidget::OnNight2MusicMemoryClearClicked()
+{
+	Night2MusicMemoryPlayerInput.Reset();
+	ClearNight2MusicMemoryHighlight();
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight2MusicMemoryText();
+}
+
+void UComputerWidget::OnNight2MusicMemoryBypassCommitted(const FText& Text, ETextCommit::Type CommitMethod)
+{
+	if (CommitMethod != ETextCommit::OnEnter || !IsNight2MusicMemoryFile(CurrentFile))
+	{
+		return;
+	}
+
+	const FString Value = Text.ToString().TrimStartAndEnd();
+	if (Night2MusicMemoryBypassInput)
+	{
+		Night2MusicMemoryBypassInput->SetText(FText::GetEmpty());
+	}
+
+	if (static_cast<int32>(CurrentFile) == CurrentProgress && Value.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
+	{
+		ShowFeedback(true, TArray<bool>());
+		OnAnswerValidated.Broadcast(true);
+		CacheCurrentEditorInputsToSubsystem();
+		RefreshNight2MusicMemoryText();
+	}
+}
+
+void UComputerWidget::OnNight2TrapHallwayBypassCommitted(const FText& Text, ETextCommit::Type CommitMethod)
+{
+	if (CommitMethod != ETextCommit::OnEnter || !IsNight2TrapHallwayFile(CurrentFile))
+	{
+		return;
+	}
+
+	const FString Value = Text.ToString().TrimStartAndEnd();
+	if (Night2TrapHallwayBypassInput)
+	{
+		Night2TrapHallwayBypassInput->SetText(FText::GetEmpty());
+	}
+
+	if (static_cast<int32>(CurrentFile) == CurrentProgress && Value.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
+	{
+		CompleteNight2TrapHallway();
+		OnAnswerValidated.Broadcast(true);
+	}
+}
+
+void UComputerWidget::OnNight2RedLightBypassCommitted(const FText& Text, ETextCommit::Type CommitMethod)
+{
+	if (CommitMethod != ETextCommit::OnEnter || !IsNight2RedLightFile(CurrentFile))
+	{
+		return;
+	}
+
+	const FString Value = Text.ToString().TrimStartAndEnd();
+	if (Night2RedLightBypassInput)
+	{
+		Night2RedLightBypassInput->SetText(FText::GetEmpty());
+	}
+
+	if (static_cast<int32>(CurrentFile) == CurrentProgress && Value.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
+	{
+		CompleteNight2RedLight();
+		OnAnswerValidated.Broadcast(true);
+	}
+}
+
+void UComputerWidget::OnNight2WordleGuessCommitted(const FText& Text, ETextCommit::Type CommitMethod)
+{
+	if (CommitMethod != ETextCommit::OnEnter || !IsNight2WordleFile(CurrentFile))
+	{
+		return;
+	}
+
+	const FString GuessValue = Text.ToString();
+	if (Night2WordleGuessInput)
+	{
+		Night2WordleGuessInput->SetText(FText::GetEmpty());
+	}
+
+	SubmitNight2WordleGuess(GuessValue);
+}
+
+void UComputerWidget::OnNight2WordleBypassCommitted(const FText& Text, ETextCommit::Type CommitMethod)
+{
+	if (CommitMethod != ETextCommit::OnEnter || !IsNight2WordleFile(CurrentFile))
+	{
+		return;
+	}
+
+	const FString Value = Text.ToString().TrimStartAndEnd();
+	if (Night2WordleBypassInput)
+	{
+		Night2WordleBypassInput->SetText(FText::GetEmpty());
+	}
+
+	if (static_cast<int32>(CurrentFile) == CurrentProgress && Value.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
+	{
+		CompleteNight2Wordle();
+		OnAnswerValidated.Broadcast(true);
+	}
+}
+
+void UComputerWidget::OnNight2MusicMemoryButton0() { HandleNight2MusicMemoryButtonPressed(0); }
+void UComputerWidget::OnNight2MusicMemoryButton1() { HandleNight2MusicMemoryButtonPressed(1); }
+void UComputerWidget::OnNight2MusicMemoryButton2() { HandleNight2MusicMemoryButtonPressed(2); }
+void UComputerWidget::OnNight2MusicMemoryButton3() { HandleNight2MusicMemoryButtonPressed(3); }
+void UComputerWidget::OnNight2MusicMemoryButton4() { HandleNight2MusicMemoryButtonPressed(4); }
+void UComputerWidget::OnNight2MusicMemoryButton5() { HandleNight2MusicMemoryButtonPressed(5); }
+void UComputerWidget::OnNight2MusicMemoryButton6() { HandleNight2MusicMemoryButtonPressed(6); }
+void UComputerWidget::OnNight2MusicMemoryButton7() { HandleNight2MusicMemoryButtonPressed(7); }
+void UComputerWidget::OnNight2MusicMemoryButton8() { HandleNight2MusicMemoryButtonPressed(8); }
+
 // "BYPASS" puzzle cheat answer
 bool UComputerWidget::CheckBypass() const
 {
@@ -1297,7 +3043,14 @@ bool UComputerWidget::ValidateAnswers()
 		return bSuccess;
 	}
 	
-    if (CurrentFile == EComputerFile::SumCpp && bIsTutorialMode)
+    if (CurrentFile == EComputerFile::SumCpp && IsNight2MusicMemoryFile(CurrentFile))
+    {
+        EvaluateNight2MusicMemoryInput();
+        const bool bSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+        OnAnswerValidated.Broadcast(bSolved);
+        return bSolved;
+    }
+    else if (CurrentFile == EComputerFile::SumCpp && bIsTutorialMode)
     {
         if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
         {
@@ -1324,7 +3077,27 @@ bool UComputerWidget::ValidateAnswers()
     }
     else if (CurrentFile == EComputerFile::FibCpp)
     {
-        if (AnswerBoxes.Num() >= 2 && AnswerBoxes[0] && AnswerBoxes[1])
+        if (IsNight2RiddleFile(CurrentFile))
+        {
+            if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
+            {
+                FString UserAnswer = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd().ToLower();
+                FString NormalizedAnswer;
+                NormalizedAnswer.Reserve(UserAnswer.Len());
+                for (TCHAR Ch : UserAnswer)
+                {
+                    if (FChar::IsAlnum(Ch))
+                    {
+                        NormalizedAnswer.AppendChar(Ch);
+                    }
+                }
+
+                const bool bCorrect = (NormalizedAnswer == TEXT("coffin") || NormalizedAnswer == TEXT("acoffin"));
+                BoxResults.Add(bCorrect);
+                bAllCorrect = bCorrect;
+            }
+        }
+        else if (AnswerBoxes.Num() >= 2 && AnswerBoxes[0] && AnswerBoxes[1])
         {
             FString Answer1 = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
             Answer1 = Answer1.Replace(TEXT(" "), TEXT(""));
@@ -1343,6 +3116,13 @@ bool UComputerWidget::ValidateAnswers()
     }
     else if (CurrentFile == EComputerFile::SeventeenC)
     {
+        if (IsNight2TrapHallwayFile(CurrentFile))
+        {
+            const bool bSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+            OnAnswerValidated.Broadcast(bSolved);
+            return bSolved;
+        }
+
         // Seventeen in binary = 10001 (5 digits, one box per digit)
         const TCHAR* Expected = TEXT("10001");
         const int32 ExpectedLen = 5;
@@ -1360,6 +3140,13 @@ bool UComputerWidget::ValidateAnswers()
     }
     else if (CurrentFile == EComputerFile::PrimeCpp)
     {
+        if (IsNight2RedLightFile(CurrentFile))
+        {
+            const bool bSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+            OnAnswerValidated.Broadcast(bSolved);
+            return bSolved;
+        }
+
         if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
         {
             FString UserAnswer = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd();
@@ -1368,6 +3155,15 @@ bool UComputerWidget::ValidateAnswers()
             bool bCorrect = UserAnswer.Equals(TEXT("n"), ESearchCase::IgnoreCase);
             BoxResults.Add(bCorrect);
             bAllCorrect = bCorrect;
+        }
+    }
+    else if (CurrentFile == EComputerFile::SlideCpp)
+    {
+        if (IsNight2WordleFile(CurrentFile))
+        {
+            const bool bSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+            OnAnswerValidated.Broadcast(bSolved);
+            return bSolved;
         }
     }
 
@@ -1411,7 +3207,7 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
 			EnsureBinaryCodeForFile(CurrentFile);
 
 			// One-time reward for completing sum.cpp depends on whether we're in the tutorial.
-			if (CurrentFile == EComputerFile::SumCpp)
+			if (CurrentFile == EComputerFile::SumCpp && !IsNight2MusicMemoryFile(CurrentFile))
 			{
 				ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
 				if (!Bryce)
@@ -1487,6 +3283,7 @@ void UComputerWidget::UpdateSubmitButtonVisibility()
 		// Sliding puzzle is interactive and auto-completes when solved.
 		const bool bIsAllDone = (CurrentProgress >= AllPuzzlesCompleteProgressValue);
 		const bool bShowSubmit = (!bIsAllDone && CurrentFile != EComputerFile::None && CurrentFile != EComputerFile::SlideCpp && !bMazeModeActive
+			&& !IsNight2MusicMemoryFile(CurrentFile) && !IsNight2TrapHallwayFile(CurrentFile) && !IsNight2RedLightFile(CurrentFile)
 			&& static_cast<int32>(CurrentFile) == CurrentProgress);
 		CheckAnswerButton->SetVisibility(bShowSubmit ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
@@ -1511,13 +3308,38 @@ void UComputerWidget::CacheCurrentEditorInputsToSubsystem()
 	if (!GetGameInstance()) return;
 	UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>();
 	if (!Sub) return;
-	if (CurrentFile != EComputerFile::None && AnswerBoxes.Num() > 0)
+	if (CurrentFile != EComputerFile::None)
 	{
 		FComputerFileRuntimeState& State = Sub->FileRuntimeStates.FindOrAdd(CurrentFile);
 		State.AnswerTexts.Empty();
-		for (UEditableTextBox* Box : AnswerBoxes)
+
+		if (IsNight2MusicMemoryFile(CurrentFile))
 		{
-			State.AnswerTexts.Add(Box ? Box->GetText().ToString() : FString());
+			State.AnswerTexts.SetNum(2);
+			State.AnswerTexts[0] = SerializeMusicMemoryIndices(Night2MusicMemorySequence);
+			State.AnswerTexts[1] = SerializeMusicMemoryIndices(Night2MusicMemoryPlayerInput);
+		}
+		else if (IsNight2TrapHallwayFile(CurrentFile))
+		{
+			State.AnswerTexts.SetNum(1);
+			State.AnswerTexts[0] = SerializeNight2TrapHallwayState();
+		}
+		else if (IsNight2RedLightFile(CurrentFile))
+		{
+			State.AnswerTexts.SetNum(1);
+			State.AnswerTexts[0] = SerializeNight2RedLightState();
+		}
+		else if (IsNight2WordleFile(CurrentFile))
+		{
+			State.AnswerTexts.SetNum(1);
+			State.AnswerTexts[0] = SerializeNight2WordleState();
+		}
+		else if (AnswerBoxes.Num() > 0)
+		{
+			for (UEditableTextBox* Box : AnswerBoxes)
+			{
+				State.AnswerTexts.Add(Box ? Box->GetText().ToString() : FString());
+			}
 		}
 	}
 	
@@ -1532,6 +3354,34 @@ void UComputerWidget::RestoreCachedInputsForFile(EComputerFile FileToShow)
 	if (!GetGameInstance()) return;
 	UComputerProgressSubsystem* Sub = GetGameInstance()->GetSubsystem<UComputerProgressSubsystem>();
 	if (!Sub) return;
+
+	if (IsNight2MusicMemoryFile(FileToShow))
+	{
+		EnsureNight2MusicMemoryStateInitialized();
+		RefreshNight2MusicMemoryText();
+		return;
+	}
+
+	if (IsNight2TrapHallwayFile(FileToShow))
+	{
+		EnsureNight2TrapHallwayStateInitialized();
+		RefreshNight2TrapHallwayText();
+		return;
+	}
+
+	if (IsNight2RedLightFile(FileToShow))
+	{
+		EnsureNight2RedLightStateInitialized();
+		RefreshNight2RedLightText();
+		return;
+	}
+
+	if (IsNight2WordleFile(FileToShow))
+	{
+		EnsureNight2WordleStateInitialized();
+		RefreshNight2WordleBoard();
+		return;
+	}
 
 	if (AnswerBoxes.Num() > 0)
 	{

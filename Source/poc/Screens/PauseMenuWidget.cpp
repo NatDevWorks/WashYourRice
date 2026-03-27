@@ -7,6 +7,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "GameFramework/PlayerController.h"
 #include "poc/BryceCharacter.h"
+#include "poc/UI/UIResponsiveUtils.h"
 
 void UPauseMenuWidget::Init(FName InMainMenuLevel)
 {
@@ -52,6 +53,26 @@ void UPauseMenuWidget::NativeConstruct()
 		Btn_Back->OnClicked.AddDynamic(this, &UPauseMenuWidget::OnBackClicked);
 		UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Binding Btn_Back"));
 	}
+	if (ResolutionDropdown)
+	{
+		ResolutionDropdown->OnSelectionChanged.Clear();
+		ResolutionDropdown->OnSelectionChanged.AddDynamic(this, &UPauseMenuWidget::OnResolutionChanged);
+	}
+	if (BrightnessSlider)
+	{
+		BrightnessSlider->OnValueChanged.Clear();
+		BrightnessSlider->OnValueChanged.AddDynamic(this, &UPauseMenuWidget::OnBrightnessChanged);
+	}
+	if (VolumeSlider)
+	{
+		VolumeSlider->OnValueChanged.Clear();
+		VolumeSlider->OnValueChanged.AddDynamic(this, &UPauseMenuWidget::OnVolumeChanged);
+	}
+	if (Btn_ResetDefault)
+	{
+		Btn_ResetDefault->OnClicked.Clear();
+		Btn_ResetDefault->OnClicked.AddDynamic(this, &UPauseMenuWidget::OnResetDefault);
+	}
 	if (SettingsOverlay)
 	{
 		SettingsOverlay->SetVisibility(ESlateVisibility::Collapsed);
@@ -60,6 +81,8 @@ void UPauseMenuWidget::NativeConstruct()
 	{
 		PauseOverlay->SetVisibility(ESlateVisibility::Visible);
 	}
+
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.40f, 220.f, 680.f, 18, true);
 }
 
 void UPauseMenuWidget::OnResumeClicked()
@@ -127,6 +150,7 @@ void UPauseMenuWidget::OnResolutionChanged(FString Sel, ESelectInfo::Type Type)
 {
 	FString Cmd = "r.SetRes " + Sel + "f";
 	UKismetSystemLibrary::ExecuteConsoleCommand(this, Cmd);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.40f, 220.f, 680.f, 18, true);
 }
 
 void UPauseMenuWidget::OnBrightnessChanged(float V)
@@ -166,4 +190,12 @@ void UPauseMenuWidget::OnResetDefault()
 		1.0f,
 		0.1f
 	);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.40f, 220.f, 680.f, 18, true);
+}
+
+
+void UPauseMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.40f, 220.f, 680.f, 18);
 }

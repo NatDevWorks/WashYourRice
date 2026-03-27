@@ -14,6 +14,7 @@ class POC_API  UGameOverWidget : public UUserWidget
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	UPROPERTY(meta = (BindWidget))
 	class UButton* Btn_RestartButton;

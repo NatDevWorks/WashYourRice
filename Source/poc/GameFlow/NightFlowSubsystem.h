@@ -22,6 +22,7 @@ enum class ENightFlowState : uint8
 {
 	Title,
 	Loading,
+	Story,
 	InNight,
 	Transition
 };
@@ -72,6 +73,7 @@ public:
 	void BeginNewGameFlow();
 	void BeginContinueFlow();
 	void QueueStartNightFromTitle(int32 NightNumber, EGameDifficulty Difficulty);
+	void ContinueFromStoryScene();
 
 	/**
 	 * Force-return to the title screen from anywhere (tutorial, pause menu, etc.).
@@ -101,6 +103,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Flow")
 	void CompleteActiveNightFromObjective();
 
+	void SaveRuntimeProgressCheckpoint(ABryceCharacter* Player = nullptr);
+
 private:
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
 	FName TitleMapName = "TitleScreen";
@@ -110,6 +114,9 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
 	FName LoadingMapName = "LoadingScreen";
+
+	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
+	FName StorySceneMapName = "StoryScene";
 	
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
 	float LoadingToNightDelaySeconds = 2.9f;
@@ -121,6 +128,7 @@ private:
 	ENightStartMode PendingStartMode = ENightStartMode::None;
 	EGameDifficulty PendingDifficulty = EGameDifficulty::Normal;
 	int32 PendingNightNumber = 1;
+	bool bPendingIntroStory = false;
 	int32 ActiveNightNumber = 0;
 	EGameDifficulty ActiveDifficulty = EGameDifficulty::Normal;
 
@@ -167,6 +175,7 @@ private:
 	void CaptureRuntimeToSave(ABryceCharacter* Player);
 	void MarkNightCompletedInSave(int32 NightNumber);
 	void CompleteAndAdvanceActiveNight(float DelayBeforeTravelSeconds);
+	bool ShouldEnterIntroStoryBeforeNight() const;
 	FName ResolveNightMapName(int32 NightNumber) const;
 	int32 ResolveNightNumberFromMap(const FString& MapName) const;
 

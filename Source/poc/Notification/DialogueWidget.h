@@ -25,10 +25,12 @@ public:
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	UFUNCTION() void OnDisplayTimerElapsed();
 
 	UPROPERTY() UCanvasPanel* RootCanvas = nullptr;
 	UPROPERTY() UTextBlock* MessageText = nullptr;
+	void UpdateResponsiveLayout();
 	FTimerHandle DisplayTimerHandle;
 };

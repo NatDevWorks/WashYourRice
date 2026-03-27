@@ -7,7 +7,11 @@
 #include "FileButtonWidget.generated.h"
 
 class UButton;
+class USizeBox;
 class UTextBlock;
+class UWidgetSwitcher;
+class UHorizontalBox;
+class UVerticalBox;
 class UComputerWidget;
 
 UCLASS()
@@ -19,19 +23,41 @@ public:
 	UFileButtonWidget(const FObjectInitializer& ObjectInitializer);
 
 	void Setup(EComputerFile InFileType, UComputerWidget* InOwner, const FString& InBinaryCode);
+	void SetResponsiveLayout(float InWidth, float InHeight, bool bStackBinary);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
 
+	void RefreshText();
+	void ApplyFontSizes(int32 NameFontSize, int32 BinaryFontSize);
+
+	UPROPERTY()
+	USizeBox* RootSizeBox = nullptr;
+
 	UPROPERTY()
 	UButton* OpenButton = nullptr;
 
 	UPROPERTY()
-	UTextBlock* Label = nullptr;
+	UWidgetSwitcher* LayoutSwitcher = nullptr;
 
 	UPROPERTY()
-	UTextBlock* BinaryLabel = nullptr;
+	UHorizontalBox* WideHBox = nullptr;
+
+	UPROPERTY()
+	UVerticalBox* NarrowVBox = nullptr;
+
+	UPROPERTY()
+	UTextBlock* WideLabel = nullptr;
+
+	UPROPERTY()
+	UTextBlock* WideBinaryLabel = nullptr;
+
+	UPROPERTY()
+	UTextBlock* NarrowLabel = nullptr;
+
+	UPROPERTY()
+	UTextBlock* NarrowBinaryLabel = nullptr;
 
 	FString BinaryCode;
 
