@@ -1,4 +1,5 @@
 #include "poc/GameFlow/Night1Scenario.h"
+#include "poc/GameFlow/NightFlowSubsystem.h"
 
 #include "poc/BryceCharacter.h"
 #include "poc/ElapsedTimeCounter.h"
@@ -11,10 +12,40 @@
 #include "CollisionShape.h"
 #include "Components/AudioComponent.h"
 #include "Engine/EngineTypes.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
+
+static float GetDifficultySpawnScale(UWorld* World)
+{
+	if (!World)
+	{
+		return 1.0f;
+	}
+
+	if (UGameInstance* GI = World->GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			switch (Flow->GetActiveDifficulty())
+			{
+			case EGameDifficulty::Easy:
+				return 1.25f;
+
+			case EGameDifficulty::Hard:
+				return 0.75f;
+
+			case EGameDifficulty::Normal:
+			default:
+				return 1.0f;
+			}
+		}
+	}
+
+	return 1.0f;
+}
 
 void UNight1Scenario::StartScenario()
 {
@@ -27,7 +58,7 @@ void UNight1Scenario::StartScenario()
 		UE_LOG(LogTemp, Warning, TEXT("[NightScenario] Missing World/Player/Counter; cannot start for Night %d."), GetScenarioNightNumber());
 		return;
 	}
-	
+
 	bFirstSpawnScheduled = false;
 	bJumpscareFirstSpawnScheduled = false;
 	bStalkerFirstSpawnScheduled = false;
@@ -133,7 +164,7 @@ bool UNight1Scenario::TryBarricadeStalkerAtZone(AInteractableZone* Zone, ABryceC
 		return false;
 	}
 
-	if (!Player->HasItem(Player->GetWoodenBoardsItemId(), 1))
+	if (!PlayerCharacter->HasItem(PlayerCharacter->GetWoodenBoardsItemId(), 1))
 	{
 		return false;
 	}
@@ -142,7 +173,7 @@ bool UNight1Scenario::TryBarricadeStalkerAtZone(AInteractableZone* Zone, ABryceC
 	StopStalkerWarningAudio();
 	ClearActiveStalkerThreat(true);
 
-	Player->ShowGameNotification(FText::FromString(TEXT("Window barricaded.")));
+	PlayerCharacter->ShowGameNotification(FText::FromString(TEXT("Window barricaded.")));
 	ScheduleNextStalkerSpawn(false);
 	return true;
 }
@@ -222,19 +253,31 @@ void UNight1Scenario::HandleNightTimeUpdated(float /*ElapsedSeconds*/, float /*P
 		return;
 	}
 
-	if (LocalPlayer->IsRadarNightEnabled(GetScenarioNightNumber()) && !bFirstSpawnScheduled && HasReachedStartTime(Hour24, Minute, LocalPlayer->GetRadarStartHourForNight(GetScenarioNightNumber()), LocalPlayer->GetRadarStartMinuteForNight(GetScenarioNightNumber())))
+	if (LocalPlayer->IsRadarNightEnabled(GetScenarioNightNumber()) &&
+		!bFirstSpawnScheduled &&
+		HasReachedStartTime(Hour24, Minute,
+			LocalPlayer->GetRadarStartHourForNight(GetScenarioNightNumber()),
+			LocalPlayer->GetRadarStartMinuteForNight(GetScenarioNightNumber())))
 	{
 		bFirstSpawnScheduled = true;
 		ScheduleNextRadarSpawn(true);
 	}
 
-	if (LocalPlayer->IsJumpscareNightEnabled(GetScenarioNightNumber()) && !bJumpscareFirstSpawnScheduled && HasReachedStartTime(Hour24, Minute, LocalPlayer->GetJumpscareStartHourForNight(GetScenarioNightNumber()), LocalPlayer->GetJumpscareStartMinuteForNight(GetScenarioNightNumber())))
+	if (LocalPlayer->IsJumpscareNightEnabled(GetScenarioNightNumber()) &&
+		!bJumpscareFirstSpawnScheduled &&
+		HasReachedStartTime(Hour24, Minute,
+			LocalPlayer->GetJumpscareStartHourForNight(GetScenarioNightNumber()),
+			LocalPlayer->GetJumpscareStartMinuteForNight(GetScenarioNightNumber())))
 	{
 		bJumpscareFirstSpawnScheduled = true;
 		ScheduleNextJumpscareSpawn(true);
 	}
 
-	if (LocalPlayer->IsStalkerNightEnabled(GetScenarioNightNumber()) && !bStalkerFirstSpawnScheduled && HasReachedStartTime(Hour24, Minute, LocalPlayer->GetStalkerStartHourForNight(GetScenarioNightNumber()), LocalPlayer->GetStalkerStartMinuteForNight(GetScenarioNightNumber())))
+	if (LocalPlayer->IsStalkerNightEnabled(GetScenarioNightNumber()) &&
+		!bStalkerFirstSpawnScheduled &&
+		HasReachedStartTime(Hour24, Minute,
+			LocalPlayer->GetStalkerStartHourForNight(GetScenarioNightNumber()),
+			LocalPlayer->GetStalkerStartMinuteForNight(GetScenarioNightNumber())))
 	{
 		bStalkerFirstSpawnScheduled = true;
 		ScheduleNextStalkerSpawn(true);
@@ -251,7 +294,7 @@ void UNight1Scenario::ScheduleNextRadarSpawn(bool bFirst)
 	{
 		return;
 	}
-	
+
 	if (ActiveRadarEnemy.IsValid())
 	{
 		return;
@@ -261,9 +304,17 @@ void UNight1Scenario::ScheduleNextRadarSpawn(bool bFirst)
 		return;
 	}
 
-	const float MinMinutes = bFirst ? LocalPlayer->GetRadarFirstSpawnDelayMinMinutesForNight(GetScenarioNightNumber()) : LocalPlayer->GetRadarSpawnIntervalMinMinutesForNight(GetScenarioNightNumber());
-	const float MaxMinutes = bFirst ? LocalPlayer->GetRadarFirstSpawnDelayMaxMinutesForNight(GetScenarioNightNumber()) : LocalPlayer->GetRadarSpawnIntervalMaxMinutesForNight(GetScenarioNightNumber());
-	const float DelayMinutes = FMath::FRandRange(FMath::Max(0.f, MinMinutes), FMath::Max(MinMinutes, MaxMinutes));
+	const float MinMinutes = bFirst
+		? LocalPlayer->GetRadarFirstSpawnDelayMinMinutesForNight(GetScenarioNightNumber())
+		: LocalPlayer->GetRadarSpawnIntervalMinMinutesForNight(GetScenarioNightNumber());
+	const float MaxMinutes = bFirst
+		? LocalPlayer->GetRadarFirstSpawnDelayMaxMinutesForNight(GetScenarioNightNumber())
+		: LocalPlayer->GetRadarSpawnIntervalMaxMinutesForNight(GetScenarioNightNumber());
+
+	const float DifficultyScale = GetDifficultySpawnScale(LocalWorld);
+	const float ScaledMinMinutes = FMath::Max(0.f, MinMinutes) * DifficultyScale;
+	const float ScaledMaxMinutes = FMath::Max(MinMinutes, MaxMinutes) * DifficultyScale;
+	const float DelayMinutes = FMath::FRandRange(ScaledMinMinutes, FMath::Max(ScaledMinMinutes, ScaledMaxMinutes));
 
 	float DelaySeconds = DelayMinutes * 60.f;
 	if (Counter)
@@ -298,9 +349,17 @@ void UNight1Scenario::ScheduleNextJumpscareSpawn(bool bFirst)
 		return;
 	}
 
-	const float MinMinutes = bFirst ? LocalPlayer->GetJumpscareFirstSpawnDelayMinMinutesForNight(GetScenarioNightNumber()) : LocalPlayer->GetJumpscareSpawnIntervalMinMinutesForNight(GetScenarioNightNumber());
-	const float MaxMinutes = bFirst ? LocalPlayer->GetJumpscareFirstSpawnDelayMaxMinutesForNight(GetScenarioNightNumber()) : LocalPlayer->GetJumpscareSpawnIntervalMaxMinutesForNight(GetScenarioNightNumber());
-	const float DelayMinutes = FMath::FRandRange(FMath::Max(0.f, MinMinutes), FMath::Max(MinMinutes, MaxMinutes));
+	const float MinMinutes = bFirst
+		? LocalPlayer->GetJumpscareFirstSpawnDelayMinMinutesForNight(GetScenarioNightNumber())
+		: LocalPlayer->GetJumpscareSpawnIntervalMinMinutesForNight(GetScenarioNightNumber());
+	const float MaxMinutes = bFirst
+		? LocalPlayer->GetJumpscareFirstSpawnDelayMaxMinutesForNight(GetScenarioNightNumber())
+		: LocalPlayer->GetJumpscareSpawnIntervalMaxMinutesForNight(GetScenarioNightNumber());
+
+	const float DifficultyScale = GetDifficultySpawnScale(LocalWorld);
+	const float ScaledMinMinutes = FMath::Max(0.f, MinMinutes) * DifficultyScale;
+	const float ScaledMaxMinutes = FMath::Max(MinMinutes, MaxMinutes) * DifficultyScale;
+	const float DelayMinutes = FMath::FRandRange(ScaledMinMinutes, FMath::Max(ScaledMinMinutes, ScaledMaxMinutes));
 
 	float DelaySeconds = DelayMinutes * 60.f;
 	if (Counter)
@@ -335,8 +394,12 @@ void UNight1Scenario::ScheduleNextStalkerSpawn(bool bFirst)
 		return;
 	}
 
-	const float MinMinutes = bFirst ? LocalPlayer->GetStalkerFirstSpawnDelayMinMinutesForNight(GetScenarioNightNumber()) : LocalPlayer->GetStalkerSpawnIntervalMinMinutesForNight(GetScenarioNightNumber());
-	const float MaxMinutes = bFirst ? LocalPlayer->GetStalkerFirstSpawnDelayMaxMinutesForNight(GetScenarioNightNumber()) : LocalPlayer->GetStalkerSpawnIntervalMaxMinutesForNight(GetScenarioNightNumber());
+	const float MinMinutes = bFirst
+		? LocalPlayer->GetStalkerFirstSpawnDelayMinMinutesForNight(GetScenarioNightNumber())
+		: LocalPlayer->GetStalkerSpawnIntervalMinMinutesForNight(GetScenarioNightNumber());
+	const float MaxMinutes = bFirst
+		? LocalPlayer->GetStalkerFirstSpawnDelayMaxMinutesForNight(GetScenarioNightNumber())
+		: LocalPlayer->GetStalkerSpawnIntervalMaxMinutesForNight(GetScenarioNightNumber());
 	const float DelayMinutes = FMath::FRandRange(FMath::Max(0.f, MinMinutes), FMath::Max(MinMinutes, MaxMinutes));
 
 	float DelaySeconds = DelayMinutes * 60.f;
@@ -356,21 +419,18 @@ void UNight1Scenario::SpawnRadarEnemy()
 	UWorld* LocalWorld = GetWorldSafe();
 	ABryceCharacter* LocalPlayer = GetPlayer();
 
-
 	if (LocalPlayer && LocalPlayer->IsTutorialActive())
 	{
 		ScheduleNextRadarSpawn(false);
 		return;
 	}
 
-	// dont spawn when resting
 	if (LocalPlayer && LocalPlayer->IsResting())
 	{
 		bRadarSpawnQueued = true;
 		UE_LOG(LogTemp, Log, TEXT("[NightScenario] Night %d radar spawn queued (player resting)."), GetScenarioNightNumber());
 		return;
 	}
-
 
 	if (!LocalWorld || !LocalPlayer)
 	{
@@ -380,11 +440,12 @@ void UNight1Scenario::SpawnRadarEnemy()
 	{
 		return;
 	}
-	
+
 	if (ActiveRadarEnemy.IsValid())
 	{
 		return;
 	}
+
 	TSubclassOf<ARadarEnemy> EnemyClass = LocalPlayer->GetRadarEnemyClassForNight(GetScenarioNightNumber());
 	if (!EnemyClass)
 	{
@@ -445,7 +506,7 @@ void UNight1Scenario::SpawnRadarEnemy()
 
 	ActiveRadarEnemy = Enemy;
 	Enemy->OnDestroyed.AddDynamic(this, &UNight1Scenario::HandleActiveRadarEnemyDestroyed);
-	
+
 	LocalWorld->GetTimerManager().ClearTimer(RadarForcePuzzleTimerHandle);
 	LocalWorld->GetTimerManager().SetTimer(
 		RadarForcePuzzleTimerHandle,
@@ -469,7 +530,6 @@ void UNight1Scenario::SpawnJumpscareEnemy()
 		return;
 	}
 
-	// dont spawn enemy when resting
 	if (LocalPlayer && LocalPlayer->IsResting())
 	{
 		bJumpscareSpawnQueued = true;
