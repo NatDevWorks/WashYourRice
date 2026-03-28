@@ -3,6 +3,9 @@
 #include "Engine/Engine.h"
 #include "HAL/PlatformMemory.h"
 #include "Math/UnrealMathUtility.h"
+#include "poc/GameFlow/NightFlowSubsystem.h"
+#include "Engine/GameInstance.h"
+
 
 UDebugOverlay::UDebugOverlay()
 {
@@ -64,6 +67,33 @@ void UDebugOverlay::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 	const double UsedPhysicalMB = static_cast<double>(MemStats.UsedPhysical) / (1024.0 * 1024.0);
 	const double UsedVirtualMB = static_cast<double>(MemStats.UsedVirtual) / (1024.0 * 1024.0);
 
+	const TCHAR* DifficultyText = TEXT("Normal");
+
+	if (UWorld* World = GetWorld())
+	{
+		if (UGameInstance* GI = World->GetGameInstance())
+		{
+			if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+			{
+				switch (Flow->GetActiveDifficulty())
+				{
+				case EGameDifficulty::Easy:
+					DifficultyText = TEXT("Easy");
+					break;
+
+				case EGameDifficulty::Hard:
+					DifficultyText = TEXT("Hard");
+					break;
+
+				case EGameDifficulty::Normal:
+				default:
+					DifficultyText = TEXT("Normal");
+					break;
+				}
+			}
+		}
+	}
+	
 	TArray<FString> Lines;
 
 	Lines.Add(FString::Printf(TEXT("FPS: %.1f"), SmoothedFPS));
@@ -72,6 +102,7 @@ void UDebugOverlay::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 	Lines.Add(FString::Printf(TEXT("NoClip Mode: %s"), bDevModeEnabled ? TEXT("ENABLED") : TEXT("DISABLED")));
 	Lines.Add(TEXT("Hint: type BYPASS in answer box to bypass puzzles"));
 	Lines.Add(TEXT("Hint: N = NoClip, F12 = Toggle Debug Overlay"));
+	Lines.Add(FString::Printf(TEXT("Difficulty: %s"), DifficultyText));
 
 	if (bDevModeEnabled)
 	{
