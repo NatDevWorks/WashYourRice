@@ -148,7 +148,7 @@ void AStalkerEnemy::TriggerGameOver()
 
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
-		Bryce->TriggerGameOver();
+		Bryce->TriggerGameOverForReason(EGameOverReason::StalkerCaught);
 	}
 
 	Destroy();

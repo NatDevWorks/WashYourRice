@@ -2676,9 +2676,46 @@ void ABryceCharacter::ClosePauseMenu()
     }
 }
 
+void ABryceCharacter::BuildGameOverDisplayTexts(EGameOverReason Reason, FText& OutTitle, FText& OutMessage) const
+{
+	OutTitle = FText::FromString(TEXT("Game Over"));
+
+	switch (Reason)
+	{
+	case EGameOverReason::TimeRanOut:
+		OutMessage = FText::FromString(FString::Printf(TEXT("You failed Night %d. You ran out of time!"), FMath::Max(1, CurrentNightNumber)));
+		break;
+
+	case EGameOverReason::StalkerCaught:
+		OutMessage = FText::FromString(TEXT("The Stalker caught you! Board up the windows next time you hear him break your window."));
+		break;
+
+	case EGameOverReason::Generic:
+	default:
+		OutMessage = FText::GetEmpty();
+		break;
+	}
+}
+
+void ABryceCharacter::TriggerGameOverWithText(const FText& Title, const FText& Message, EGameOverReason Reason)
+{
+	PendingGameOverReason = Reason;
+	PendingGameOverTitle = Title;
+	PendingGameOverMessage = Message;
+	EndGameAndShowGameOver();
+}
+
 void ABryceCharacter::TriggerGameOver()
 {
-	EndGameAndShowGameOver();
+	TriggerGameOverForReason(EGameOverReason::Generic);
+}
+
+void ABryceCharacter::TriggerGameOverForReason(EGameOverReason Reason)
+{
+	FText Title;
+	FText Message;
+	BuildGameOverDisplayTexts(Reason, Title, Message);
+	TriggerGameOverWithText(Title, Message, Reason);
 }
 
 void ABryceCharacter::DevTriggerGameOver()
@@ -2729,6 +2766,14 @@ void ABryceCharacter::EndGameAndShowGameOver()
     GameOverWidgetInstance = CreateWidget<UGameOverWidget>(PC, GameOverWidgetClass);
     if (!GameOverWidgetInstance) return;
 
+    FText FinalTitle = PendingGameOverTitle;
+    FText FinalMessage = PendingGameOverMessage;
+    if (FinalTitle.IsEmpty() && FinalMessage.IsEmpty())
+    {
+    	BuildGameOverDisplayTexts(PendingGameOverReason, FinalTitle, FinalMessage);
+    }
+
+    GameOverWidgetInstance->SetGameOverText(FinalTitle, FinalMessage);
     GameOverWidgetInstance->AddToViewport(600);
 
     UGameplayStatics::SetGamePaused(GetWorld(), true);

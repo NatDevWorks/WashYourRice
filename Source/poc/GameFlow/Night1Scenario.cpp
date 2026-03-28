@@ -862,7 +862,9 @@ void UNight1Scenario::PlayStalkerWarningAudio(const FVector& Location)
 		Location,
 		FRotator::ZeroRotator,
 		EnemyCDO->WarningSoundVolumeMultiplier,
-		EnemyCDO->WarningSoundPitchMultiplier
+		EnemyCDO->WarningSoundPitchMultiplier,
+		0.0f,
+		EnemyCDO->WarningSoundAttenuationSettings
 	);
 
 	ActiveStalkerWarningAudio = SpawnedAudio;

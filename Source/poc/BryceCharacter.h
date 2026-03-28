@@ -8,6 +8,14 @@
 #include "TimerManager.h"
 #include "BryceCharacter.generated.h"
 
+UENUM(BlueprintType)
+enum class EGameOverReason : uint8
+{
+	Generic UMETA(DisplayName="Generic"),
+	TimeRanOut UMETA(DisplayName="Time Ran Out"),
+	StalkerCaught UMETA(DisplayName="Stalker Caught")
+};
+
 class USpringArmComponent;
 class AInteractableZone;
 class UCrosshairWidget;
@@ -142,6 +150,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="GameOver")
 	void TriggerGameOver();
+
+	UFUNCTION(BlueprintCallable, Category="GameOver")
+	void TriggerGameOverForReason(EGameOverReason Reason);
 
 	// flashlight
 	UFUNCTION(BlueprintCallable, Category="Flashlight")
@@ -1037,6 +1048,12 @@ protected:
 	FTimerHandle GameOverTimerHandle;
 
 	bool bIsGameOver = false;
+	EGameOverReason PendingGameOverReason = EGameOverReason::Generic;
+	FText PendingGameOverTitle;
+	FText PendingGameOverMessage;
+
+	void BuildGameOverDisplayTexts(EGameOverReason Reason, FText& OutTitle, FText& OutMessage) const;
+	void TriggerGameOverWithText(const FText& Title, const FText& Message, EGameOverReason Reason = EGameOverReason::Generic);
 
 	UFUNCTION()
 	void EndGameAndShowGameOver();

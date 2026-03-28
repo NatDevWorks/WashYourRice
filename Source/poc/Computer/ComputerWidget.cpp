@@ -3279,8 +3279,11 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
 						FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
 						return; // don't advance progress
 					}
+
 					bNight2WoodenBoardsRewardGranted = true;
-					Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
+					
+					ShowTutorialOverlay(TEXT("Check your Inventory"));
+					Bryce->ShowGameNotification(FText::FromString(TEXT("Check your Inventory")));
 				}
 			}
 
