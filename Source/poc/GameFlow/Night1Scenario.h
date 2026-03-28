@@ -86,5 +86,5 @@ private:
 	TWeakObjectPtr<AStalkerSpawnPoint> ActiveStalkerSpawnPoint;
 	TWeakObjectPtr<AInteractableZone> ActiveStalkerWindowZone;
 	TWeakObjectPtr<AStalkerEnemy> ActiveStalkerEnemy;
-	TObjectPtr<UAudioComponent> ActiveStalkerWarningAudio = nullptr;
+	TWeakObjectPtr<UAudioComponent> ActiveStalkerWarningAudio;
 };

@@ -856,7 +856,7 @@ void UNight1Scenario::PlayStalkerWarningAudio(const FVector& Location)
 		return;
 	}
 
-	ActiveStalkerWarningAudio = UGameplayStatics::SpawnSoundAtLocation(
+	UAudioComponent* SpawnedAudio = UGameplayStatics::SpawnSoundAtLocation(
 		GetWorldSafe(),
 		EnemyCDO->WarningSound,
 		Location,
@@ -865,7 +865,9 @@ void UNight1Scenario::PlayStalkerWarningAudio(const FVector& Location)
 		EnemyCDO->WarningSoundPitchMultiplier
 	);
 
-	if (ActiveStalkerWarningAudio && EnemyCDO->WarningSoundStopAfterSeconds > 0.f)
+	ActiveStalkerWarningAudio = SpawnedAudio;
+
+	if (SpawnedAudio && EnemyCDO->WarningSoundStopAfterSeconds > 0.f)
 	{
 		if (UWorld* LocalWorld = GetWorldSafe())
 		{
@@ -887,11 +889,15 @@ void UNight1Scenario::StopStalkerWarningAudio()
 		LocalWorld->GetTimerManager().ClearTimer(StalkerWarningAudioStopTimerHandle);
 	}
 
-	if (ActiveStalkerWarningAudio)
+	if (UAudioComponent* AudioComp = ActiveStalkerWarningAudio.Get())
 	{
-		ActiveStalkerWarningAudio->Stop();
-		ActiveStalkerWarningAudio = nullptr;
+		if (IsValid(AudioComp))
+		{
+			AudioComp->Stop();
+		}
 	}
+
+	ActiveStalkerWarningAudio = nullptr;
 }
 
 void UNight1Scenario::ClearActiveStalkerThreat(bool bClearPointers)
