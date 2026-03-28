@@ -17,6 +17,7 @@ public:
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	void SetStatusText(const FText& InText);
+	void RefreshButtonStates();
 
 protected:
 	UPROPERTY(meta = (BindWidget))
@@ -39,6 +40,21 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	UTextBlock* Txt_ToggleNoclip = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UButton* Btn_ToggleGodMode = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* Txt_ToggleGodMode = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UButton* Btn_SpawnRadarEnemy = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UButton* Btn_SpawnJumpscareEnemy = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UButton* Btn_SpawnStalkerEnemy = nullptr;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	UTextBlock* Txt_Status = nullptr;
@@ -90,6 +106,7 @@ protected:
 	void HandleToggleNoclipClicked();
 
 	void UpdateNoclipButtonText(bool bIsNoclipEnabled);
+	void UpdateGodModeButtonText(bool bIsGodModeEnabled);
 
 	UFUNCTION()
 	void HandleToggleInventoryClicked();
@@ -111,6 +128,18 @@ protected:
 
 	UFUNCTION()
 	void HandleTestStopDrainClicked();
+
+	UFUNCTION()
+	void HandleToggleGodModeClicked();
+
+	UFUNCTION()
+	void HandleSpawnRadarEnemyClicked();
+
+	UFUNCTION()
+	void HandleSpawnJumpscareEnemyClicked();
+
+	UFUNCTION()
+	void HandleSpawnStalkerEnemyClicked();
 	/*
 	UFUNCTION()
 	void HandleTogglePauseMenuClicked();

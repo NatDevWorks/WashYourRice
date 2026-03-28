@@ -102,6 +102,14 @@ void AJumpscareEnemy::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (const ABryceCharacter* Bryce = Cast<ABryceCharacter>(PlayerChar))
+	{
+		if (Bryce->IsGodModeEnabled())
+		{
+			return;
+		}
+	}
+
 	ApproachElapsedSeconds += DeltaSeconds;
 	if (MaxApproachDurationSeconds > 0.f && ApproachElapsedSeconds >= MaxApproachDurationSeconds)
 	{
@@ -193,6 +201,12 @@ void AJumpscareEnemy::TriggerJumpscare()
 
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
+		if (Bryce->IsGodModeEnabled())
+		{
+			bTriggered = false;
+			return;
+		}
+
 		const float MaxSanity = FMath::Max(0.0f, Bryce->GetMaxSanity());
 		const float SanityDrain = FMath::Max(0.0f, JumpscareSanityDrainFraction) * MaxSanity;
 		Bryce->ApplySanityDelta(-SanityDrain);

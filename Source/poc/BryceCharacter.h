@@ -100,6 +100,21 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	void DevTriggerGameOver();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevToggleGodMode();
+
+	UFUNCTION(BlueprintPure, Category="Dev")
+	bool IsGodModeEnabled() const { return bGodModeEnabled; }
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	bool DevSpawnRadarEnemy();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	bool DevSpawnJumpscareEnemy();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	bool DevSpawnStalkerEnemy();
 	
 	// Dev Menu
 	UPROPERTY(EditDefaultsOnly, Category="DevMode")
@@ -631,6 +646,9 @@ protected:
 	void UpdateNaturalSanityDrain(float DeltaSeconds);
 	FString GetInteractKeyName() const;
 	bool HasAnyActiveEnemyActors() const;
+	bool TryFindManualRadarSpawnLocation(FVector& OutLocation) const;
+	bool TryFindManualGroundSpawnLocation(float MinDistance, float MaxDistance, float CollisionRadius, float CollisionHalfHeight, FVector& OutLocation) const;
+	void SetGodModeEnabled(bool bEnabled);
 
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
@@ -661,6 +679,8 @@ protected:
     UPROPERTY(EditAnywhere, Category="DevMode")
     float DevFlySpeed = 3000.f;   // high-speed fly while in dev mode
     bool bDevModeEnabled = false;
+    bool bGodModeEnabled = false;
+    bool bGodModePausedTimer = false;
 
     EMovementMode PrevMoveMode;
     TEnumAsByte<ECollisionEnabled::Type> PrevCollision;

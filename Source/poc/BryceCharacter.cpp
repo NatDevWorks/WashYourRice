@@ -23,6 +23,7 @@
 #include "RadarEnemy.h"
 #include "JumpscareEnemy.h"
 #include "StalkerEnemy.h"
+#include "StalkerSpawnPoint.h"
 #include "RadarWidget.h"
 #include "Components/EditableTextBox.h"
 #include "InventoryComponent.h"
@@ -1651,6 +1652,12 @@ void ABryceCharacter::ForceOpenRadarPuzzle(ARadarEnemy* Enemy)
         return;
     }
 
+	if (bGodModeEnabled)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Dev] God Mode blocked Radar puzzle force-open."));
+		return;
+	}
+
     if (bIsRadarOpen)
     {
         return;
@@ -1786,6 +1793,17 @@ void ABryceCharacter::Tick(float DT)
     
     Super::Tick(DT);
 
+	if (bGodModeEnabled)
+	{
+		if (UElapsedTimeCounter* Counter = TimeCounter())
+		{
+			if (Counter->IsRunning())
+			{
+				Counter->PauseCounter();
+			}
+		}
+	}
+
 #if !UE_BUILD_SHIPPING
 	// ensure debug game-over key works even when a UI has focus
 	if (APlayerController* PC_Debug = Cast<APlayerController>(GetController()))
@@ -1834,7 +1852,7 @@ void ABryceCharacter::Tick(float DT)
 	}
 
 	// drain a small amount of sanity while the player is stuck in the radar tuning puzzle
-	if (bIsRadarOpen && bRadarPuzzleDrainActive && SanityComponent && RadarPuzzleSanityDrainPerSecond > 0.f)
+	if (!bGodModeEnabled && bIsRadarOpen && bRadarPuzzleDrainActive && SanityComponent && RadarPuzzleSanityDrainPerSecond > 0.f)
 	{
 		const float Interval = FMath::Max(0.01f, RadarPuzzleSanityDrainTickInterval);
 		RadarPuzzleDrainAccumSeconds += DT;
@@ -2277,7 +2295,7 @@ void ABryceCharacter::EndResting()
 	if (!bIsResting)	return;
 
 	bIsResting = false;
-	bIsInvulnerable = false;
+	bIsInvulnerable = bGodModeEnabled;
 	TargetLookYaw = 0.f;
 	TargetLookPitch = 0.f;
 	LookYawOffset = 0.f;
@@ -2416,6 +2434,203 @@ bool ABryceCharacter::HasAnyActiveEnemyActors() const
 		}
 	}
 	return false;
+}
+
+bool ABryceCharacter::TryFindManualRadarSpawnLocation(FVector& OutLocation) const
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+
+	const float MinDist = FMath::Max(120.0f, GetRadarSpawnMinDistanceForNight(CurrentNightNumber));
+	const float MaxDist = FMath::Max(MinDist, GetRadarSpawnMaxDistanceForNight(CurrentNightNumber));
+	const float CollisionRadius = FMath::Max(30.0f, GetRadarSpawnCollisionRadiusForNight(CurrentNightNumber));
+	const FVector Origin = GetActorLocation();
+	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
+	const TArray<float> YawOffsets = {0.f, 45.f, -45.f, 90.f, -90.f, 135.f, -135.f, 180.f};
+
+	for (const float YawOffset : YawOffsets)
+	{
+		const FVector Dir = FRotator(0.f, YawOffset, 0.f).RotateVector(Forward.IsNearlyZero() ? FVector::ForwardVector : Forward);
+		const float Dist = FMath::Clamp((MinDist + MaxDist) * 0.5f, MinDist, MaxDist);
+		const FVector Candidate = Origin + Dir * Dist;
+		const FVector Center(Candidate.X, Candidate.Y, Origin.Z);
+
+		const bool bOverlaps = World->OverlapAnyTestByChannel(Center, FQuat::Identity, ECC_WorldStatic, FCollisionShape::MakeSphere(CollisionRadius));
+		if (!bOverlaps)
+		{
+			OutLocation = Center;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool ABryceCharacter::TryFindManualGroundSpawnLocation(float MinDistance, float MaxDistance, float CollisionRadius, float CollisionHalfHeight, FVector& OutLocation) const
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+
+	const FVector Origin = GetActorLocation();
+	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
+	const TArray<float> YawOffsets = {0.f, 45.f, -45.f, 90.f, -90.f, 135.f, -135.f, 180.f};
+
+	FCollisionObjectQueryParams SpawnObjectTypes;
+	SpawnObjectTypes.AddObjectTypesToQuery(ECC_WorldStatic);
+	SpawnObjectTypes.AddObjectTypesToQuery(ECC_WorldDynamic);
+
+	FCollisionQueryParams SpawnQueryParams(SCENE_QUERY_STAT(ManualEnemySpawn), false, this);
+
+	for (const float YawOffset : YawOffsets)
+	{
+		const FVector Dir = FRotator(0.f, YawOffset, 0.f).RotateVector(Forward.IsNearlyZero() ? FVector::ForwardVector : Forward);
+		const float Dist = FMath::Clamp((MinDistance + MaxDistance) * 0.5f, MinDistance, MaxDistance);
+		const FVector Candidate = Origin + Dir * Dist;
+		const FVector TraceStart(Candidate.X, Candidate.Y, Origin.Z + 250.0f);
+		const FVector TraceEnd(Candidate.X, Candidate.Y, Origin.Z - 900.0f);
+
+		FHitResult FloorHit;
+		const bool bFoundFloor = World->LineTraceSingleByObjectType(FloorHit, TraceStart, TraceEnd, SpawnObjectTypes, SpawnQueryParams);
+		if (!bFoundFloor || !FloorHit.bBlockingHit)
+		{
+			continue;
+		}
+
+		const FVector SpawnFloorPoint = FloorHit.ImpactPoint;
+		const FVector Center = SpawnFloorPoint + FVector(0.0f, 0.0f, CollisionHalfHeight + 2.0f);
+		const bool bOverlaps = World->OverlapAnyTestByObjectType(Center, FQuat::Identity, SpawnObjectTypes, FCollisionShape::MakeCapsule(CollisionRadius, CollisionHalfHeight), SpawnQueryParams);
+		if (!bOverlaps)
+		{
+			OutLocation = SpawnFloorPoint;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool ABryceCharacter::DevSpawnRadarEnemy()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+
+	const TSubclassOf<ARadarEnemy> EnemyClass = GetRadarEnemyClassForNight(CurrentNightNumber);
+	if (!EnemyClass)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Dev] Radar enemy class is not set for Night %d."), CurrentNightNumber);
+		return false;
+	}
+
+	FVector SpawnLocation = GetActorLocation() + GetActorForwardVector().GetSafeNormal2D() * 220.0f;
+	TryFindManualRadarSpawnLocation(SpawnLocation);
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	return World->SpawnActor<ARadarEnemy>(EnemyClass, SpawnLocation, FRotator::ZeroRotator, Params) != nullptr;
+}
+
+bool ABryceCharacter::DevSpawnJumpscareEnemy()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+
+	const TSubclassOf<AJumpscareEnemy> EnemyClass = GetJumpscareEnemyClassForNight(CurrentNightNumber);
+	if (!EnemyClass)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Dev] Jumpscare enemy class is not set for Night %d."), CurrentNightNumber);
+		return false;
+	}
+
+	const AJumpscareEnemy* EnemyCDO = Cast<AJumpscareEnemy>(EnemyClass->GetDefaultObject());
+	const float MinDistance = FMath::Max(140.0f, GetJumpscareSpawnMinDistanceForNight(CurrentNightNumber));
+	const float MaxDistance = FMath::Max(MinDistance, GetJumpscareSpawnMaxDistanceForNight(CurrentNightNumber));
+	const float CollisionRadius = FMath::Max(60.0f, EnemyCDO ? EnemyCDO->GetSpawnClearanceRadius() : GetJumpscareSpawnCollisionRadiusForNight(CurrentNightNumber));
+	const float CollisionHalfHeight = FMath::Max(CollisionRadius, EnemyCDO ? EnemyCDO->GetSpawnClearanceHalfHeight() : CollisionRadius);
+
+	FVector SpawnLocation;
+	if (!TryFindManualGroundSpawnLocation(MinDistance, MaxDistance, CollisionRadius, CollisionHalfHeight, SpawnLocation))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Dev] Failed to find manual Jumpscare spawn location."));
+		return false;
+	}
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	AJumpscareEnemy* Enemy = World->SpawnActor<AJumpscareEnemy>(EnemyClass, SpawnLocation, FRotator::ZeroRotator, Params);
+	if (!Enemy)
+	{
+		return false;
+	}
+
+	Enemy->BeginApproach();
+	return true;
+}
+
+bool ABryceCharacter::DevSpawnStalkerEnemy()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+
+	const TSubclassOf<AStalkerEnemy> EnemyClass = GetStalkerEnemyClassForNight(CurrentNightNumber);
+	if (!EnemyClass)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Dev] Stalker enemy class is not set for Night %d."), CurrentNightNumber);
+		return false;
+	}
+
+	FVector SpawnLocation = GetActorLocation() + GetActorForwardVector().GetSafeNormal2D() * 260.0f;
+	FRotator SpawnRotation = FRotator::ZeroRotator;
+	bool bFoundSpawnPoint = false;
+
+	for (TActorIterator<AStalkerSpawnPoint> It(World); It; ++It)
+	{
+		AStalkerSpawnPoint* SpawnPoint = *It;
+		if (IsValid(SpawnPoint) && SpawnPoint->IsEnabled())
+		{
+			SpawnLocation = SpawnPoint->GetActorLocation();
+			SpawnRotation = SpawnPoint->GetActorRotation();
+			bFoundSpawnPoint = true;
+			break;
+		}
+	}
+
+	if (!bFoundSpawnPoint)
+	{
+		FVector GroundLocation;
+		if (TryFindManualGroundSpawnLocation(180.0f, 320.0f, 60.0f, 100.0f, GroundLocation))
+		{
+			SpawnLocation = GroundLocation;
+		}
+	}
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	AStalkerEnemy* Enemy = World->SpawnActor<AStalkerEnemy>(EnemyClass, SpawnLocation, SpawnRotation, Params);
+	if (!Enemy)
+	{
+		return false;
+	}
+
+	Enemy->BeginApproach();
+	return true;
 }
 
 void ABryceCharacter::HandleInventoryChanged()
@@ -2729,6 +2944,50 @@ void ABryceCharacter::DevTriggerGameOver()
 #endif
 }
 
+void ABryceCharacter::SetGodModeEnabled(bool bEnabled)
+{
+	if (bGodModeEnabled == bEnabled)
+	{
+		return;
+	}
+
+	bGodModeEnabled = bEnabled;
+	bIsInvulnerable = bGodModeEnabled || bIsDevMenuOpen;
+
+	if (UElapsedTimeCounter* Counter = TimeCounter())
+	{
+		if (bGodModeEnabled)
+		{
+			bGodModePausedTimer = Counter->IsRunning();
+			Counter->PauseCounter();
+		}
+		else
+		{
+			if (bGodModePausedTimer)
+			{
+				Counter->ResumeCounter();
+			}
+			bGodModePausedTimer = false;
+		}
+	}
+	else if (!bGodModeEnabled)
+	{
+		bGodModePausedTimer = false;
+	}
+
+	if (DebugOverlay && DebugOverlay->IsOverlayEnabled())
+	{
+		DebugOverlay->SetOverlayEnabled(true);
+	}
+
+	ShowGameNotification(FText::FromString(bGodModeEnabled ? TEXT("God Mode enabled.") : TEXT("God Mode disabled.")));
+}
+
+void ABryceCharacter::DevToggleGodMode()
+{
+	SetGodModeEnabled(!bGodModeEnabled);
+}
+
 void ABryceCharacter::EndGameAndShowGameOver()
 {
     if (bIsGameOver) return;
@@ -2941,6 +3200,7 @@ void ABryceCharacter::OpenDevMenu()
 
 	DevMenuWidgetInstance->SetIsFocusable(true);
 	DevMenuWidgetInstance->SetKeyboardFocus();
+	DevMenuWidgetInstance->RefreshButtonStates();
 
 	PC->bShowMouseCursor = true;
 
@@ -2969,7 +3229,7 @@ void ABryceCharacter::CloseDevMenu()
 	APlayerController* PC = Cast<APlayerController>(GetController());
 
 	bIsDevMenuOpen = false;
-	bIsInvulnerable = false;
+	bIsInvulnerable = bGodModeEnabled;
 
 	if (DevMenuWidgetInstance && DevMenuWidgetInstance->IsInViewport())
 	{
@@ -3020,6 +3280,12 @@ void ABryceCharacter::DevPauseTimer()
 
 void ABryceCharacter::DevResumeTimer()
 {
+	if (bGodModeEnabled)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Dev] ResumeTimer ignored while God Mode is enabled."));
+		return;
+	}
+
 	if (UElapsedTimeCounter* Counter = TimeCounter())
 	{
 		Counter->ResumeCounter();
