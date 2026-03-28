@@ -17,7 +17,8 @@ enum class EInteractableZoneType : uint8
 {
 	Computer UMETA(DisplayName="Computer"),
 	BedRest  UMETA(DisplayName="Bed Rest"),
-	Server   UMETA(DisplayName="Server")
+	Server   UMETA(DisplayName="Server"),
+	WindowBarricade UMETA(DisplayName="Window Barricade")
 };
 
 UCLASS()
@@ -39,6 +40,12 @@ public:
 	
 	UFUNCTION(BlueprintCallable, Category="Highlight")
 	void SetHighlightedSimple(bool bHighlighted);
+
+	UFUNCTION(BlueprintCallable, Category="Window")
+	void SetWindowBarricadeActive(bool bActive);
+
+	UFUNCTION(BlueprintPure, Category="Window")
+	bool IsWindowBarricadeActive() const { return bWindowBarricadeActive; }
 
 protected:
 	UPROPERTY(VisibleAnywhere) UBoxComponent*        TriggerBox;
@@ -101,8 +108,10 @@ private:
 	void HandleServerClosed();
 	void HandleAnswerValidated(bool bCorrect);
 	void HandleForceCloseComputer();
+	void RefreshPromptText();
 
 	bool bIsHighlighted = false;
+	bool bWindowBarricadeActive = false;
 	
 #if WITH_DEV_AUTOMATION_TESTS
 public:

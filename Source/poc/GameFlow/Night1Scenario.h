@@ -7,6 +7,10 @@
 class AActor;
 class ARadarEnemy;
 class AJumpscareEnemy;
+class AStalkerEnemy;
+class AStalkerSpawnPoint;
+class AInteractableZone;
+class UAudioComponent;
 
 UCLASS()
 class POC_API UNight1Scenario : public UNightScenarioBase
@@ -16,6 +20,10 @@ class POC_API UNight1Scenario : public UNightScenarioBase
 public:
 	virtual void StartScenario() override;
 	virtual void ShutdownScenario() override;
+	virtual bool HasBlockingThreat() const override;
+	virtual bool IsStalkerThreatActiveAtZone(const AInteractableZone* Zone) const override;
+	virtual bool IsStalkerWarningAtZone(const AInteractableZone* Zone) const override;
+	virtual bool TryBarricadeStalkerAtZone(AInteractableZone* Zone, ABryceCharacter* Player) override;
 
 private:
 	void BindClock();
@@ -44,7 +52,6 @@ private:
 	// if a spawn timer fires while the player is resting, we queue the spawn until they wake up
 	bool bRadarSpawnQueued = false;
 
-
 	// jumpscare enemy
 	void ScheduleNextJumpscareSpawn(bool bFirst);
 	void SpawnJumpscareEnemy();
@@ -59,4 +66,25 @@ private:
 	TWeakObjectPtr<AJumpscareEnemy> ActiveJumpscareEnemy;
 	bool bJumpscareSpawnQueued = false;
 
+	// stalker enemy
+	void ScheduleNextStalkerSpawn(bool bFirst);
+	void BeginStalkerWarning();
+	void ResolveStalkerWarning();
+	void PlayStalkerWarningAudio(const FVector& Location);
+	void StopStalkerWarningAudio();
+	AStalkerSpawnPoint* ChooseStalkerSpawnPoint() const;
+	void ClearActiveStalkerThreat(bool bClearPointers);
+
+	UFUNCTION()
+	void HandleActiveStalkerEnemyDestroyed(AActor* DestroyedActor);
+
+	bool bStalkerFirstSpawnScheduled = false;
+	bool bStalkerSpawnQueued = false;
+	FTimerHandle StalkerSpawnTimerHandle;
+	FTimerHandle StalkerWarningTimerHandle;
+	FTimerHandle StalkerWarningAudioStopTimerHandle;
+	TWeakObjectPtr<AStalkerSpawnPoint> ActiveStalkerSpawnPoint;
+	TWeakObjectPtr<AInteractableZone> ActiveStalkerWindowZone;
+	TWeakObjectPtr<AStalkerEnemy> ActiveStalkerEnemy;
+	TObjectPtr<UAudioComponent> ActiveStalkerWarningAudio = nullptr;
 };

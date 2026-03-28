@@ -9,6 +9,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "BryceCharacter.h"
+#include "GameFlow/NightFlowSubsystem.h"
 #include "Computer/ComputerWidget.h"
 #include "Server/ServerWidget.h"
 
@@ -60,6 +61,36 @@ void AInteractableZone::OnConstruction(const FTransform& Transform)
         HighlightBox->SetBoxExtent(TriggerBox->GetUnscaledBoxExtent());
     }
     ApplyHighlightVisuals(false, DefaultHighlightColor);
+    RefreshPromptText();
+}
+
+void AInteractableZone::RefreshPromptText()
+{
+    if (!PromptText)
+    {
+        return;
+    }
+
+    switch (ZoneType)
+    {
+    case EInteractableZoneType::BedRest:
+        PromptText->SetText(FText::FromString(TEXT("Press E to Rest.")));
+        break;
+    case EInteractableZoneType::WindowBarricade:
+        PromptText->SetText(FText::FromString(bWindowBarricadeActive ? TEXT("Press E to Barricade Window.") : TEXT("Press E.")));
+        break;
+    case EInteractableZoneType::Computer:
+    case EInteractableZoneType::Server:
+    default:
+        PromptText->SetText(FText::FromString(TEXT("Press E.")));
+        break;
+    }
+}
+
+void AInteractableZone::SetWindowBarricadeActive(bool bActive)
+{
+    bWindowBarricadeActive = bActive;
+    RefreshPromptText();
 }
 
 void AInteractableZone::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
@@ -70,19 +101,7 @@ void AInteractableZone::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* 
         if (APlayerController* PC = Cast<APlayerController>(Char->GetController()))
         {
             PromptText->SetHiddenInGame(false);
-
-				// update prompt based on zone type
-				if (PromptText)
-				{
-					if (ZoneType == EInteractableZoneType::BedRest)
-					{
-						PromptText->SetText(FText::FromString(TEXT("Press E to Rest.")));
-					}
-					else
-					{
-						PromptText->SetText(FText::FromString(TEXT("Press E.")));
-					}
-				}
+            RefreshPromptText();
 
             
             TriggerBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
@@ -194,9 +213,53 @@ void AInteractableZone::OnInteract()
         return;
     }
 
+    if (ZoneType == EInteractableZoneType::WindowBarricade)
+    {
+        if (!BC)
+        {
+            return;
+        }
+
+        UGameInstance* GI = GetGameInstance();
+        UNightFlowSubsystem* Flow = GI ? GI->GetSubsystem<UNightFlowSubsystem>() : nullptr;
+        if (Flow && Flow->TryBarricadeActiveStalkerAtZone(this, BC))
+        {
+            return;
+        }
+
+        if (!BC->HasItem(BC->GetWoodenBoardsItemId(), 1))
+        {
+            BC->ShowGameNotification(FText::FromString(TEXT("Need Wooden Boards.")));
+        }
+        else if (Flow && Flow->IsStalkerThreatActiveAtZone(this) && !Flow->IsStalkerWarningAtZone(this))
+        {
+            BC->ShowGameNotification(FText::FromString(TEXT("It's too late.")));
+        }
+        else if (bWindowBarricadeActive)
+        {
+            BC->ShowGameNotification(FText::FromString(TEXT("Board the window now.")));
+        }
+        else
+        {
+            BC->ShowGameNotification(FText::FromString(TEXT("Nothing to barricade here.")));
+        }
+        return;
+    }
+
     // Server zone: open/close server UI
     if (ZoneType == EInteractableZoneType::Server)
     {
+        UGameInstance* GI = GetGameInstance();
+        UNightFlowSubsystem* Flow = GI ? GI->GetSubsystem<UNightFlowSubsystem>() : nullptr;
+        if (Flow && Flow->HasBlockingEnemyThreat())
+        {
+            if (BC)
+            {
+                BC->ShowGameNotification(FText::FromString(TEXT("Can't do that right now.")));
+            }
+            return;
+        }
+
         if (!ActiveServerWidget)
         {
             if (BC && BC->IsComputerLockedByTutorial())
@@ -232,6 +295,17 @@ void AInteractableZone::OnInteract()
     }
     if (!ActiveWidget)
     {
+        UGameInstance* GI = GetGameInstance();
+        UNightFlowSubsystem* Flow = GI ? GI->GetSubsystem<UNightFlowSubsystem>() : nullptr;
+        if (Flow && Flow->HasBlockingEnemyThreat())
+        {
+            if (BC)
+            {
+                BC->ShowGameNotification(FText::FromString(TEXT("Can't do that right now.")));
+            }
+            return;
+        }
+
         if (BC)
         {
             if (BC->IsComputerLockedByTutorial())
@@ -460,17 +534,7 @@ void AInteractableZone::BeginPlay()
                 PromptText->SetHiddenInGame(false);
                 TriggerBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 
-					if (PromptText)
-					{
-						if (ZoneType == EInteractableZoneType::BedRest)
-						{
-							PromptText->SetText(FText::FromString(TEXT("Press E to Rest.")));
-						}
-						else
-						{
-							PromptText->SetText(FText::FromString(TEXT("Press E.")));
-						}
-					}
+					RefreshPromptText();
 
 
                 EnableInput(PC);

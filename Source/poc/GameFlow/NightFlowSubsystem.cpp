@@ -18,6 +18,27 @@
 
 const FString UNightFlowSubsystem::SaveSlot = TEXT("WYR_SaveSlot0");
 
+bool UNightFlowSubsystem::HasBlockingEnemyThreat() const
+{
+	return ActiveScenario ? ActiveScenario->HasBlockingThreat() : false;
+}
+
+bool UNightFlowSubsystem::IsStalkerThreatActiveAtZone(const AInteractableZone* Zone) const
+{
+	return ActiveScenario ? ActiveScenario->IsStalkerThreatActiveAtZone(Zone) : false;
+}
+
+bool UNightFlowSubsystem::IsStalkerWarningAtZone(const AInteractableZone* Zone) const
+{
+	return ActiveScenario ? ActiveScenario->IsStalkerWarningAtZone(Zone) : false;
+}
+
+bool UNightFlowSubsystem::TryBarricadeActiveStalkerAtZone(AInteractableZone* Zone, ABryceCharacter* Player)
+{
+	return ActiveScenario ? ActiveScenario->TryBarricadeStalkerAtZone(Zone, Player) : false;
+}
+
+
 void UNightFlowSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
@@ -659,6 +680,7 @@ void UNightFlowSubsystem::ApplySaveToRuntime(UWorld* World, ABryceCharacter* Pla
 			Prog->PuzzleBinaryCodes = NightData->PuzzleBinaryCodes;
 			Prog->bSumBatteryRewardGranted = CurrentSave->bSumBatteryRewardGranted;
 			Prog->bTutorialCircuitRewardGranted = CurrentSave->bTutorialCircuitRewardGranted;
+			Prog->bNight2WoodenBoardsRewardGranted = CurrentSave->bNight2WoodenBoardsRewardGranted;
 			WriteSaveToDisk();
 		}
 	}
@@ -695,6 +717,7 @@ void UNightFlowSubsystem::CaptureRuntimeToSave(ABryceCharacter* Player)
 
 			CurrentSave->bSumBatteryRewardGranted = Prog->bSumBatteryRewardGranted;
 			CurrentSave->bTutorialCircuitRewardGranted = Prog->bTutorialCircuitRewardGranted;
+			CurrentSave->bNight2WoodenBoardsRewardGranted = Prog->bNight2WoodenBoardsRewardGranted;
 		}
 	}
 }
@@ -754,9 +777,11 @@ void UNightFlowSubsystem::CompleteAndAdvanceActiveNight(float DelayBeforeTravelS
 		{
 			const bool bKeepBatteryReward = Prog->bSumBatteryRewardGranted;
 			const bool bKeepTutorialReward = Prog->bTutorialCircuitRewardGranted;
+			const bool bKeepNight2BoardsReward = Prog->bNight2WoodenBoardsRewardGranted;
 			Prog->ResetPuzzleProgressOnly();
 			Prog->bSumBatteryRewardGranted = bKeepBatteryReward;
 			Prog->bTutorialCircuitRewardGranted = bKeepTutorialReward;
+			Prog->bNight2WoodenBoardsRewardGranted = bKeepNight2BoardsReward;
 		}
 	}
 
