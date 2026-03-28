@@ -46,6 +46,9 @@ public:
 	
 	UPROPERTY(BlueprintReadWrite, Category="Save")
 	bool bTutorialCircuitRewardGranted = false;
+
+	UPROPERTY(BlueprintReadWrite, Category="Save")
+	bool bNight2WoodenBoardsRewardGranted = false;
 	
 	UPROPERTY(BlueprintReadWrite, Category="Save")
 	TArray<FItemStack> InventoryItems;

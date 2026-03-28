@@ -13,6 +13,7 @@ class AInteractableZone;
 class UCrosshairWidget;
 class ARadarEnemy;
 class AJumpscareEnemy;
+class AStalkerEnemy;
 class URadarWidget;
 class UBoxComponent;
 class UInventoryComponent;
@@ -132,6 +133,15 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Flashlight|Items")
 	FText GetFlashlightDisplayName() const { return FlashlightDisplayName; }
+
+	UFUNCTION(BlueprintCallable, Category="Inventory|Items")
+	FName GetWoodenBoardsItemId() const { return WoodenBoardsItemId; }
+
+	UFUNCTION(BlueprintCallable, Category="Inventory|Items")
+	FText GetWoodenBoardsDisplayName() const { return WoodenBoardsDisplayName; }
+
+	UFUNCTION(BlueprintCallable, Category="GameOver")
+	void TriggerGameOver();
 
 	// flashlight
 	UFUNCTION(BlueprintCallable, Category="Flashlight")
@@ -347,6 +357,17 @@ public:
 	float GetJumpscareSpawnCollisionRadius() const { return GetJumpscareSpawnCollisionRadiusForNight(1); }
 	int32 GetJumpscareSpawnMaxAttempts() const { return GetJumpscareSpawnMaxAttemptsForNight(1); }
 
+	// Stalker enemy tuning accessors
+	bool IsStalkerNightEnabled(int32 NightNumber) const;
+	TSubclassOf<AStalkerEnemy> GetStalkerEnemyClassForNight(int32 NightNumber) const;
+	int32 GetStalkerStartHourForNight(int32 NightNumber) const;
+	int32 GetStalkerStartMinuteForNight(int32 NightNumber) const;
+	float GetStalkerWarningDurationSecondsForNight(int32 NightNumber) const;
+	float GetStalkerFirstSpawnDelayMinMinutesForNight(int32 NightNumber) const;
+	float GetStalkerFirstSpawnDelayMaxMinutesForNight(int32 NightNumber) const;
+	float GetStalkerSpawnIntervalMinMinutesForNight(int32 NightNumber) const;
+	float GetStalkerSpawnIntervalMaxMinutesForNight(int32 NightNumber) const;
+
 	// Jumpscare UI
 	UFUNCTION(BlueprintCallable, Category="UI|Jumpscare")
 	void ShowJumpscare(const FText& Text, float DisplayDurationSeconds = -1.f);
@@ -549,6 +570,12 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
 	FText FlashlightDisplayName = FText::FromString(TEXT("Flashlight"));
+
+	UPROPERTY(EditAnywhere, Category="Inventory|Items")
+	FName WoodenBoardsItemId = TEXT("wooden_boards");
+
+	UPROPERTY(EditAnywhere, Category="Inventory|Items")
+	FText WoodenBoardsDisplayName = FText::FromString(TEXT("Wooden Boards"));
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<UInventoryAppWidget> InventoryWidgetClass;
@@ -899,6 +926,90 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category="Enemies|Jumpscare|Night3", meta=(ClampMin="1"))
 	int32 JumpscareNight3SpawnMaxAttempts = 16;
+
+	// NIGHT 1 - STALKER ENEMY
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night1")
+	bool bEnableStalkerNight1 = false;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night1")
+	TSubclassOf<AStalkerEnemy> StalkerEnemyClass;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night1")
+	int32 StalkerNight1StartHour24 = 2;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night1")
+	int32 StalkerNight1StartMinute = 0;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night1", meta=(ClampMin="0.1"))
+	float StalkerNight1WarningDurationSeconds = 15.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night1", meta=(ClampMin="0"))
+	float StalkerNight1FirstSpawnDelayMinMinutes = 20.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night1", meta=(ClampMin="0"))
+	float StalkerNight1FirstSpawnDelayMaxMinutes = 40.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night1", meta=(ClampMin="0"))
+	float StalkerNight1SpawnIntervalMinMinutes = 120.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night1", meta=(ClampMin="0"))
+	float StalkerNight1SpawnIntervalMaxMinutes = 180.0f;
+
+	// NIGHT 2 - STALKER ENEMY
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night2")
+	bool bEnableStalkerNight2 = true;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night2")
+	TSubclassOf<AStalkerEnemy> StalkerEnemyNight2Class;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night2")
+	int32 StalkerNight2StartHour24 = 2;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night2")
+	int32 StalkerNight2StartMinute = 0;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night2", meta=(ClampMin="0.1"))
+	float StalkerNight2WarningDurationSeconds = 15.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night2", meta=(ClampMin="0"))
+	float StalkerNight2FirstSpawnDelayMinMinutes = 20.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night2", meta=(ClampMin="0"))
+	float StalkerNight2FirstSpawnDelayMaxMinutes = 40.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night2", meta=(ClampMin="0"))
+	float StalkerNight2SpawnIntervalMinMinutes = 120.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night2", meta=(ClampMin="0"))
+	float StalkerNight2SpawnIntervalMaxMinutes = 180.0f;
+
+	// NIGHT 3 - STALKER ENEMY
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night3")
+	bool bEnableStalkerNight3 = true;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night3")
+	TSubclassOf<AStalkerEnemy> StalkerEnemyNight3Class;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night3")
+	int32 StalkerNight3StartHour24 = 2;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night3")
+	int32 StalkerNight3StartMinute = 0;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night3", meta=(ClampMin="0.1"))
+	float StalkerNight3WarningDurationSeconds = 15.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night3", meta=(ClampMin="0"))
+	float StalkerNight3FirstSpawnDelayMinMinutes = 20.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night3", meta=(ClampMin="0"))
+	float StalkerNight3FirstSpawnDelayMaxMinutes = 40.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night3", meta=(ClampMin="0"))
+	float StalkerNight3SpawnIntervalMinMinutes = 120.0f;
+
+	UPROPERTY(EditAnywhere, Category="Enemies|Stalker|Night3", meta=(ClampMin="0"))
+	float StalkerNight3SpawnIntervalMaxMinutes = 180.0f;
 
 	// Jumpscare UI classes
 	UPROPERTY(EditDefaultsOnly, Category="UI|Jumpscare")

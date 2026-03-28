@@ -38,6 +38,9 @@ public:
 	
 	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
 	TMap<EComputerFile, FComputerFileRuntimeState> FileRuntimeStates;
+
+	UPROPERTY()
+	bool bNight2WoodenBoardsRewardGranted = false;
 	// sliding puzzle stats
 	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
 	bool bHasSlidingPuzzleState = false;

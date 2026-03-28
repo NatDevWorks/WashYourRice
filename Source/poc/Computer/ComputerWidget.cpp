@@ -113,17 +113,23 @@ UComputerWidget::UComputerWidget(const FObjectInitializer& ObjectInitializer)
     if (Night2MusicMemorySounds.Num() == 0)
     {
         Night2MusicMemorySounds.SetNum(9);
-
-        // temp comments until i make sound assets
-        // Night2MusicMemorySounds[0] = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/Notes/Note_C.Note_C"));
-        // Night2MusicMemorySounds[1] = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/Notes/Note_D.Note_D"));
+    	
+        Night2MusicMemorySounds[0] = LoadObject<USoundBase>(nullptr, TEXT("/Script/Engine.SoundWave'/Game/Assets/mp3_Notes/c4.c4'"));
+        Night2MusicMemorySounds[1] = LoadObject<USoundBase>(nullptr, TEXT("/Script/Engine.SoundWave'/Game/Assets/mp3_Notes/d4.d4'"));
+    	Night2MusicMemorySounds[2] = LoadObject<USoundBase>(nullptr, TEXT("/Script/Engine.SoundWave'/Game/Assets/mp3_Notes/e4.e4'"));
+    	Night2MusicMemorySounds[3] = LoadObject<USoundBase>(nullptr, TEXT("/Script/Engine.SoundWave'/Game/Assets/mp3_Notes/f4.f4'"));
+    	Night2MusicMemorySounds[4] = LoadObject<USoundBase>(nullptr, TEXT("/Script/Engine.SoundWave'/Game/Assets/mp3_Notes/g4.g4'"));
+    	Night2MusicMemorySounds[5] = LoadObject<USoundBase>(nullptr, TEXT("/Script/Engine.SoundWave'/Game/Assets/mp3_Notes/a-4.a-4'"));
+    	Night2MusicMemorySounds[6] = LoadObject<USoundBase>(nullptr, TEXT("/Script/Engine.SoundWave'/Game/Assets/mp3_Notes/b4.b4'"));
+    	Night2MusicMemorySounds[7] = LoadObject<USoundBase>(nullptr, TEXT("/Script/Engine.SoundWave'/Game/Assets/mp3_Notes/c5.c5'"));
+    	Night2MusicMemorySounds[8] = LoadObject<USoundBase>(nullptr, TEXT("/Script/Engine.SoundWave'/Game/Assets/mp3_Notes/d5.d5'"));
         // .through index 8.
         // Leaving entries as nullptr keeps the puzzle silent for that pad
     }
 
     if (!Night2RiddleImageTexture)
     {
-        // Night2RiddleImageTexture = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Images/Night2/RiddleImage.RiddleImage"));
+        Night2RiddleImageTexture = LoadObject<UTexture2D>(nullptr, TEXT("/Script/Engine.Texture2D'/Game/Assets/riddle.riddle'"));
     }
 }
 
@@ -666,6 +672,7 @@ void UComputerWidget::NativeConstruct()
 			CurrentProgress = Sub->PuzzleProgress;
 			bSumBatteryRewardGranted = Sub->bSumBatteryRewardGranted;
 			bTutorialCircuitRewardGranted = Sub->bTutorialCircuitRewardGranted;
+			bNight2WoodenBoardsRewardGranted = Sub->bNight2WoodenBoardsRewardGranted;
 		}
 	}
 	EnsureBinaryCodeArrayInitialized();
@@ -3253,6 +3260,29 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
 					}
 				}
 			}
+			else if (CurrentFile == EComputerFile::SumCpp && IsNight2MusicMemoryFile(CurrentFile))
+			{
+				ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
+				if (!Bryce)
+				{
+					FeedbackText->SetText(FText::FromString(TEXT("Reward failed: no player pawn")));
+					FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+					return; // don't advance progress
+				}
+
+				if (!bNight2WoodenBoardsRewardGranted)
+				{
+					const bool bAdded = Bryce->GiveItemById(Bryce->GetWoodenBoardsItemId(), 1, Bryce->GetWoodenBoardsDisplayName());
+					if (!bAdded)
+					{
+						FeedbackText->SetText(FText::FromString(TEXT("Inventory full: can't claim Wooden Boards.")));
+						FeedbackText->SetColorAndOpacity(FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+						return; // don't advance progress
+					}
+					bNight2WoodenBoardsRewardGranted = true;
+					Bryce->ShowGameNotification(FText::FromString(TEXT("Check your inventory")));
+				}
+			}
 
 
     		OnPuzzleCompleted.Broadcast(CurrentFile);
@@ -3299,6 +3329,7 @@ void UComputerWidget::SaveProgress()
 			Sub->PuzzleProgress = FMath::Clamp<int32>(CurrentProgress, 1, AllPuzzlesCompleteProgressValue);
 			Sub->bSumBatteryRewardGranted = bSumBatteryRewardGranted;
 			Sub->bTutorialCircuitRewardGranted = bTutorialCircuitRewardGranted;
+			Sub->bNight2WoodenBoardsRewardGranted = bNight2WoodenBoardsRewardGranted;
 		}
 	}
 }

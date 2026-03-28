@@ -8,6 +8,7 @@ class ABryceCharacter;
 class UElapsedTimeCounter;
 class UNightScenarioBase;
 class UPocSaveGame;
+class AInteractableZone;
 
 UENUM(BlueprintType)
 enum class EGameDifficulty : uint8
@@ -102,6 +103,11 @@ public:
 	void CompleteActiveNightFromObjective();
 
 	void SaveRuntimeProgressCheckpoint(ABryceCharacter* Player = nullptr);
+
+	bool HasBlockingEnemyThreat() const;
+	bool IsStalkerThreatActiveAtZone(const AInteractableZone* Zone) const;
+	bool IsStalkerWarningAtZone(const AInteractableZone* Zone) const;
+	bool TryBarricadeActiveStalkerAtZone(AInteractableZone* Zone, ABryceCharacter* Player);
 
 private:
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")

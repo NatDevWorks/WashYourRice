@@ -22,6 +22,7 @@
 #include "InteractableZone.h"
 #include "RadarEnemy.h"
 #include "JumpscareEnemy.h"
+#include "StalkerEnemy.h"
 #include "RadarWidget.h"
 #include "Components/EditableTextBox.h"
 #include "InventoryComponent.h"
@@ -61,6 +62,7 @@ ABryceCharacter::ABryceCharacter()
 	// Default to the built-in pure C++ jumpscare widget (can be overridden in BP)
 	JumpscareWidgetClass = UJumpscareWidget::StaticClass();
 	JumpscareEnemyClass = AJumpscareEnemy::StaticClass();
+	StalkerEnemyClass = AStalkerEnemy::StaticClass();
     
     static ConstructorHelpers::FClassFinder<UUserWidget> PauseFind(
         TEXT("/Game/Ui/UserInterface/WBP_PauseMenu")
@@ -232,6 +234,7 @@ void ABryceCharacter::BeginPlay()
         Inventory->RegisterDisplayName(BatteryItemId, BatteryDisplayName);
         Inventory->RegisterDisplayName(BrokenFlashlightItemId, BrokenFlashlightDisplayName);
         Inventory->RegisterDisplayName(FlashlightItemId, FlashlightDisplayName);
+        Inventory->RegisterDisplayName(WoodenBoardsItemId, WoodenBoardsDisplayName);
 
         if (bAutoRegisterFlashlightRecipe)
         {
@@ -1469,6 +1472,105 @@ int32 ABryceCharacter::GetJumpscareSpawnMaxAttemptsForNight(int32 NightNumber) c
 }
 
 
+bool ABryceCharacter::IsStalkerNightEnabled(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return bEnableStalkerNight2;
+	case 3: return bEnableStalkerNight3;
+	case 1:
+	default: return bEnableStalkerNight1;
+	}
+}
+
+TSubclassOf<AStalkerEnemy> ABryceCharacter::GetStalkerEnemyClassForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return StalkerEnemyNight2Class ? StalkerEnemyNight2Class : StalkerEnemyClass;
+	case 3: return StalkerEnemyNight3Class ? StalkerEnemyNight3Class : StalkerEnemyClass;
+	case 1:
+	default: return StalkerEnemyClass;
+	}
+}
+
+int32 ABryceCharacter::GetStalkerStartHourForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return StalkerNight2StartHour24;
+	case 3: return StalkerNight3StartHour24;
+	case 1:
+	default: return StalkerNight1StartHour24;
+	}
+}
+
+int32 ABryceCharacter::GetStalkerStartMinuteForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return StalkerNight2StartMinute;
+	case 3: return StalkerNight3StartMinute;
+	case 1:
+	default: return StalkerNight1StartMinute;
+	}
+}
+
+float ABryceCharacter::GetStalkerWarningDurationSecondsForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return StalkerNight2WarningDurationSeconds;
+	case 3: return StalkerNight3WarningDurationSeconds;
+	case 1:
+	default: return StalkerNight1WarningDurationSeconds;
+	}
+}
+
+float ABryceCharacter::GetStalkerFirstSpawnDelayMinMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return StalkerNight2FirstSpawnDelayMinMinutes;
+	case 3: return StalkerNight3FirstSpawnDelayMinMinutes;
+	case 1:
+	default: return StalkerNight1FirstSpawnDelayMinMinutes;
+	}
+}
+
+float ABryceCharacter::GetStalkerFirstSpawnDelayMaxMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return StalkerNight2FirstSpawnDelayMaxMinutes;
+	case 3: return StalkerNight3FirstSpawnDelayMaxMinutes;
+	case 1:
+	default: return StalkerNight1FirstSpawnDelayMaxMinutes;
+	}
+}
+
+float ABryceCharacter::GetStalkerSpawnIntervalMinMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return StalkerNight2SpawnIntervalMinMinutes;
+	case 3: return StalkerNight3SpawnIntervalMinMinutes;
+	case 1:
+	default: return StalkerNight1SpawnIntervalMinMinutes;
+	}
+}
+
+float ABryceCharacter::GetStalkerSpawnIntervalMaxMinutesForNight(int32 NightNumber) const
+{
+	switch (NightNumber)
+	{
+	case 2: return StalkerNight2SpawnIntervalMaxMinutes;
+	case 3: return StalkerNight3SpawnIntervalMaxMinutes;
+	case 1:
+	default: return StalkerNight1SpawnIntervalMaxMinutes;
+	}
+}
+
 void ABryceCharacter::OnNightStarted(int32 NightNumber)
 {
     CurrentNightNumber = FMath::Max(1, NightNumber);
@@ -2227,6 +2329,18 @@ bool ABryceCharacter::HasAnyActiveEnemyActors() const
 	{
 		return false;
 	}
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			if (Flow->HasBlockingEnemyThreat())
+			{
+				return true;
+			}
+		}
+	}
+
 	for (TActorIterator<ARadarEnemy> It(World); It; ++It)
 	{
 		if (IsValid(*It))
@@ -2235,6 +2349,13 @@ bool ABryceCharacter::HasAnyActiveEnemyActors() const
 		}
 	}
 	for (TActorIterator<AJumpscareEnemy> It(World); It; ++It)
+	{
+		if (IsValid(*It))
+		{
+			return true;
+		}
+	}
+	for (TActorIterator<AStalkerEnemy> It(World); It; ++It)
 	{
 		if (IsValid(*It))
 		{
@@ -2500,6 +2621,11 @@ void ABryceCharacter::ClosePauseMenu()
         PC->bShowMouseCursor = false;
         PC->SetInputMode(FInputModeGameOnly());
     }
+}
+
+void ABryceCharacter::TriggerGameOver()
+{
+	EndGameAndShowGameOver();
 }
 
 void ABryceCharacter::DevTriggerGameOver()

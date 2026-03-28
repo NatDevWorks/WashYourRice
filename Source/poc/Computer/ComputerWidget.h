@@ -42,6 +42,9 @@ public:
 	// Tutorial-only reward gating for the first puzzle (sum.cpp). Tutorial reward is Cable.
 	UPROPERTY(VisibleAnywhere, Category = Basic)
 	bool bTutorialCircuitRewardGranted = false;
+
+	UPROPERTY(VisibleAnywhere, Category = Basic)
+	bool bNight2WoodenBoardsRewardGranted = false;
 };
 
 UCLASS()
@@ -146,6 +149,7 @@ private:
 	bool bSumBatteryRewardGranted = false;
 	// Tutorial reward gating for sum.cpp (tutorial reward is Cable)
 	bool bTutorialCircuitRewardGranted = false;
+	bool bNight2WoodenBoardsRewardGranted = false;
 	bool bIsTutorialMode = false;
     void BuildHomeScreen();
     void BuildEditorScreen();

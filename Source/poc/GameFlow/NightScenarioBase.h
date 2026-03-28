@@ -6,6 +6,7 @@
 
 class ABryceCharacter;
 class UElapsedTimeCounter;
+class AInteractableZone;
 
 /**
  * Per-night logic container
@@ -31,6 +32,11 @@ public:
 	UWorld* GetWorldSafe() const { return World.Get(); }
 	UElapsedTimeCounter* GetTimeCounter() const { return TimeCounter.Get(); }
 	int32 GetScenarioNightNumber() const { return ScenarioNightNumber; }
+
+	virtual bool HasBlockingThreat() const { return false; }
+	virtual bool IsStalkerThreatActiveAtZone(const AInteractableZone* Zone) const { return false; }
+	virtual bool IsStalkerWarningAtZone(const AInteractableZone* Zone) const { return false; }
+	virtual bool TryBarricadeStalkerAtZone(AInteractableZone* Zone, ABryceCharacter* PlayerCharacter) { return false; }
 
 protected:
 	TWeakObjectPtr<UWorld> World;
