@@ -83,6 +83,8 @@ public:
 
 	ENightFlowState GetFlowState() const { return FlowState; }
 	int32 GetActiveNightNumber() const { return ActiveNightNumber; }
+	
+	EGameDifficulty GetActiveDifficulty() const { return ActiveDifficulty; }
 
 	bool bStartWithTutorial = false;
 	

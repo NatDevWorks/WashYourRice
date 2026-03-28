@@ -49,6 +49,8 @@
 #include "Screens/GameOverWidget.h"
 #include "JumpscareWidget.h"
 #include "GameFlow/NightFlowSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "poc/GameFlow/NightFlowSubsystem.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -215,6 +217,24 @@ void ABryceCharacter::HideJumpscare()
 	{
 		JumpscareWidgetInstance->RemoveFromParent();
 	}
+}
+
+static EGameDifficulty GetCurrentDifficulty(UWorld* World)
+{
+	if (!World)
+	{
+		return EGameDifficulty::Normal;
+	}
+
+	if (UGameInstance* GI = World->GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			return Flow->GetActiveDifficulty();
+		}
+	}
+
+	return EGameDifficulty::Normal;
 }
 
 void ABryceCharacter::BeginPlay()
@@ -2006,10 +2026,26 @@ void ABryceCharacter::OnPuzzleAnswerValidated(bool bCorrect)
 	// apply sanity changes
 	if (SanityComponent)
 	{
-		const float Delta = bCorrect ? 5.0f : -10.0f;
+		// Health lost on normal
+		float WrongAnswerPenalty = 10.0f;
+		switch (GetCurrentDifficulty(GetWorld()))
+		{
+		case EGameDifficulty::Easy:
+			WrongAnswerPenalty = 7.5f;
+			break;
+
+		case EGameDifficulty::Hard:
+			WrongAnswerPenalty = 12.5f;
+			break;
+
+		case EGameDifficulty::Normal:
+		default:
+			break;
+		}
+
+		const float Delta = bCorrect ? 5.0f : -WrongAnswerPenalty;
 		SanityComponent->ApplySanityDelta(Delta);
 	}
-
 }
 
 
@@ -2178,7 +2214,7 @@ void ABryceCharacter::UpdateNaturalSanityDrain(float DeltaSeconds)
 	UElapsedTimeCounter* Counter = TimeCounter();
 	const bool bClockRunning = Counter && Counter->IsRunning();
 
-// pause drain in bed
+	// pause drain in bed
 	SanityComponent->SetPersistentDrainActive(true);
 
 	if (!bEnableNaturalSanityDrain || !bClockRunning)
@@ -2200,7 +2236,24 @@ void ABryceCharacter::UpdateNaturalSanityDrain(float DeltaSeconds)
 	{
 		Rate += FMath::FRandRange(-NaturalSanityDrainJitterPerSecond, NaturalSanityDrainJitterPerSecond);
 	}
-	Rate = FMath::Max(0.f, Rate);
+
+	float DrainScale = 1.0f;
+	switch (GetCurrentDifficulty(GetWorld()))
+	{
+	case EGameDifficulty::Easy:
+		DrainScale = 0.75f;
+		break;
+
+	case EGameDifficulty::Hard:
+		DrainScale = 1.25f;
+		break;
+
+	case EGameDifficulty::Normal:
+	default:
+		break;
+	}
+
+	Rate = FMath::Max(0.f, Rate) * DrainScale;
 	SanityComponent->PassiveDrainPerSecond = Rate;
 }
 
