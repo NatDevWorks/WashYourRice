@@ -29,6 +29,7 @@ void USanityWidget::NativeDestruct()
 		World->GetTimerManager().ClearTimer(RevealEffectTimerHandle);
 		World->GetTimerManager().ClearTimer(DamageFlashTimerHandle);
 		World->GetTimerManager().ClearTimer(HealFlashTimerHandle);
+		World->GetTimerManager().ClearTimer(BrokenBlinkTimerHandle);
 	}
 	if (SanityComp)
 	{
@@ -97,13 +98,21 @@ void USanityWidget::HandleSanityChanged(float NewSanity)
 	{
 		if (NewSanity < PreviousSanity)
 		{
+			bLastSanityChangeWasDrain = true;
 			FlashDamageColor();
 		}
 		else if (NewSanity > PreviousSanity)
 		{
+			bLastSanityChangeWasDrain = false;
 			FlashHealColor();
 		}
 	}
+	else
+	{
+		bLastSanityChangeWasDrain = false;
+	}
+
+	RefreshBrokenBlinkFromContext();
 	PreviousSanity = NewSanity;
 }
 
@@ -130,7 +139,7 @@ void USanityWidget::EndDamageFlash()
 {
 	if (SanityProgressBar)
 	{
-		SanityProgressBar->SetFillColorAndOpacity(DefaultBarColor);
+		SanityProgressBar->SetFillColorAndOpacity(GetIdleBarColor());
 	}
 }
 
@@ -157,12 +166,14 @@ void USanityWidget::EndHealFlash()
 {
 	if (SanityProgressBar)
 	{
-		SanityProgressBar->SetFillColorAndOpacity(DefaultBarColor);
+		SanityProgressBar->SetFillColorAndOpacity(GetIdleBarColor());
 	}
 }
 
 void USanityWidget::HandleSanityStateChanged(ESanityState NewState)
 {
+	RefreshBrokenBlinkFromContext();
+
 	if (!SanityStateText)
 	{
 		return;
@@ -189,4 +200,89 @@ void USanityWidget::HandleSanityStateChanged(ESanityState NewState)
 	}
 	
 	SanityStateText->SetText(StateText);
+}
+
+void USanityWidget::RefreshBrokenBlinkFromContext()
+{
+	if (!SanityComp)
+	{
+		SetBrokenBlinkActive(false);
+		return;
+	}
+
+	const bool bBroken = (SanityComp->GetSanityState() == ESanityState::Broken);
+	const bool bResting = SanityComp->IsRestingActive();
+	const bool bShouldBlink = bBroken && bLastSanityChangeWasDrain && !bResting;
+	SetBrokenBlinkActive(bShouldBlink);
+}
+
+void USanityWidget::SetBrokenBlinkActive(bool bActive)
+{
+	if (bBrokenBlinkActive == bActive)
+	{
+		return;
+	}
+
+	bBrokenBlinkActive = bActive;
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	if (bBrokenBlinkActive)
+	{
+		bBrokenBlinkVisiblePhase = true;
+		const bool bAnyFlashActive =
+			World->GetTimerManager().IsTimerActive(DamageFlashTimerHandle) ||
+			World->GetTimerManager().IsTimerActive(HealFlashTimerHandle);
+		if (SanityProgressBar && !bAnyFlashActive)
+		{
+			SanityProgressBar->SetRenderOpacity(1.0f);
+			SanityProgressBar->SetFillColorAndOpacity(GetIdleBarColor());
+		}
+
+		const float BlinkInterval = FMath::Max(0.05f, BrokenBlinkIntervalSeconds);
+		World->GetTimerManager().SetTimer(
+			BrokenBlinkTimerHandle,
+			this,
+			&USanityWidget::ToggleBrokenBlink,
+			BlinkInterval,
+			true);
+	}
+	else
+	{
+		World->GetTimerManager().ClearTimer(BrokenBlinkTimerHandle);
+		bBrokenBlinkVisiblePhase = true;
+		if (SanityProgressBar)
+		{
+			SanityProgressBar->SetRenderOpacity(1.0f);
+			SanityProgressBar->SetFillColorAndOpacity(DefaultBarColor);
+		}
+	}
+}
+
+void USanityWidget::ToggleBrokenBlink()
+{
+	if (!bBrokenBlinkActive || !SanityProgressBar)
+	{
+		return;
+	}
+
+	bBrokenBlinkVisiblePhase = !bBrokenBlinkVisiblePhase;
+	UWorld* World = GetWorld();
+	const bool bAnyFlashActive =
+		World &&
+		(World->GetTimerManager().IsTimerActive(DamageFlashTimerHandle) ||
+		 World->GetTimerManager().IsTimerActive(HealFlashTimerHandle));
+	if (!bAnyFlashActive)
+	{
+		SanityProgressBar->SetRenderOpacity(bBrokenBlinkVisiblePhase ? 1.0f : BrokenBlinkOffOpacity);
+		SanityProgressBar->SetFillColorAndOpacity(GetIdleBarColor());
+	}
+}
+
+FLinearColor USanityWidget::GetIdleBarColor() const
+{
+	return DefaultBarColor;
 }
