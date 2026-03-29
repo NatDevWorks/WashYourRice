@@ -11,6 +11,7 @@ class UBoxComponent;
 class UPrimitiveComponent;
 class USoundBase;
 class UAudioComponent;
+class USoundAttenuation;
 
 UCLASS()
 class POC_API ARadarEnemy : public AActor
@@ -62,6 +63,10 @@ public:
 	/** pitch */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn", meta=(ClampMin="0.0"))
 	float SpawnSoundPitchMultiplier = 1.0f;
+
+	/** attenuation asset used for the one-shot spawn sound */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn")
+	USoundAttenuation* SpawnSoundAttenuationSettings = nullptr;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn")
 	float SpawnSoundStopAfterSeconds = -1.0f;

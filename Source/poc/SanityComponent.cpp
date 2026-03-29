@@ -1,6 +1,7 @@
 
 #include "SanityComponent.h"
 #include "poc/UI/UIResponsiveUtils.h"
+#include "poc/BryceCharacter.h"
 #include "Blueprint/UserWidget.h"
 #include "HallucinationWidget.h"
 #include "Kismet/GameplayStatics.h"
@@ -89,6 +90,17 @@ void USanityComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 
 void USanityComponent::ApplySanityDelta(float Delta)
 {
+	if (Delta < 0.0f)
+	{
+		if (const ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwner()))
+		{
+			if (Bryce->IsGodModeEnabled())
+			{
+				return;
+			}
+		}
+	}
+
 	const float Old = CurrentSanity;
 	CurrentSanity = FMath::Clamp(CurrentSanity + Delta, 0.f, MaxSanity);
 

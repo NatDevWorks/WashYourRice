@@ -8,6 +8,14 @@
 #include "TimerManager.h"
 #include "BryceCharacter.generated.h"
 
+UENUM(BlueprintType)
+enum class EGameOverReason : uint8
+{
+	Generic UMETA(DisplayName="Generic"),
+	TimeRanOut UMETA(DisplayName="Time Ran Out"),
+	StalkerCaught UMETA(DisplayName="Stalker Caught")
+};
+
 class USpringArmComponent;
 class AInteractableZone;
 class UCrosshairWidget;
@@ -92,6 +100,21 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	void DevTriggerGameOver();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevToggleGodMode();
+
+	UFUNCTION(BlueprintPure, Category="Dev")
+	bool IsGodModeEnabled() const { return bGodModeEnabled; }
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	bool DevSpawnRadarEnemy();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	bool DevSpawnJumpscareEnemy();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	bool DevSpawnStalkerEnemy();
 	
 	// Dev Menu
 	UPROPERTY(EditDefaultsOnly, Category="DevMode")
@@ -142,6 +165,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="GameOver")
 	void TriggerGameOver();
+
+	UFUNCTION(BlueprintCallable, Category="GameOver")
+	void TriggerGameOverForReason(EGameOverReason Reason);
 
 	// flashlight
 	UFUNCTION(BlueprintCallable, Category="Flashlight")
@@ -620,6 +646,9 @@ protected:
 	void UpdateNaturalSanityDrain(float DeltaSeconds);
 	FString GetInteractKeyName() const;
 	bool HasAnyActiveEnemyActors() const;
+	bool TryFindManualRadarSpawnLocation(FVector& OutLocation) const;
+	bool TryFindManualGroundSpawnLocation(float MinDistance, float MaxDistance, float CollisionRadius, float CollisionHalfHeight, FVector& OutLocation) const;
+	void SetGodModeEnabled(bool bEnabled);
 
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
@@ -650,6 +679,8 @@ protected:
     UPROPERTY(EditAnywhere, Category="DevMode")
     float DevFlySpeed = 3000.f;   // high-speed fly while in dev mode
     bool bDevModeEnabled = false;
+    bool bGodModeEnabled = false;
+    bool bGodModePausedTimer = false;
 
     EMovementMode PrevMoveMode;
     TEnumAsByte<ECollisionEnabled::Type> PrevCollision;
@@ -1037,6 +1068,12 @@ protected:
 	FTimerHandle GameOverTimerHandle;
 
 	bool bIsGameOver = false;
+	EGameOverReason PendingGameOverReason = EGameOverReason::Generic;
+	FText PendingGameOverTitle;
+	FText PendingGameOverMessage;
+
+	void BuildGameOverDisplayTexts(EGameOverReason Reason, FText& OutTitle, FText& OutMessage) const;
+	void TriggerGameOverWithText(const FText& Title, const FText& Message, EGameOverReason Reason = EGameOverReason::Generic);
 
 	UFUNCTION()
 	void EndGameAndShowGameOver();

@@ -9,6 +9,7 @@ class USkeletalMeshComponent;
 class UBoxComponent;
 class UPrimitiveComponent;
 class USoundBase;
+class USoundAttenuation;
 
 UCLASS()
 class POC_API AStalkerEnemy : public AActor
@@ -66,6 +67,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Warning", meta=(ClampMin="0.0"))
 	float WarningSoundPitchMultiplier = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Warning")
+	USoundAttenuation* WarningSoundAttenuationSettings = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Warning")
 	float WarningSoundStopAfterSeconds = -1.0f;

@@ -5,6 +5,7 @@
 #include "Math/UnrealMathUtility.h"
 #include "poc/GameFlow/NightFlowSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "BryceCharacter.h"
 
 
 UDebugOverlay::UDebugOverlay()
@@ -100,6 +101,10 @@ void UDebugOverlay::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 	Lines.Add(FString::Printf(TEXT("RAM (Physical): %.1f MB"), UsedPhysicalMB));
 	Lines.Add(FString::Printf(TEXT("Memory (Virtual): %.1f MB"), UsedVirtualMB));
 	Lines.Add(FString::Printf(TEXT("NoClip Mode: %s"), bDevModeEnabled ? TEXT("ENABLED") : TEXT("DISABLED")));
+	if (const ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwner()))
+	{
+		Lines.Add(FString::Printf(TEXT("God Mode: %s"), Bryce->IsGodModeEnabled() ? TEXT("ENABLED") : TEXT("DISABLED")));
+	}
 	Lines.Add(TEXT("Hint: type BYPASS in answer box to bypass puzzles"));
 	Lines.Add(TEXT("Hint: N = NoClip, F12 = Toggle Debug Overlay"));
 	Lines.Add(FString::Printf(TEXT("Difficulty: %s"), DifficultyText));
