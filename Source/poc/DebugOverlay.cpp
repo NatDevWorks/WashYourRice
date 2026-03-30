@@ -105,7 +105,7 @@ void UDebugOverlay::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 	{
 		Lines.Add(FString::Printf(TEXT("God Mode: %s"), Bryce->IsGodModeEnabled() ? TEXT("ENABLED") : TEXT("DISABLED")));
 	}
-	Lines.Add(TEXT("Hint: type BYPASS in answer box to bypass puzzles"));
+	Lines.Add(TEXT("Hint: use the Bypass buttons to skip puzzles or attacks"));
 	Lines.Add(TEXT("Hint: N = NoClip, F12 = Toggle Debug Overlay"));
 	Lines.Add(FString::Printf(TEXT("Difficulty: %s"), DifficultyText));
 

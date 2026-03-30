@@ -219,35 +219,6 @@ void UComputerWidget::BuildNight2MusicMemory(UVerticalBox* CodeVBox, bool bCompl
         ClearSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
     }
 
-    UTextBlock* BypassLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-    BypassLabel->SetText(FText::FromString(TEXT("Optional debug bypass:")));
-    BypassLabel->SetAutoWrapText(true);
-    {
-        FSlateFontInfo BypassFont = BypassLabel->GetFont();
-        BypassFont.Size = 18;
-        BypassLabel->SetFont(BypassFont);
-    }
-    BypassLabel->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
-    {
-        UVerticalBoxSlot* BypassLabelSlot = SidePanel->AddChildToVerticalBox(BypassLabel);
-        BypassLabelSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
-    }
-
-    Night2MusicMemoryBypassInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("Night2MusicMemoryBypassInput"));
-    Night2MusicMemoryBypassInput->SetHintText(FText::FromString(TEXT("Type BYPASS and press Enter")));
-    Night2MusicMemoryBypassInput->OnTextCommitted.AddDynamic(this, &UComputerWidget::OnNight2MusicMemoryBypassCommitted);
-    {
-        FEditableTextBoxStyle BypassStyle = Night2MusicMemoryBypassInput->WidgetStyle;
-        FSlateFontInfo BypassTextFont = BypassStyle.TextStyle.Font;
-        BypassTextFont.Size = 18;
-        BypassStyle.TextStyle.SetFont(BypassTextFont);
-        BypassStyle.TextStyle.SetColorAndOpacity(FSlateColor(ColorAnswerBoxText));
-        Night2MusicMemoryBypassInput->WidgetStyle = BypassStyle;
-    }
-    {
-        UVerticalBoxSlot* BypassInputSlot = SidePanel->AddChildToVerticalBox(Night2MusicMemoryBypassInput);
-        BypassInputSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 0.f));
-    }
 
     EnsureNight2MusicMemoryStateInitialized();
     UpdateNight2MusicMemoryButtonVisuals();
@@ -442,21 +413,6 @@ void UComputerWidget::BuildNight2TrapHallway(UVerticalBox* CodeVBox, bool bCompl
         LegendSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
     }
 
-    Night2TrapHallwayBypassInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("Night2TrapHallwayBypassInput"));
-    Night2TrapHallwayBypassInput->SetHintText(FText::FromString(TEXT("Optional debug bypass: type BYPASS and press Enter")));
-    Night2TrapHallwayBypassInput->OnTextCommitted.AddDynamic(this, &UComputerWidget::OnNight2TrapHallwayBypassCommitted);
-    {
-        FEditableTextBoxStyle BypassStyle = Night2TrapHallwayBypassInput->WidgetStyle;
-        FSlateFontInfo BypassFont = BypassStyle.TextStyle.Font;
-        BypassFont.Size = 18;
-        BypassStyle.TextStyle.SetFont(BypassFont);
-        BypassStyle.TextStyle.SetColorAndOpacity(FSlateColor(ColorAnswerBoxText));
-        Night2TrapHallwayBypassInput->WidgetStyle = BypassStyle;
-    }
-    {
-        UVerticalBoxSlot* BypassSlot = CodeVBox->AddChildToVerticalBox(Night2TrapHallwayBypassInput);
-        BypassSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 0.f));
-    }
 
     EnsureNight2TrapHallwayStateInitialized();
     RefreshNight2TrapHallwayText();
@@ -531,21 +487,6 @@ void UComputerWidget::BuildNight2RedLight(UVerticalBox* CodeVBox, bool bComplete
         LegendSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
     }
 
-    Night2RedLightBypassInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("Night2RedLightBypassInput"));
-    Night2RedLightBypassInput->SetHintText(FText::FromString(TEXT("Optional debug bypass: type BYPASS and press Enter")));
-    Night2RedLightBypassInput->OnTextCommitted.AddDynamic(this, &UComputerWidget::OnNight2RedLightBypassCommitted);
-    {
-        FEditableTextBoxStyle BypassStyle = Night2RedLightBypassInput->WidgetStyle;
-        FSlateFontInfo BypassFont = BypassStyle.TextStyle.Font;
-        BypassFont.Size = 18;
-        BypassStyle.TextStyle.SetFont(BypassFont);
-        BypassStyle.TextStyle.SetColorAndOpacity(FSlateColor(ColorAnswerBoxText));
-        Night2RedLightBypassInput->WidgetStyle = BypassStyle;
-    }
-    {
-        UVerticalBoxSlot* BypassSlot = CodeVBox->AddChildToVerticalBox(Night2RedLightBypassInput);
-        BypassSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 0.f));
-    }
 
     EnsureNight2RedLightStateInitialized();
     RefreshNight2RedLightText();
@@ -676,24 +617,6 @@ void UComputerWidget::BuildNight2Wordle(UVerticalBox* CodeVBox, bool bCompleted)
         LegendSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
     }
 
-    Night2WordleBypassInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("Night2WordleBypassInput"));
-    Night2WordleBypassInput->SetHintText(FText::FromString(TEXT("Optional debug bypass: type BYPASS and press Enter")));
-    Night2WordleBypassInput->OnTextCommitted.AddDynamic(this, &UComputerWidget::OnNight2WordleBypassCommitted);
-    {
-        FEditableTextBoxStyle BypassStyle = Night2WordleBypassInput->WidgetStyle;
-        FSlateFontInfo BypassFont = BypassStyle.TextStyle.Font;
-        BypassFont.Size = 18;
-        BypassStyle.TextStyle.SetFont(BypassFont);
-        BypassStyle.TextStyle.SetColorAndOpacity(FSlateColor(FLinearColor(0.78f, 0.89f, 0.96f, 1.f)));
-        BypassStyle.BackgroundImageNormal.TintColor = FSlateColor(FLinearColor(0.10f, 0.13f, 0.18f, 1.f));
-        BypassStyle.BackgroundImageHovered.TintColor = FSlateColor(FLinearColor(0.12f, 0.16f, 0.22f, 1.f));
-        BypassStyle.BackgroundImageFocused.TintColor = FSlateColor(FLinearColor(0.14f, 0.18f, 0.25f, 1.f));
-        Night2WordleBypassInput->WidgetStyle = BypassStyle;
-    }
-    {
-        UVerticalBoxSlot* BypassSlot = CodeVBox->AddChildToVerticalBox(Night2WordleBypassInput);
-        BypassSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 0.f));
-    }
 
     EnsureNight2WordleStateInitialized();
     RefreshNight2WordleBoard();

@@ -97,40 +97,6 @@ void UComputerWidget::BuildSlideCpp(UVerticalBox* CodeVBox, bool bCompleted)
 		SideSlot->SetVerticalAlignment(VAlign_Top);
 	}
 
-	UTextBlock* BypassLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("SlideBypassLabel"));
-	BypassLabel->SetText(FText::FromString(TEXT("Debug:")));
-	{
-		FSlateFontInfo Font = BypassLabel->GetFont();
-		Font.Size = 20;
-		BypassLabel->SetFont(Font);
-	}
-	BypassLabel->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
-	{
-		UVerticalBoxSlot* VBoxSlot = SidePanel->AddChildToVerticalBox(BypassLabel);
-		VBoxSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
-	}
-
-	SlideBypassInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("SlideBypassInput"));
-	SlideBypassInput->SetHintText(FText::FromString(TEXT("Enter BYPASS")));
-	SlideBypassInput->SetJustification(ETextJustify::Center);
-	SlideBypassInput->SetIsEnabled(bInteractable);
-	SlideBypassInput->OnTextCommitted.AddDynamic(this, &UComputerWidget::OnSlideBypassCommitted);
-	{
-		FEditableTextBoxStyle Style = SlideBypassInput->WidgetStyle;
-		FSlateFontInfo FontInfo = Style.TextStyle.Font;
-		FontInfo.Size = 20;
-		Style.TextStyle.SetFont(FontInfo);
-		Style.TextStyle.SetColorAndOpacity(FSlateColor(ColorAnswerBoxText));
-		SlideBypassInput->WidgetStyle = Style;
-	}
-	{
-		USizeBox* InputWrapper = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("SlideBypassWrapper"));
-		InputWrapper->SetMinDesiredWidth(220.f);
-		InputWrapper->AddChild(SlideBypassInput);
-
-		UVerticalBoxSlot* VBoxSlot = SidePanel->AddChildToVerticalBox(InputWrapper);
-		VBoxSlot->SetPadding(FMargin(0.f));
-	}
 
 	SlidingButtons.SetNum(SLIDE_CELL_COUNT);
 	SlidingTileBorders.SetNum(SLIDE_CELL_COUNT);

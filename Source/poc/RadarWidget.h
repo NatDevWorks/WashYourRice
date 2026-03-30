@@ -74,8 +74,14 @@ private:
 	
 	UFUNCTION()
 	void OnSubmit();
+
+	UFUNCTION()
+	void OnBypassClicked();
 	
 	void ResetPuzzle();
+
+	UPROPERTY(Transient)
+	UButton* BypassButton = nullptr;
 	
 	static FORCEINLINE float Round2(float X)
 	{
