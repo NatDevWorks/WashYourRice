@@ -88,13 +88,19 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	void DevToggleNoclip();
-
+	/*
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	void DevPauseTimer();
 
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	void DevResumeTimer();
+	*/
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevAddTenSeconds();
 
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevSubtractTenSeconds();
+	
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	void DevSetTimerToZero();
 
@@ -115,6 +121,12 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	bool DevSpawnStalkerEnemy();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevTogglePauseGame();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	bool IsGamePausedForDev() const;
 	
 	// Dev Menu
 	UPROPERTY(EditDefaultsOnly, Category="DevMode")

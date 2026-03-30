@@ -3269,7 +3269,7 @@ void ABryceCharacter::DevToggleNoclip()
 		CloseDevMenu();
 	}
 }
-
+/*
 void ABryceCharacter::DevPauseTimer()
 {
 	if (UElapsedTimeCounter* Counter = TimeCounter())
@@ -3291,6 +3291,22 @@ void ABryceCharacter::DevResumeTimer()
 		Counter->ResumeCounter();
 	}
 }
+*/
+void ABryceCharacter::DevAddTenSeconds()
+{
+	if (UElapsedTimeCounter* Counter = TimeCounter())
+	{
+		Counter->AddElapsedSeconds(-10.f);
+	}
+}
+
+void ABryceCharacter::DevSubtractTenSeconds()
+{
+	if (UElapsedTimeCounter* Counter = TimeCounter())
+	{
+		Counter->AddElapsedSeconds(10.f);
+	}
+}
 
 void ABryceCharacter::DevSetTimerToZero()
 {
@@ -3298,6 +3314,27 @@ void ABryceCharacter::DevSetTimerToZero()
 	{
 		Counter->AddElapsedSeconds(Counter->GetRemainingSeconds());
 	}
+}
+
+void ABryceCharacter::DevTogglePauseGame()
+{
+	if (!GetWorld())
+	{
+		return;
+	}
+
+	const bool bPaused = UGameplayStatics::IsGamePaused(GetWorld());
+	UGameplayStatics::SetGamePaused(GetWorld(), !bPaused);
+}
+
+bool ABryceCharacter::IsGamePausedForDev() const
+{
+	if (!GetWorld())
+	{
+		return false;
+	}
+
+	return UGameplayStatics::IsGamePaused(GetWorld());
 }
 // NIGHT 1 STUFF
 
