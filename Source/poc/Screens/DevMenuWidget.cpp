@@ -5,6 +5,7 @@
 #include "Components/TextBlock.h"
 #include "Input/Reply.h"
 #include "InputCoreTypes.h"
+#include "poc/ElapsedTimeCounter.h"
 #include "Kismet/GameplayStatics.h"
 
 bool UDevMenuWidget::Initialize()
@@ -25,7 +26,7 @@ bool UDevMenuWidget::Initialize()
 	{
 		Btn_TimerZero->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleTimerZeroClicked);
 	}
-
+	/*
 	if (Btn_PauseTimer)
 	{
 		Btn_PauseTimer->OnClicked.AddDynamic(this, &UDevMenuWidget::HandlePauseTimerClicked);
@@ -35,7 +36,17 @@ bool UDevMenuWidget::Initialize()
 	{
 		Btn_ResumeTimer->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleResumeTimerClicked);
 	}
+	*/
+	if (Btn_AddTenSeconds)
+	{
+		Btn_AddTenSeconds->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleAddTenSecondsClicked);
+	}
 
+	if (Btn_SubtractTenSeconds)
+	{
+		Btn_SubtractTenSeconds->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleSubtractTenSecondsClicked);
+	}
+	
 	if (Btn_ToggleNoclip)
 	{
 		Btn_ToggleNoclip->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleToggleNoclipClicked);
@@ -96,6 +107,11 @@ bool UDevMenuWidget::Initialize()
 		Btn_SpawnStalkerEnemy->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleSpawnStalkerEnemyClicked);
 	}
 
+	if (Btn_GamePaused)
+	{
+		Btn_GamePaused->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleGamePausedClicked);
+	}
+	
 	RefreshButtonStates();
 	/*
 	if (Btn_TogglePauseMenu)
@@ -122,6 +138,14 @@ FReply UDevMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEv
 	}
 
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+void UDevMenuWidget::NativeTick(const FGeometry& MyGeometry,
+	float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	UpdateTimerText();
+	UpdateGamePausedText();
 }
 
 void UDevMenuWidget::SetStatusText(const FText& InText)
@@ -166,7 +190,7 @@ void UDevMenuWidget::HandleTimerZeroClicked()
 		Bryce->DevSetTimerToZero();
 	}
 }
-
+/*
 void UDevMenuWidget::HandlePauseTimerClicked()
 {
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
@@ -180,6 +204,54 @@ void UDevMenuWidget::HandleResumeTimerClicked()
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
 		Bryce->DevResumeTimer();
+	}
+}
+*/
+void UDevMenuWidget::HandleAddTenSecondsClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(
+		UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->DevAddTenSeconds();
+		SetStatusText(FText::FromString(TEXT("+10 seconds")));
+	}
+}
+
+void UDevMenuWidget::HandleSubtractTenSecondsClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(
+		UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->DevSubtractTenSeconds();
+		SetStatusText(FText::FromString(TEXT("-10 seconds")));
+	}
+}
+
+void UDevMenuWidget::UpdateTimerText()
+{
+	if (!Txt_TimerValue) return;
+
+	ABryceCharacter* Bryce = Cast<ABryceCharacter>(
+		UGameplayStatics::GetPlayerCharacter(this, 0));
+
+	if (!Bryce)
+	{
+		Txt_TimerValue->SetText(FText::FromString("Timer: --"));
+		return;
+	}
+
+	if (UElapsedTimeCounter* Counter = Bryce->TimeCounter())
+	{
+		int32 TotalSeconds = FMath::Max(
+			0, FMath::RoundToInt(Counter->GetRemainingSeconds()));
+
+		int32 Minutes = TotalSeconds / 60;
+		int32 Seconds = TotalSeconds % 60;
+
+		FString Text = FString::Printf(
+			TEXT("Timer: %02d:%02d"), Minutes, Seconds);
+
+		Txt_TimerValue->SetText(FText::FromString(Text));
 	}
 }
 
@@ -306,6 +378,40 @@ void UDevMenuWidget::HandleToggleDebugOverlayClicked()
 	}
 }
 */
+void UDevMenuWidget::HandleGamePausedClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(
+		UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->DevTogglePauseGame();
+		UpdateGamePausedText();
+	}
+}
+
+void UDevMenuWidget::UpdateGamePausedText()
+{
+	if (!Txt_GameStatus)
+	{
+		return;
+	}
+
+	ABryceCharacter* Bryce = Cast<ABryceCharacter>(
+		UGameplayStatics::GetPlayerCharacter(this, 0));
+
+	if (!Bryce)
+	{
+		Txt_GameStatus->SetText(
+			FText::FromString(TEXT("Game is: Unknown")));
+		return;
+	}
+
+	const bool bPaused = Bryce->IsGamePausedForDev();
+
+	Txt_GameStatus->SetText(
+		bPaused
+		? FText::FromString(TEXT("Game is: Paused"))
+		: FText::FromString(TEXT("Game is: Not Paused")));
+}
 
 void UDevMenuWidget::UpdateNoclipButtonText(bool bIsNoclipEnabled)
 {

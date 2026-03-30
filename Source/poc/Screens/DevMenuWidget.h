@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/TextBlock.h"
 #include "DevMenuWidget.generated.h"
 
 class UButton;
@@ -19,6 +20,11 @@ public:
 	void SetStatusText(const FText& InText);
 	void RefreshButtonStates();
 
+	virtual void NativeTick(const FGeometry& MyGeometry,
+	float InDeltaTime) override;
+
+	void UpdateTimerText();
+
 protected:
 	UPROPERTY(meta = (BindWidget))
 	UButton* Btn_Close = nullptr;
@@ -28,13 +34,22 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	UButton* Btn_TimerZero = nullptr;
-
+	/*
 	UPROPERTY(meta = (BindWidget))
 	UButton* Btn_PauseTimer = nullptr;
 
 	UPROPERTY(meta = (BindWidget))
 	UButton* Btn_ResumeTimer = nullptr;
+	*/
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_AddTenSeconds;
 
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_SubtractTenSeconds;
+
+	UPROPERTY(meta = (BindWidget))
+	UTextBlock* Txt_TimerValue;
+	
 	UPROPERTY(meta = (BindWidget))
 	UButton* Btn_ToggleNoclip = nullptr;
 
@@ -86,6 +101,12 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	UButton* Btn_ToggleDebugOverlay = nullptr;
 	*/
+
+	UPROPERTY(meta = (BindWidget))
+	UButton* Btn_GamePaused;
+
+	UPROPERTY(meta = (BindWidget))
+	UTextBlock* Txt_GameStatus;
 	
 	UFUNCTION()
 	void HandleCloseClicked();
@@ -95,13 +116,19 @@ protected:
 
 	UFUNCTION()
 	void HandleTimerZeroClicked();
-
+	/*
 	UFUNCTION()
 	void HandlePauseTimerClicked();
 
 	UFUNCTION()
 	void HandleResumeTimerClicked();
+	*/
+	UFUNCTION()
+	void HandleAddTenSecondsClicked();
 
+	UFUNCTION()
+	void HandleSubtractTenSecondsClicked();
+	
 	UFUNCTION()
 	void HandleToggleNoclipClicked();
 
@@ -147,4 +174,9 @@ protected:
 	UFUNCTION()
 	void HandleToggleDebugOverlayClicked();
 	*/
+
+	UFUNCTION()
+	void HandleGamePausedClicked();
+
+	void UpdateGamePausedText();
 };
