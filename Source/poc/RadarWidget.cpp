@@ -3,6 +3,10 @@
 #include "Components/Slider.h"
 #include "Components/EditableTextBox.h"
 #include "Components/Button.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/PanelWidget.h"
+#include "Blueprint/WidgetTree.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
 #include "poc/UI/UIResponsiveUtils.h"
@@ -23,6 +27,35 @@ void URadarWidget::NativeConstruct()
 	if (SubmitButton)
 	{
 		SubmitButton->OnClicked.AddDynamic(this, &URadarWidget::OnSubmit);
+
+		if (!BypassButton)
+		{
+			BypassButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("RadarBypassButton"));
+			BypassButton->SetBackgroundColor(FLinearColor(0.92f, 0.62f, 0.18f, 1.f));
+			BypassButton->OnClicked.AddDynamic(this, &URadarWidget::OnBypassClicked);
+
+			UTextBlock* BypassLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RadarBypassLabel"));
+			BypassLabel->SetText(FText::FromString(TEXT("Bypass")));
+			FSlateFontInfo Font = BypassLabel->GetFont();
+			Font.Size = 20;
+			BypassLabel->SetFont(Font);
+			BypassLabel->SetJustification(ETextJustify::Center);
+			BypassLabel->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+			BypassButton->AddChild(BypassLabel);
+
+			if (UHorizontalBox* SubmitParent = Cast<UHorizontalBox>(SubmitButton->GetParent()))
+			{
+				if (UHorizontalBoxSlot* BypassSlot = SubmitParent->AddChildToHorizontalBox(BypassButton))
+				{
+					BypassSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
+					BypassSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+				}
+			}
+			else if (UPanelWidget* ParentPanel = SubmitButton->GetParent())
+			{
+				ParentPanel->AddChild(BypassButton);
+			}
+		}
 	}
 	if (AnswerBox)
 	{
@@ -153,18 +186,6 @@ void URadarWidget::OnSubmit()
 	in.TrimStartAndEndInline();
 	in = in.Replace(TEXT(" "), TEXT(""));
 
-	// bypass cheat
-	if (in.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
-	{
-		if (AudioComp)
-		{
-			AudioComp->Stop();
-		}
-
-		OnClosed.Broadcast();
-		return;
-	}
-
 	const bool ok = (bLocked && in.Len() == CodeLen && in == LockedCode);
 	if (ok)
 	{
@@ -179,6 +200,16 @@ void URadarWidget::OnSubmit()
 	{
 		ResetPuzzle();
 	}
+}
+
+void URadarWidget::OnBypassClicked()
+{
+	if (AudioComp)
+	{
+		AudioComp->Stop();
+	}
+
+	OnClosed.Broadcast();
 }
 
 void URadarWidget::ResetPuzzle()

@@ -686,6 +686,7 @@ void UComputerWidget::NativeConstruct()
 	// On Editor
 	if (ExitButton) { ExitButton->OnClicked.AddDynamic(this, &UComputerWidget::OnExitClicked); }
     if (CheckAnswerButton) { CheckAnswerButton->OnClicked.AddDynamic(this, &UComputerWidget::OnCheckAnswerClicked); }
+	if (BypassButton) { BypassButton->OnClicked.AddDynamic(this, &UComputerWidget::OnBypassClicked); }
 	
 	// On Home Screen
 	PopulateHomeButtons();
@@ -722,6 +723,8 @@ void UComputerWidget::NativeConstruct()
 			NightObjectivePrompt->SetVisibility(ESlateVisibility::Collapsed);
 		if (NightObjectiveInput)
 			NightObjectiveInput->SetVisibility(ESlateVisibility::Collapsed);
+		if (NightObjectiveBypassButton)
+			NightObjectiveBypassButton->SetVisibility(ESlateVisibility::Collapsed);
 		if (NightObjectiveFeedback)
 			NightObjectiveFeedback->SetVisibility(ESlateVisibility::Collapsed);
 		if (NightObjectiveCompletionText)
@@ -1028,6 +1031,12 @@ void UComputerWidget::BuildHomeScreen()
 		CompletionSlot->SetPadding(FMargin(0.f, 4.f, 0.f, 6.f));
 	}
 
+	UHorizontalBox* NightObjectiveInputRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("NightObjectiveInputRow"));
+	{
+		UVerticalBoxSlot* InputRowSlot = ObjectiveBox->AddChildToVerticalBox(NightObjectiveInputRow);
+		InputRowSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 0.f));
+	}
+
 	NightObjectiveInput = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("NightObjectiveInput"));
 	NightObjectiveInput->SetHintText(FText::FromString(TEXT("e.g. 10011010101001101100")));
 	NightObjectiveInput->SetIsPassword(false);
@@ -1040,7 +1049,11 @@ void UComputerWidget::BuildHomeScreen()
 		Style.TextStyle.SetColorAndOpacity(FSlateColor(FLinearColor::Black));
 		NightObjectiveInput->WidgetStyle = Style;
 	}
-	ObjectiveBox->AddChildToVerticalBox(NightObjectiveInput);
+	{
+		UHorizontalBoxSlot* InputSlot = NightObjectiveInputRow->AddChildToHorizontalBox(NightObjectiveInput);
+		InputSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		InputSlot->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+	}
 	NightObjectiveInput->OnTextCommitted.AddDynamic(this, &UComputerWidget::OnNightObjectiveCommitted);
 	if (UGameInstance* GI = GetGameInstance())
 	{
@@ -1051,6 +1064,24 @@ void UComputerWidget::BuildHomeScreen()
 				NightObjectiveInput->SetText(FText::FromString(Sub->NightObjectiveInputText));
 			}
 		}
+	}
+
+	NightObjectiveBypassButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("NightObjectiveBypassButton"));
+	NightObjectiveBypassButton->SetBackgroundColor(FLinearColor(0.92f, 0.62f, 0.18f, 1.f));
+	{
+		UHorizontalBoxSlot* BypassSlot = NightObjectiveInputRow->AddChildToHorizontalBox(NightObjectiveBypassButton);
+		BypassSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+		BypassSlot->SetHorizontalAlignment(HAlign_Right);
+		NightObjectiveBypassButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNightObjectiveBypassClicked);
+
+		UTextBlock* BypassLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NightObjectiveBypassLabel"));
+		BypassLabel->SetText(FText::FromString(TEXT("Bypass")));
+		FSlateFontInfo BypassFont = BypassLabel->GetFont();
+		BypassFont.Size = 22;
+		BypassLabel->SetFont(BypassFont);
+		BypassLabel->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+		BypassLabel->SetJustification(ETextJustify::Center);
+		NightObjectiveBypassButton->AddChild(BypassLabel);
 	}
 
 	NightObjectiveFeedback = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NightObjectiveFeedback"));
@@ -1095,20 +1126,12 @@ void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::
 		return;
 	}
 
-	if (Input.Equals(TEXT("BYPASS"), ESearchCase::IgnoreCase))
-	{
-		UpdateNightObjectiveFeedback(FString::Printf(TEXT("BYPASS accepted. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
-		ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
-		CompleteNightFromComputerObjective();
-		return;
-	}
-
 	// allow only 0/1
 	for (TCHAR C : Input)
 	{
 		if (C != '0' && C != '1')
 		{
-			UpdateNightObjectiveFeedback(TEXT("Input must be binary (0/1) or BYPASS."), FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+			UpdateNightObjectiveFeedback(TEXT("Input must be binary (0/1)."), FLinearColor(1.f, 0.3f, 0.3f, 1.f));
 		HideNightObjectiveCompletionBanner();
 			return;
 		}
@@ -1234,6 +1257,21 @@ void UComputerWidget::BuildEditorScreen()
         CheckLabel->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
         CheckLabel->SetJustification(ETextJustify::Center);
         CheckAnswerButton->AddChild(CheckLabel);
+    }
+
+    BypassButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("BypassButton"));
+    {
+        UHorizontalBoxSlot* HSlot = BottomBar->AddChildToHorizontalBox(BypassButton);
+        HSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+        HSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
+        BypassButton->SetBackgroundColor(FLinearColor(0.92f, 0.62f, 0.18f, 1.f));
+
+        UTextBlock* BypassLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("CheckBypassLabel"));
+        BypassLabel->SetText(FText::FromString(TEXT("Bypass")));
+        FSlateFontInfo Font = BypassLabel->GetFont(); Font.Size = 24; BypassLabel->SetFont(Font);
+        BypassLabel->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+        BypassLabel->SetJustification(ETextJustify::Center);
+        BypassButton->AddChild(BypassLabel);
     }
 
     FeedbackText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("FeedbackText"));
@@ -3009,6 +3047,106 @@ void UComputerWidget::OnNight2MusicMemoryButton6() { HandleNight2MusicMemoryButt
 void UComputerWidget::OnNight2MusicMemoryButton7() { HandleNight2MusicMemoryButtonPressed(7); }
 void UComputerWidget::OnNight2MusicMemoryButton8() { HandleNight2MusicMemoryButtonPressed(8); }
 
+void UComputerWidget::OnBypassClicked()
+{
+	BypassCurrentPuzzle();
+}
+
+void UComputerWidget::OnNightObjectiveBypassClicked()
+{
+	int32 ActiveNightNumber = 1;
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			ActiveNightNumber = FMath::Max(1, Flow->GetActiveNightNumber());
+		}
+	}
+
+	UpdateNightObjectiveFeedback(FString::Printf(TEXT("Bypass accepted. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+	ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
+	CompleteNightFromComputerObjective();
+}
+
+bool UComputerWidget::CanBypassCurrentPuzzle() const
+{
+	return CurrentFile != EComputerFile::None
+		&& CurrentProgress <= MaxPuzzleCount
+		&& static_cast<int32>(CurrentFile) == CurrentProgress;
+}
+
+void UComputerWidget::BypassCurrentPuzzle()
+{
+	if (!CanBypassCurrentPuzzle())
+	{
+		return;
+	}
+
+	if (CurrentFile == EComputerFile::SumCpp && IsNight2MusicMemoryFile(CurrentFile))
+	{
+		ShowFeedback(true, TArray<bool>());
+		OnAnswerValidated.Broadcast(true);
+		CacheCurrentEditorInputsToSubsystem();
+		RefreshNight2MusicMemoryText();
+		return;
+	}
+
+	if (CurrentFile == EComputerFile::SeventeenC && IsNight2TrapHallwayFile(CurrentFile))
+	{
+		CompleteNight2TrapHallway();
+		OnAnswerValidated.Broadcast(true);
+		return;
+	}
+
+	if (CurrentFile == EComputerFile::PrimeCpp && IsNight2RedLightFile(CurrentFile))
+	{
+		CompleteNight2RedLight();
+		OnAnswerValidated.Broadcast(true);
+		return;
+	}
+
+	if (CurrentFile == EComputerFile::SlideCpp && IsNight2WordleFile(CurrentFile))
+	{
+		CompleteNight2Wordle();
+		OnAnswerValidated.Broadcast(true);
+		return;
+	}
+
+	if (CurrentFile == EComputerFile::SlideCpp)
+	{
+		SlidingTileOrder.SetNum(9);
+		for (int32 i = 0; i < 9; ++i)
+		{
+			SlidingTileOrder[i] = i;
+		}
+
+		SlidingEmptyIndex = 7;
+		for (int32 i = 0; i < SlidingTileOrder.Num(); ++i)
+		{
+			if (SlidingTileOrder[i] >= 7)
+			{
+				SlidingEmptyIndex = i;
+				break;
+			}
+		}
+
+		SlidingTileLastChoiceDir.Empty();
+		CacheSlidingStateToSubsystem();
+		UpdateSlidingPuzzleVisuals(true);
+		ShowFeedback(true, TArray<bool>());
+		LoadFile(EComputerFile::SlideCpp);
+		SetLastScreenEditorInSubsystem(EComputerFile::SlideCpp);
+		OnAnswerValidated.Broadcast(true);
+		return;
+	}
+
+	TArray<bool> BoxResults;
+	BoxResults.Init(true, AnswerBoxes.Num());
+	ShowFeedback(true, BoxResults);
+	OnAnswerValidated.Broadcast(true);
+	UpdateSubmitButtonVisibility();
+}
+
 // "BYPASS" puzzle cheat answer
 bool UComputerWidget::CheckBypass() const
 {
@@ -3311,15 +3449,23 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
 
 void UComputerWidget::UpdateSubmitButtonVisibility()
 {
+	const bool bIsAllDone = (CurrentProgress >= AllPuzzlesCompleteProgressValue);
+	const bool bCanBypass = (!bIsAllDone && CanBypassCurrentPuzzle());
+
 	if (CheckAnswerButton)
 	{
 		// Only show submit when this file is the current puzzle to solve (not yet completed).
 		// Sliding puzzle is interactive and auto-completes when solved.
-		const bool bIsAllDone = (CurrentProgress >= AllPuzzlesCompleteProgressValue);
 		const bool bShowSubmit = (!bIsAllDone && CurrentFile != EComputerFile::None && CurrentFile != EComputerFile::SlideCpp && !bMazeModeActive
 			&& !IsNight2MusicMemoryFile(CurrentFile) && !IsNight2TrapHallwayFile(CurrentFile) && !IsNight2RedLightFile(CurrentFile)
 			&& static_cast<int32>(CurrentFile) == CurrentProgress);
 		CheckAnswerButton->SetVisibility(bShowSubmit ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
+
+	if (BypassButton)
+	{
+		BypassButton->SetVisibility(bCanBypass ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		BypassButton->SetIsEnabled(bCanBypass);
 	}
 }
 
@@ -3542,6 +3688,10 @@ void UComputerWidget::ShowNightObjectiveCompletionBanner(const FString& Msg)
 		NightObjectiveInput->SetIsReadOnly(true);
 		NightObjectiveInput->SetIsEnabled(false);
 	}
+	if (NightObjectiveBypassButton)
+	{
+		NightObjectiveBypassButton->SetIsEnabled(false);
+	}
 }
 
 void UComputerWidget::HideNightObjectiveCompletionBanner()
@@ -3555,6 +3705,10 @@ void UComputerWidget::HideNightObjectiveCompletionBanner()
 	{
 		NightObjectiveInput->SetIsReadOnly(false);
 		NightObjectiveInput->SetIsEnabled(true);
+	}
+	if (NightObjectiveBypassButton)
+	{
+		NightObjectiveBypassButton->SetIsEnabled(true);
 	}
 }
 

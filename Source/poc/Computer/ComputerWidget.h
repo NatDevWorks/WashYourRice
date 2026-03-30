@@ -110,6 +110,7 @@ private:
     UPROPERTY() TArray<UEditableTextBox*> AnswerBoxes;
     UPROPERTY() UTextBlock* FeedbackText = nullptr;
     UPROPERTY() UButton* CheckAnswerButton = nullptr;
+	UPROPERTY() UButton* BypassButton = nullptr;
 	UPROPERTY() UButton* ShutDownButton = nullptr;
 	UPROPERTY() UButton* ResetButton = nullptr;
 	UPROPERTY() UTextBlock* ProgressText = nullptr;
@@ -137,6 +138,7 @@ private:
 	// night 1 binary stuff
 	UPROPERTY() UTextBlock* NightObjectivePrompt = nullptr;
 	UPROPERTY() UEditableTextBox* NightObjectiveInput = nullptr;
+	UPROPERTY() UButton* NightObjectiveBypassButton = nullptr;
 	UPROPERTY() UTextBlock* NightObjectiveFeedback = nullptr;
 	UPROPERTY() UTextBlock* NightObjectiveCompletionText = nullptr;
 
@@ -230,6 +232,7 @@ private:
 
     UFUNCTION() void OnExitClicked();
     UFUNCTION() void OnCheckAnswerClicked();
+    UFUNCTION() void OnBypassClicked();
     UFUNCTION() void OnSeventeenHintClicked();
 	UFUNCTION() void OnSeventeenBoxTextChanged(const FText& Text);
 	UFUNCTION() void OnNight2MusicMemoryReplayClicked();
@@ -245,6 +248,7 @@ private:
 	UFUNCTION() void OnShutDownClicked();
 	UFUNCTION() void OnResetClicked();
 	UFUNCTION() void OnNightObjectiveCommitted(const FText& Text, ETextCommit::Type CommitMethod);
+	UFUNCTION() void OnNightObjectiveBypassClicked();
 
 public:
 	static FLinearColor Hex(const FString& HexStr);
@@ -269,6 +273,8 @@ private:
 	// Progress
 	void SaveProgress();
 	bool CheckBypass() const;
+	bool CanBypassCurrentPuzzle() const;
+	void BypassCurrentPuzzle();
 
 	// night objective codes
 	void EnsureBinaryCodeArrayInitialized();
