@@ -11,6 +11,7 @@ class UBoxComponent;
 class UPrimitiveComponent;
 class USoundBase;
 class UAudioComponent;
+class USoundAttenuation;
 
 UCLASS()
 class POC_API AJumpscareEnemy : public AActor
@@ -104,6 +105,10 @@ public:
 	/** pitch */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn", meta=(ClampMin="0.0"))
 	float SpawnSoundPitchMultiplier = 1.0f;
+
+	/** attenuation asset used for the one-shot spawn sound */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn")
+	USoundAttenuation* SpawnSoundAttenuationSettings = nullptr;
 
 	/** if > 0, forcibly stop the spawn sound after this many seconds. if <= 0, let it play out naturally */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio|Spawn")

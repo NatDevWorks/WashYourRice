@@ -515,7 +515,18 @@ void UNightFlowSubsystem::UnbindNightCompletion(UElapsedTimeCounter* Counter)
 
 void UNightFlowSubsystem::HandleNightCompleted()
 {
-	CompleteAndAdvanceActiveNight(3.0f);
+	UWorld* World = GetWorld();
+	if (!World || FlowState != ENightFlowState::InNight || ActiveNightNumber <= 0)
+	{
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[NightFlow] Night failed because the timer expired: %d"), ActiveNightNumber);
+
+	if (ABryceCharacter* Player = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+	{
+		Player->TriggerGameOverForReason(EGameOverReason::TimeRanOut);
+	}
 }
 
 void UNightFlowSubsystem::SaveRuntimeProgressCheckpoint(ABryceCharacter* Player)

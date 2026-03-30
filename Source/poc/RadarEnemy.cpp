@@ -51,23 +51,27 @@ void ARadarEnemy::PlaySpawnAudio()
 		return;
 	}
 	
-	SpawnAudioComponent = UGameplayStatics::SpawnSoundAttached(SpawnSound, GetRootComponent());
-	if (SpawnAudioComponent)
-	{
-		SpawnAudioComponent->SetVolumeMultiplier(SpawnSoundVolumeMultiplier);
-		SpawnAudioComponent->SetPitchMultiplier(SpawnSoundPitchMultiplier);
+	SpawnAudioComponent = UGameplayStatics::SpawnSoundAtLocation(
+		this,
+		SpawnSound,
+		GetActorLocation(),
+		GetActorRotation(),
+		SpawnSoundVolumeMultiplier,
+		SpawnSoundPitchMultiplier,
+		0.0f,
+		SpawnSoundAttenuationSettings
+	);
 
-		if (SpawnSoundStopAfterSeconds > 0.f)
-		{
-			SpawnAudioComponent->bAutoDestroy = false;
-			GetWorldTimerManager().SetTimer(
-				SpawnAudioStopTimerHandle,
-				this,
-				&ARadarEnemy::StopSpawnAudio,
-				SpawnSoundStopAfterSeconds,
-				false
-			);
-		}
+	if (SpawnAudioComponent && SpawnSoundStopAfterSeconds > 0.f)
+	{
+		SpawnAudioComponent->bAutoDestroy = false;
+		GetWorldTimerManager().SetTimer(
+			SpawnAudioStopTimerHandle,
+			this,
+			&ARadarEnemy::StopSpawnAudio,
+			SpawnSoundStopAfterSeconds,
+			false
+		);
 	}
 }
 

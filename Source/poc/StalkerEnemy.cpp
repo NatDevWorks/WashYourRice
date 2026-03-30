@@ -55,6 +55,14 @@ void AStalkerEnemy::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (const ABryceCharacter* Bryce = Cast<ABryceCharacter>(PlayerChar))
+	{
+		if (Bryce->IsGodModeEnabled())
+		{
+			return;
+		}
+	}
+
 	ApproachElapsedSeconds += DeltaSeconds;
 	if (MaxApproachDurationSeconds > 0.f && ApproachElapsedSeconds >= MaxApproachDurationSeconds)
 	{
@@ -148,7 +156,13 @@ void AStalkerEnemy::TriggerGameOver()
 
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
-		Bryce->TriggerGameOver();
+		if (Bryce->IsGodModeEnabled())
+		{
+			bTriggered = false;
+			return;
+		}
+
+		Bryce->TriggerGameOverForReason(EGameOverReason::StalkerCaught);
 	}
 
 	Destroy();

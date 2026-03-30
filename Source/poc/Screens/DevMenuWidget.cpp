@@ -75,6 +75,28 @@ bool UDevMenuWidget::Initialize()
 	{
 		Btn_TestStopDrain->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleTestStopDrainClicked);
 	}
+
+	if (Btn_ToggleGodMode)
+	{
+		Btn_ToggleGodMode->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleToggleGodModeClicked);
+	}
+
+	if (Btn_SpawnRadarEnemy)
+	{
+		Btn_SpawnRadarEnemy->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleSpawnRadarEnemyClicked);
+	}
+
+	if (Btn_SpawnJumpscareEnemy)
+	{
+		Btn_SpawnJumpscareEnemy->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleSpawnJumpscareEnemyClicked);
+	}
+
+	if (Btn_SpawnStalkerEnemy)
+	{
+		Btn_SpawnStalkerEnemy->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleSpawnStalkerEnemyClicked);
+	}
+
+	RefreshButtonStates();
 	/*
 	if (Btn_TogglePauseMenu)
 	{
@@ -107,6 +129,15 @@ void UDevMenuWidget::SetStatusText(const FText& InText)
 	if (Txt_Status)
 	{
 		Txt_Status->SetText(InText);
+	}
+}
+
+void UDevMenuWidget::RefreshButtonStates()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		UpdateNoclipButtonText(Bryce->IsDevModeEnabled());
+		UpdateGodModeButtonText(Bryce->IsGodModeEnabled());
 	}
 }
 
@@ -216,6 +247,48 @@ void UDevMenuWidget::HandleTestStopDrainClicked()
 		Bryce->TestStopDrain();
 	}
 }
+
+void UDevMenuWidget::HandleToggleGodModeClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		Bryce->DevToggleGodMode();
+		UpdateGodModeButtonText(Bryce->IsGodModeEnabled());
+		SetStatusText(Bryce->IsGodModeEnabled()
+			? FText::FromString(TEXT("God Mode enabled"))
+			: FText::FromString(TEXT("God Mode disabled")));
+	}
+}
+
+void UDevMenuWidget::HandleSpawnRadarEnemyClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		SetStatusText(Bryce->DevSpawnRadarEnemy()
+			? FText::FromString(TEXT("Spawned Radar enemy"))
+			: FText::FromString(TEXT("Failed to spawn Radar enemy")));
+	}
+}
+
+void UDevMenuWidget::HandleSpawnJumpscareEnemyClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		SetStatusText(Bryce->DevSpawnJumpscareEnemy()
+			? FText::FromString(TEXT("Spawned Jumpscare enemy"))
+			: FText::FromString(TEXT("Failed to spawn Jumpscare enemy")));
+	}
+}
+
+void UDevMenuWidget::HandleSpawnStalkerEnemyClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		SetStatusText(Bryce->DevSpawnStalkerEnemy()
+			? FText::FromString(TEXT("Spawned Stalker enemy"))
+			: FText::FromString(TEXT("Failed to spawn Stalker enemy")));
+	}
+}
 /*
 void UDevMenuWidget::HandleTogglePauseMenuClicked()
 {
@@ -241,5 +314,14 @@ void UDevMenuWidget::UpdateNoclipButtonText(bool bIsNoclipEnabled)
 		Txt_ToggleNoclip->SetText(bIsNoclipEnabled
 			? FText::FromString(TEXT("Reset"))
 			: FText::FromString(TEXT("Noclip")));
+	}
+}
+void UDevMenuWidget::UpdateGodModeButtonText(bool bIsGodModeEnabled)
+{
+	if (Txt_ToggleGodMode)
+	{
+		Txt_ToggleGodMode->SetText(bIsGodModeEnabled
+			? FText::FromString(TEXT("Disable God Mode"))
+			: FText::FromString(TEXT("Enable God Mode")));
 	}
 }

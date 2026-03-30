@@ -53,23 +53,27 @@ void AJumpscareEnemy::PlaySpawnAudio()
 		return;
 	}
 
-	SpawnAudioComponent = UGameplayStatics::SpawnSoundAttached(SpawnSound, GetRootComponent());
-	if (SpawnAudioComponent)
-	{
-		SpawnAudioComponent->SetVolumeMultiplier(SpawnSoundVolumeMultiplier);
-		SpawnAudioComponent->SetPitchMultiplier(SpawnSoundPitchMultiplier);
+	SpawnAudioComponent = UGameplayStatics::SpawnSoundAtLocation(
+		this,
+		SpawnSound,
+		GetActorLocation(),
+		GetActorRotation(),
+		SpawnSoundVolumeMultiplier,
+		SpawnSoundPitchMultiplier,
+		0.0f,
+		SpawnSoundAttenuationSettings
+	);
 
-		if (SpawnSoundStopAfterSeconds > 0.f)
-		{
-			SpawnAudioComponent->bAutoDestroy = false;
-			GetWorldTimerManager().SetTimer(
-				SpawnAudioStopTimerHandle,
-				this,
-				&AJumpscareEnemy::StopSpawnAudio,
-				SpawnSoundStopAfterSeconds,
-				false
-			);
-		}
+	if (SpawnAudioComponent && SpawnSoundStopAfterSeconds > 0.f)
+	{
+		SpawnAudioComponent->bAutoDestroy = false;
+		GetWorldTimerManager().SetTimer(
+			SpawnAudioStopTimerHandle,
+			this,
+			&AJumpscareEnemy::StopSpawnAudio,
+			SpawnSoundStopAfterSeconds,
+			false
+		);
 	}
 }
 
@@ -96,6 +100,14 @@ void AJumpscareEnemy::Tick(float DeltaSeconds)
 	if (!PlayerChar)
 	{
 		return;
+	}
+
+	if (const ABryceCharacter* Bryce = Cast<ABryceCharacter>(PlayerChar))
+	{
+		if (Bryce->IsGodModeEnabled())
+		{
+			return;
+		}
 	}
 
 	ApproachElapsedSeconds += DeltaSeconds;
@@ -189,6 +201,12 @@ void AJumpscareEnemy::TriggerJumpscare()
 
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
+		if (Bryce->IsGodModeEnabled())
+		{
+			bTriggered = false;
+			return;
+		}
+
 		const float MaxSanity = FMath::Max(0.0f, Bryce->GetMaxSanity());
 		const float SanityDrain = FMath::Max(0.0f, JumpscareSanityDrainFraction) * MaxSanity;
 		Bryce->ApplySanityDelta(-SanityDrain);
