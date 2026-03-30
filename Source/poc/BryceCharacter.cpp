@@ -1177,7 +1177,7 @@ void ABryceCharacter::CloseInventoryApp(APlayerController* PC)
     {
         PC->SetPause(false);
 
-        PC->bShowMouseCursor = (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen);
+        PC->bShowMouseCursor = (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen || bIsGameOver);
 
         if (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen)
         {
@@ -1729,7 +1729,7 @@ void ABryceCharacter::ForceCloseNonPausedUIForEnemyAttack(bool bCloseRadarUIIfOp
     if (PC)
     {
         const bool WantCursor =
-            bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen || bIsPauseMenuOpen;
+            bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen || bIsPauseMenuOpen || bIsGameOver;
 
         PC->bShowMouseCursor = WantCursor;
 
@@ -1910,7 +1910,7 @@ void ABryceCharacter::Tick(float DT)
 
                 if (APlayerController* PC = Cast<APlayerController>(GetController()))
                 {
-                    PC->bShowMouseCursor = (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen);
+                    PC->bShowMouseCursor = (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen || bIsGameOver);
                     PC->SetInputMode(FInputModeGameOnly());
                 }
 
@@ -1934,7 +1934,7 @@ void ABryceCharacter::Tick(float DT)
 
             if (APlayerController* PC = Cast<APlayerController>(GetController()))
             {
-                PC->bShowMouseCursor = (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen);
+                PC->bShowMouseCursor = (bIsPhoneOpen || ComputerUI.IsOpen() || bIsRadarOpen || bIsInventoryOpen || bIsGameOver);
                 PC->SetInputMode(FInputModeGameOnly());
             }
 
@@ -3033,16 +3033,21 @@ void ABryceCharacter::EndGameAndShowGameOver()
     }
 
     GameOverWidgetInstance->SetGameOverText(FinalTitle, FinalMessage);
+	GameOverWidgetInstance->SetIsFocusable(true);
     GameOverWidgetInstance->AddToViewport(600);
 
     UGameplayStatics::SetGamePaused(GetWorld(), true);
 
     PC->bShowMouseCursor = true;
+	PC->bEnableClickEvents = true;
+	PC->bEnableMouseOverEvents = true;
 
-    FInputModeUIOnly Mode;
-    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-    Mode.SetWidgetToFocus(GameOverWidgetInstance->TakeWidget());
-    PC->SetInputMode(Mode);
+    FInputModeGameAndUI Mode;
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetWidgetToFocus(GameOverWidgetInstance->TakeWidget());
+	PC->SetInputMode(Mode);
+	GameOverWidgetInstance->SetKeyboardFocus();
 }
 
 
