@@ -15,8 +15,24 @@
 #include "TimerManager.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
+#include "Misc/PackageName.h"
 
 const FString UNightFlowSubsystem::SaveSlot = TEXT("WYR_SaveSlot0");
+
+namespace
+{
+	bool DoesNightMapPackageExist(const FName MapName)
+	{
+		if (MapName.IsNone())
+		{
+			return false;
+		}
+
+		const FString ShortName = MapName.ToString();
+		FString UnusedFilename;
+		return FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Maps/%s"), *ShortName), &UnusedFilename);
+	}
+}
 
 bool UNightFlowSubsystem::HasBlockingEnemyThreat() const
 {
@@ -864,6 +880,20 @@ FName UNightFlowSubsystem::ResolveNightMapName(int32 NightNumber) const
 	{
 		if (Entry.NightNumber == NightNumber)
 		{
+			if (NightNumber == 3)
+			{
+				const FName PreferredNight3Map = TEXT("Night3");
+				const FName LegacyNight3Map = TEXT("Night3Map");
+				if (DoesNightMapPackageExist(PreferredNight3Map))
+				{
+					return PreferredNight3Map;
+				}
+				if (DoesNightMapPackageExist(LegacyNight3Map))
+				{
+					return LegacyNight3Map;
+				}
+			}
+
 			if (!Entry.MapName.IsNone())
 			{
 				return Entry.MapName;
@@ -892,6 +922,10 @@ int32 UNightFlowSubsystem::ResolveNightNumberFromMap(const FString& MapName) con
 		{
 			return Entry.NightNumber;
 		}
+		if (Entry.NightNumber == 3 && (MapName == TEXT("Night3") || MapName == TEXT("Night3Map")))
+		{
+			return 3;
+		}
 	}
 	return 0;
 }
@@ -915,7 +949,7 @@ void UNightFlowSubsystem::EnsureDefaultNightEntries()
 		FNightScenarioEntry Night3Entry;
 		Night3Entry.NightNumber = 3;
 		Night3Entry.ScenarioClass = UNight3Scenario::StaticClass();
-		Night3Entry.MapName = TEXT("Night3Map");
+		Night3Entry.MapName = TEXT("Night3");
 		ImplementedNights.Add(Night3Entry);
 		return;
 	}
@@ -944,7 +978,7 @@ void UNightFlowSubsystem::EnsureDefaultNightEntries()
 		}
 		if (Entry.NightNumber == 3 && Entry.MapName.IsNone())
 		{
-			Entry.MapName = TEXT("Night3Map");
+			Entry.MapName = TEXT("Night3");
 		}
 	}
 }

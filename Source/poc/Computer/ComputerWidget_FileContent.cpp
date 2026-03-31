@@ -15,6 +15,8 @@
 #include "Components/Image.h"
 #include "Components/Border.h"
 #include "Components/UniformGridSlot.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Styling/CoreStyle.h"
 
 /* sum.cpp layout */
@@ -627,6 +629,129 @@ void UComputerWidget::BuildNight2Wordle(UVerticalBox* CodeVBox, bool bCompleted)
     }
 }
 
+void UComputerWidget::BuildNight3Circuit(UVerticalBox* CodeVBox, bool bCompleted)
+{
+    if (FileTitleText)
+    {
+        FileTitleText->SetText(FText::FromString(TEXT("circuit.exe")));
+    }
+
+    Night3CircuitStatusText = nullptr;
+    Night3CircuitGrid = nullptr;
+    Night3CircuitButtons.Empty();
+    Night3CircuitBorders.Empty();
+    Night3CircuitTexts.Empty();
+
+    UTextBlock* Intro = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    Intro->SetText(FText::FromString(TEXT("Route electricity from the orange IN panel to the green OUT panel. Only 3 panels can be rotated, and they do not all affect the route in the same way. Click the blue panels to turn them until the circuit closes.")));
+    Intro->SetAutoWrapText(true);
+    {
+        FSlateFontInfo IntroFont = Intro->GetFont();
+        IntroFont.Size = 22;
+        Intro->SetFont(IntroFont);
+    }
+    Intro->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    {
+        UVerticalBoxSlot* IntroSlot = CodeVBox->AddChildToVerticalBox(Intro);
+        IntroSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));
+    }
+
+    Night3CircuitStatusText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Night3CircuitStatusText"));
+    Night3CircuitStatusText->SetAutoWrapText(true);
+    {
+        FSlateFontInfo StatusFont = Night3CircuitStatusText->GetFont();
+        StatusFont.Size = 20;
+        Night3CircuitStatusText->SetFont(StatusFont);
+    }
+    Night3CircuitStatusText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    {
+        UVerticalBoxSlot* StatusSlot = CodeVBox->AddChildToVerticalBox(Night3CircuitStatusText);
+        StatusSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));
+    }
+
+    USizeBox* BoardWrapper = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("Night3CircuitBoardWrapper"));
+    BoardWrapper->SetWidthOverride(460.f);
+    BoardWrapper->SetHeightOverride(460.f);
+    {
+        UVerticalBoxSlot* BoardSlot = CodeVBox->AddChildToVerticalBox(BoardWrapper);
+        BoardSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));
+        BoardSlot->SetHorizontalAlignment(HAlign_Center);
+    }
+
+    UBorder* BoardBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Night3CircuitBoardBorder"));
+    BoardBorder->SetBrushColor(FLinearColor(0.12f, 0.14f, 0.17f, 0.95f));
+    BoardBorder->SetPadding(FMargin(10.f));
+    BoardWrapper->AddChild(BoardBorder);
+
+    Night3CircuitGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("Night3CircuitGrid"));
+    BoardBorder->SetContent(Night3CircuitGrid);
+
+    Night3CircuitButtons.SetNum(16);
+    Night3CircuitBorders.SetNum(16);
+    Night3CircuitTexts.SetNum(16);
+
+    for (int32 Index = 0; Index < 16; ++Index)
+    {
+        const int32 Row = Index / 4;
+        const int32 Col = Index % 4;
+
+        USizeBox* TileSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("Night3CircuitTileSize_%d"), Index));
+        TileSize->SetWidthOverride(100.f);
+        TileSize->SetHeightOverride(100.f);
+
+        UButton* TileButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), *FString::Printf(TEXT("Night3CircuitTileButton_%d"), Index));
+        TileButton->SetBackgroundColor(FLinearColor::Transparent);
+        switch (Index)
+        {
+        case 1: TileButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3CircuitTile1); break;
+        case 9: TileButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3CircuitTile9); break;
+        case 11: TileButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3CircuitTile11); break;
+        default: break;
+        }
+
+        UBorder* TileBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("Night3CircuitTileBorder_%d"), Index));
+        TileBorder->SetPadding(FMargin(0.f));
+
+        UTextBlock* TileText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), *FString::Printf(TEXT("Night3CircuitTileText_%d"), Index));
+        TileText->SetJustification(ETextJustify::Center);
+        {
+            FSlateFontInfo TileFont = FCoreStyle::GetDefaultFontStyle("Regular", 54);
+            TileText->SetFont(TileFont);
+        }
+        TileText->SetColorAndOpacity(FLinearColor(0.20f, 0.20f, 0.20f, 1.f));
+        TileBorder->SetContent(TileText);
+        TileButton->AddChild(TileBorder);
+        TileSize->AddChild(TileButton);
+
+        if (UUniformGridSlot* TileSlot = Night3CircuitGrid->AddChildToUniformGrid(TileSize, Row, Col))
+        {
+            TileSlot->SetHorizontalAlignment(HAlign_Fill);
+            TileSlot->SetVerticalAlignment(VAlign_Fill);
+        }
+
+        Night3CircuitButtons[Index] = TileButton;
+        Night3CircuitBorders[Index] = TileBorder;
+        Night3CircuitTexts[Index] = TileText;
+    }
+
+    UTextBlock* Legend = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    Legend->SetText(FText::FromString(TEXT("Blue panels rotate   |   Gold panels are carrying power   |   Orange = input   |   Green = goal")));
+    Legend->SetAutoWrapText(true);
+    {
+        FSlateFontInfo LegendFont = Legend->GetFont();
+        LegendFont.Size = 18;
+        Legend->SetFont(LegendFont);
+    }
+    Legend->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    {
+        UVerticalBoxSlot* LegendSlot = CodeVBox->AddChildToVerticalBox(Legend);
+        LegendSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
+    }
+
+    EnsureNight3CircuitStateInitialized();
+    RefreshNight3CircuitBoard();
+}
+
 /* helloworld.py layout (tutorial only) */
 void UComputerWidget::BuildHelloWorldPy(UVerticalBox* CodeVBox, bool bCompleted)
 {
@@ -658,6 +783,211 @@ void UComputerWidget::BuildHelloWorldPy(UVerticalBox* CodeVBox, bool bCompleted)
     HintText->SetFont(HintFont);
     HintText->SetColorAndOpacity(FLinearColor(0.9f, 0.9f, 0.5f, 1.f));
     CodeVBox->AddChildToVerticalBox(HintText);
+}
+
+void UComputerWidget::BuildNight3Cube(UVerticalBox* CodeVBox, bool bCompleted)
+{
+    if (FileTitleText)
+    {
+        FileTitleText->SetText(FText::FromString(TEXT("cube.exe")));
+    }
+
+    Night3CubeStatusText = nullptr;
+    Night3CubePieceLayers.Empty();
+    Night3CubeRotateButtons.Empty();
+    Night3CubeRotateButtonTexts.Empty();
+
+    auto AddBoardLine = [this](UCanvasPanel* Parent, const FVector2D& Center, const FVector2D& Size, float Angle, const FLinearColor& Color)
+    {
+        UBorder* Line = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+        Line->SetBrushColor(Color);
+        if (UCanvasPanelSlot* LineSlot = Parent->AddChildToCanvas(Line))
+        {
+            LineSlot->SetAutoSize(false);
+            LineSlot->SetSize(Size);
+            LineSlot->SetPosition(FVector2D(Center.X - Size.X * 0.5f, Center.Y - Size.Y * 0.5f));
+        }
+        Line->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+        Line->SetRenderTransformAngle(Angle);
+    };
+
+    UTextBlock* Intro = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    Intro->SetText(FText::FromString(TEXT("Rotate each piece until the colored edges fit the gray cube outline.")));
+    Intro->SetAutoWrapText(true);
+    {
+        FSlateFontInfo IntroFont = Intro->GetFont();
+        IntroFont.Size = 22;
+        Intro->SetFont(IntroFont);
+    }
+    Intro->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    if (UVerticalBoxSlot* IntroSlot = CodeVBox->AddChildToVerticalBox(Intro))
+    {
+        IntroSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));
+    }
+
+    USizeBox* BoardWrapper = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("Night3CubeBoardWrapper"));
+    BoardWrapper->SetWidthOverride(560.f);
+    BoardWrapper->SetHeightOverride(420.f);
+    if (UVerticalBoxSlot* BoardSlot = CodeVBox->AddChildToVerticalBox(BoardWrapper))
+    {
+        BoardSlot->SetHorizontalAlignment(HAlign_Center);
+        BoardSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 16.f));
+    }
+
+    UBorder* BoardBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Night3CubeBoardBorder"));
+    BoardBorder->SetBrushColor(FLinearColor(0.16f, 0.20f, 0.27f, 1.f));
+    BoardBorder->SetPadding(FMargin(18.f));
+    BoardWrapper->AddChild(BoardBorder);
+
+    UCanvasPanel* BoardCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Night3CubeBoardCanvas"));
+    BoardBorder->SetContent(BoardCanvas);
+
+    const FLinearColor GhostColor(0.58f, 0.60f, 0.67f, 0.55f);
+    const float Thick = 12.f;
+    auto AddGhost = [&](const FVector2D& A, const FVector2D& B)
+    {
+        const FVector2D Delta = B - A;
+        const float Length = Delta.Size();
+        const FVector2D Center = (A + B) * 0.5f;
+        const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Delta.Y, Delta.X));
+        AddBoardLine(BoardCanvas, Center, FVector2D(Length, Thick), Angle, GhostColor);
+    };
+
+    const FVector2D FTL(250.f, 120.f);
+    const FVector2D FTR(370.f, 120.f);
+    const FVector2D FBR(370.f, 240.f);
+    const FVector2D FBL(250.f, 240.f);
+    const FVector2D BTL(190.f, 80.f);
+    const FVector2D BTR(310.f, 80.f);
+    const FVector2D BBR(310.f, 200.f);
+    const FVector2D BBL(190.f, 200.f);
+
+    AddGhost(BTL, BTR);
+    AddGhost(BTR, BBR);
+    AddGhost(BBR, BBL);
+    AddGhost(BBL, BTL);
+    AddGhost(FTL, FTR);
+    AddGhost(FTR, FBR);
+    AddGhost(FBR, FBL);
+    AddGhost(FBL, FTL);
+    AddGhost(BTL, FTL);
+    AddGhost(BTR, FTR);
+    AddGhost(BBR, FBR);
+    AddGhost(BBL, FBL);
+
+    struct FCubePieceSegment
+    {
+        FVector2D A;
+        FVector2D B;
+    };
+
+    const TArray<TArray<FCubePieceSegment>> PieceSegments =
+    {
+        { { FTL, FTR }, { FTL, FBL }, { BBL, BBR } },
+        { { FBL, FBR }, { BTL, BTR }, { BTR, FTR } },
+        { { FTR, FBR }, { BTL, BBL }, { BBL, FBL } },
+        { { BTR, BBR }, { BTL, FTL }, { BBR, FBR } }
+    };
+
+    const FLinearColor PieceColors[4] =
+    {
+        FLinearColor(0.98f, 0.62f, 0.75f, 0.96f),
+        FLinearColor(0.57f, 0.87f, 0.95f, 0.96f),
+        FLinearColor(0.98f, 0.88f, 0.53f, 0.96f),
+        FLinearColor(0.73f, 0.94f, 0.73f, 0.96f)
+    };
+
+    for (int32 PieceIndex = 0; PieceIndex < PieceSegments.Num(); ++PieceIndex)
+    {
+        UCanvasPanel* PieceLayer = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), *FString::Printf(TEXT("Night3CubePieceLayer_%d"), PieceIndex));
+        PieceLayer->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+        if (UCanvasPanelSlot* PieceSlot = BoardCanvas->AddChildToCanvas(PieceLayer))
+        {
+            PieceSlot->SetAutoSize(false);
+            PieceSlot->SetPosition(FVector2D(0.f, 0.f));
+            PieceSlot->SetSize(FVector2D(524.f, 384.f));
+        }
+
+        for (const FCubePieceSegment& Segment : PieceSegments[PieceIndex])
+        {
+            const FVector2D Delta = Segment.B - Segment.A;
+            const float Length = Delta.Size();
+            const FVector2D Center = (Segment.A + Segment.B) * 0.5f;
+            const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Delta.Y, Delta.X));
+            AddBoardLine(PieceLayer, Center, FVector2D(Length, 14.f), Angle, PieceColors[PieceIndex]);
+        }
+
+        Night3CubePieceLayers.Add(PieceLayer);
+    }
+
+    UHorizontalBox* ButtonRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Night3CubeButtonRow"));
+    if (UVerticalBoxSlot* ButtonRowSlot = CodeVBox->AddChildToVerticalBox(ButtonRow))
+    {
+        ButtonRowSlot->SetHorizontalAlignment(HAlign_Fill);
+        ButtonRowSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
+    }
+
+    for (int32 PieceIndex = 0; PieceIndex < 4; ++PieceIndex)
+    {
+        UButton* RotateButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), *FString::Printf(TEXT("Night3CubeRotateButton_%d"), PieceIndex));
+        RotateButton->SetBackgroundColor(PieceColors[PieceIndex]);
+        UTextBlock* RotateText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), *FString::Printf(TEXT("Night3CubeRotateText_%d"), PieceIndex));
+        RotateText->SetJustification(ETextJustify::Center);
+        {
+            FSlateFontInfo RotateFont = RotateText->GetFont();
+            RotateFont.Size = 18;
+            RotateText->SetFont(RotateFont);
+        }
+        RotateText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+        RotateButton->AddChild(RotateText);
+
+        switch (PieceIndex)
+        {
+        case 0: RotateButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3CubePiece0); break;
+        case 1: RotateButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3CubePiece1); break;
+        case 2: RotateButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3CubePiece2); break;
+        default: RotateButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3CubePiece3); break;
+        }
+
+        if (UHorizontalBoxSlot* RotateSlot = ButtonRow->AddChildToHorizontalBox(RotateButton))
+        {
+            RotateSlot->SetPadding(FMargin(PieceIndex == 0 ? 0.f : 8.f, 0.f, 0.f, 0.f));
+            RotateSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        }
+
+        Night3CubeRotateButtons.Add(RotateButton);
+        Night3CubeRotateButtonTexts.Add(RotateText);
+    }
+
+    Night3CubeStatusText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Night3CubeStatusText"));
+    Night3CubeStatusText->SetAutoWrapText(true);
+    {
+        FSlateFontInfo StatusFont = Night3CubeStatusText->GetFont();
+        StatusFont.Size = 20;
+        Night3CubeStatusText->SetFont(StatusFont);
+    }
+    Night3CubeStatusText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    if (UVerticalBoxSlot* StatusSlot = CodeVBox->AddChildToVerticalBox(Night3CubeStatusText))
+    {
+        StatusSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+    }
+
+    UTextBlock* Hint = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    Hint->SetText(FText::FromString(TEXT("Gray lines = target cube. Colored lines = puzzle pieces. Click a piece button to rotate that piece 90 degrees.")));
+    Hint->SetAutoWrapText(true);
+    {
+        FSlateFontInfo HintFont = Hint->GetFont();
+        HintFont.Size = 18;
+        Hint->SetFont(HintFont);
+    }
+    Hint->SetColorAndOpacity(FLinearColor(0.15f, 0.15f, 0.15f, 1.f));
+    if (UVerticalBoxSlot* HintSlot = CodeVBox->AddChildToVerticalBox(Hint))
+    {
+        HintSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));
+    }
+
+    EnsureNight3CubeStateInitialized();
+    RefreshNight3CubeBoard();
 }
 
 /* fib.cpp layout */
@@ -704,6 +1034,281 @@ void UComputerWidget::BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted)
     AddCodeLine(CodeVBox, TEXT("\tcout << fib(n);"));
     AddCodeLine(CodeVBox, TEXT("\treturn 0;"));
     AddCodeLine(CodeVBox, TEXT("}"));
+}
+
+
+void UComputerWidget::BuildNight3FinalRiddle(UVerticalBox* CodeVBox, bool bCompleted)
+{
+    if (FileTitleText)
+    {
+        FileTitleText->SetText(FText::FromString(TEXT("final.txt")));
+    }
+
+    UTextBlock* Intro = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    Intro->SetText(FText::FromString(TEXT("A final note is waiting at the end of the night. Answer it to reveal the last fragment.")));
+    Intro->SetAutoWrapText(true);
+    {
+        FSlateFontInfo IntroFont = Intro->GetFont();
+        IntroFont.Size = 22;
+        Intro->SetFont(IntroFont);
+    }
+    Intro->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    if (UVerticalBoxSlot* IntroSlot = CodeVBox->AddChildToVerticalBox(Intro))
+    {
+        IntroSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
+    }
+
+    UBorder* PromptBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Night3FinalRiddleBorder"));
+    PromptBorder->SetBrushColor(FLinearColor(0.94f, 0.94f, 0.98f, 1.f));
+    PromptBorder->SetPadding(FMargin(20.f));
+    if (UVerticalBoxSlot* BorderSlot = CodeVBox->AddChildToVerticalBox(PromptBorder))
+    {
+        BorderSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
+    }
+
+    UTextBlock* RiddleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Night3FinalRiddleText"));
+    RiddleText->SetText(FText::FromString(TEXT("\"What must you always wash?\"")));
+    RiddleText->SetAutoWrapText(true);
+    RiddleText->SetJustification(ETextJustify::Center);
+    {
+        FSlateFontInfo RiddleFont = RiddleText->GetFont();
+        RiddleFont.Size = 30;
+        RiddleFont.TypefaceFontName = FName(TEXT("Bold"));
+        RiddleText->SetFont(RiddleFont);
+    }
+    RiddleText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    PromptBorder->SetContent(RiddleText);
+
+    UHorizontalBox* AnswerLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Night3FinalRiddleAnswerLine"));
+    if (UVerticalBoxSlot* AnswerLineSlot = CodeVBox->AddChildToVerticalBox(AnswerLine))
+    {
+        AnswerLineSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+    }
+
+    AddCodeSegment(AnswerLine, TEXT("Answer: "));
+    if (bCompleted)
+    {
+        AddCorrectAnswerSegment(AnswerLine, TEXT("your rice"));
+    }
+    else
+    {
+        UEditableTextBox* AnswerBox = AddAnswerBox(AnswerLine);
+        if (AnswerBox)
+        {
+            AnswerBox->SetHintText(FText::FromString(TEXT("Type your answer here")));
+        }
+        AnswerBoxes.Add(AnswerBox);
+    }
+
+    UTextBlock* Hint = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    Hint->SetText(FText::FromString(TEXT("Think about why you are here.")));
+    Hint->SetAutoWrapText(true);
+    {
+        FSlateFontInfo HintFont = Hint->GetFont();
+        HintFont.Size = 18;
+        Hint->SetFont(HintFont);
+    }
+    Hint->SetColorAndOpacity(FLinearColor(0.18f, 0.18f, 0.18f, 1.f));
+    if (UVerticalBoxSlot* HintSlot = CodeVBox->AddChildToVerticalBox(Hint))
+    {
+        HintSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));
+    }
+}
+
+void UComputerWidget::BuildNight3Frogger(UVerticalBox* CodeVBox, bool bCompleted)
+{
+    if (FileTitleText)
+    {
+        FileTitleText->SetText(FText::FromString(TEXT("frogger.exe")));
+    }
+
+    UTextBlock* Intro = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    Intro->SetText(FText::FromString(TEXT("Cross the traffic, ride the logs, and hop into any top goal without getting crushed or falling in.")));
+    Intro->SetAutoWrapText(true);
+    {
+        FSlateFontInfo IntroFont = Intro->GetFont();
+        IntroFont.Size = 22;
+        Intro->SetFont(IntroFont);
+    }
+    Intro->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    {
+        UVerticalBoxSlot* IntroSlot = CodeVBox->AddChildToVerticalBox(Intro);
+        IntroSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));
+    }
+
+    Night3FroggerStatusText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Night3FroggerStatusText"));
+    Night3FroggerStatusText->SetAutoWrapText(true);
+    {
+        FSlateFontInfo StatusFont = Night3FroggerStatusText->GetFont();
+        StatusFont.Size = 20;
+        Night3FroggerStatusText->SetFont(StatusFont);
+    }
+    Night3FroggerStatusText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    {
+        UVerticalBoxSlot* StatusSlot = CodeVBox->AddChildToVerticalBox(Night3FroggerStatusText);
+        StatusSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));
+    }
+
+    UBorder* RenderBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Night3FroggerRenderBorder"));
+    RenderBorder->SetBrushColor(FLinearColor(0.92f, 0.95f, 0.99f, 1.f));
+    RenderBorder->SetPadding(FMargin(16.f));
+    {
+        UVerticalBoxSlot* BorderSlot = CodeVBox->AddChildToVerticalBox(RenderBorder);
+        BorderSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
+    }
+
+    Night3FroggerRenderText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Night3FroggerRenderText"));
+    Night3FroggerRenderText->SetAutoWrapText(false);
+    Night3FroggerRenderText->SetLineHeightPercentage(0.95f);
+    Night3FroggerRenderText->SetJustification(ETextJustify::Left);
+    Night3FroggerRenderText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    Night3FroggerRenderText->SetFont(FCoreStyle::GetDefaultFontStyle("Mono", 18));
+    RenderBorder->SetContent(Night3FroggerRenderText);
+
+    UTextBlock* Legend = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    Legend->SetText(FText::FromString(TEXT("@ = frog   X = car   = = log   ~ = water   U = goal")));
+    Legend->SetAutoWrapText(true);
+    {
+        FSlateFontInfo LegendFont = Legend->GetFont();
+        LegendFont.Size = 18;
+        Legend->SetFont(LegendFont);
+    }
+    Legend->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    {
+        UVerticalBoxSlot* LegendSlot = CodeVBox->AddChildToVerticalBox(Legend);
+        LegendSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
+    }
+
+    EnsureNight3FroggerStateInitialized();
+    RefreshNight3FroggerText();
+
+    if (!bCompleted)
+    {
+        SetKeyboardFocus();
+    }
+}
+
+
+void UComputerWidget::BuildNight3Asteroids(UVerticalBox* CodeVBox, bool bCompleted)
+{
+    if (FileTitleText)
+    {
+        FileTitleText->SetText(FText::FromString(TEXT("asteroids.exe")));
+    }
+
+    Night3AsteroidsStatusText = nullptr;
+    Night3AsteroidsCanvas = nullptr;
+    Night3AsteroidButtons.Empty();
+    Night3AsteroidTexts.Empty();
+
+    UTextBlock* Intro = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    Intro->SetText(FText::FromString(TEXT("Click the flying asteroids before they drift off-screen. Destroy 10 to clear the field.")));
+    Intro->SetAutoWrapText(true);
+    {
+        FSlateFontInfo IntroFont = Intro->GetFont();
+        IntroFont.Size = 22;
+        Intro->SetFont(IntroFont);
+    }
+    Intro->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    if (UVerticalBoxSlot* IntroSlot = CodeVBox->AddChildToVerticalBox(Intro))
+    {
+        IntroSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));
+    }
+
+    Night3AsteroidsStatusText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Night3AsteroidsStatusText"));
+    Night3AsteroidsStatusText->SetAutoWrapText(true);
+    {
+        FSlateFontInfo StatusFont = Night3AsteroidsStatusText->GetFont();
+        StatusFont.Size = 20;
+        Night3AsteroidsStatusText->SetFont(StatusFont);
+    }
+    Night3AsteroidsStatusText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+    if (UVerticalBoxSlot* StatusSlot = CodeVBox->AddChildToVerticalBox(Night3AsteroidsStatusText))
+    {
+        StatusSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
+    }
+
+    USizeBox* BoardWrapper = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("Night3AsteroidsBoardWrapper"));
+    BoardWrapper->SetWidthOverride(560.f);
+    BoardWrapper->SetHeightOverride(340.f);
+    if (UVerticalBoxSlot* BoardSlot = CodeVBox->AddChildToVerticalBox(BoardWrapper))
+    {
+        BoardSlot->SetHorizontalAlignment(HAlign_Center);
+        BoardSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));
+    }
+
+    UBorder* BoardBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Night3AsteroidsBoardBorder"));
+    BoardBorder->SetBrushColor(FLinearColor(0.10f, 0.13f, 0.18f, 1.f));
+    BoardBorder->SetPadding(FMargin(8.f));
+    BoardWrapper->AddChild(BoardBorder);
+
+    Night3AsteroidsCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Night3AsteroidsCanvas"));
+    BoardBorder->SetContent(Night3AsteroidsCanvas);
+
+    UTextBlock* BackgroundText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Night3AsteroidsBackgroundText"));
+    BackgroundText->SetText(FText::FromString(TEXT("★      ·      ★      ·      ★      ·      ★\n    ·      ★      ·      ★      ·      ★\n★      ·      ★      ·      ★      ·      ★")));
+    BackgroundText->SetColorAndOpacity(FLinearColor(0.75f, 0.83f, 0.95f, 0.28f));
+    BackgroundText->SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 18));
+    if (UCanvasPanelSlot* BackgroundSlot = Night3AsteroidsCanvas->AddChildToCanvas(BackgroundText))
+    {
+        BackgroundSlot->SetAutoSize(true);
+        BackgroundSlot->SetPosition(FVector2D(28.f, 24.f));
+    }
+
+    for (int32 Index = 0; Index < 6; ++Index)
+    {
+        UButton* AsteroidButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), *FString::Printf(TEXT("Night3AsteroidButton_%d"), Index));
+        AsteroidButton->SetBackgroundColor(FLinearColor(0.44f, 0.31f, 0.18f, 0.96f));
+        AsteroidButton->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+
+        UTextBlock* AsteroidText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), *FString::Printf(TEXT("Night3AsteroidText_%d"), Index));
+        AsteroidText->SetText(FText::FromString(TEXT("✦")));
+        AsteroidText->SetJustification(ETextJustify::Center);
+        {
+            FSlateFontInfo AsteroidFont = AsteroidText->GetFont();
+            AsteroidFont.Size = 22;
+            AsteroidText->SetFont(AsteroidFont);
+        }
+        AsteroidText->SetColorAndOpacity(FLinearColor(1.0f, 0.89f, 0.66f, 1.f));
+        AsteroidButton->AddChild(AsteroidText);
+
+        switch (Index)
+        {
+        case 0: AsteroidButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3Asteroid0); break;
+        case 1: AsteroidButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3Asteroid1); break;
+        case 2: AsteroidButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3Asteroid2); break;
+        case 3: AsteroidButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3Asteroid3); break;
+        case 4: AsteroidButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3Asteroid4); break;
+        default: AsteroidButton->OnClicked.AddDynamic(this, &UComputerWidget::OnNight3Asteroid5); break;
+        }
+
+        if (UCanvasPanelSlot* AsteroidSlot = Night3AsteroidsCanvas->AddChildToCanvas(AsteroidButton))
+        {
+            AsteroidSlot->SetAutoSize(false);
+            AsteroidSlot->SetSize(FVector2D(42.f, 42.f));
+            AsteroidSlot->SetPosition(FVector2D(640.f + Index * 52.f, 48.f + Index * 38.f));
+        }
+
+        Night3AsteroidButtons.Add(AsteroidButton);
+        Night3AsteroidTexts.Add(AsteroidText);
+    }
+
+    UTextBlock* Hint = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+    Hint->SetText(FText::FromString(TEXT("Click the asteroids directly. They will keep coming until you destroy 10.")));
+    Hint->SetAutoWrapText(true);
+    {
+        FSlateFontInfo HintFont = Hint->GetFont();
+        HintFont.Size = 18;
+        Hint->SetFont(HintFont);
+    }
+    Hint->SetColorAndOpacity(FLinearColor(0.10f, 0.10f, 0.10f, 1.f));
+    if (UVerticalBoxSlot* HintSlot = CodeVBox->AddChildToVerticalBox(Hint))
+    {
+        HintSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
+    }
+
+    EnsureNight3AsteroidsStateInitialized();
+    RefreshNight3AsteroidsBoard();
 }
 
 /* Seventeen.c layout - hangman variant: seventeen in binary (10001), one answer box per digit */
