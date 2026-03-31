@@ -104,6 +104,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Flow")
 	void CompleteActiveNightFromObjective();
 
+	UFUNCTION(BlueprintCallable, Category="Flow")
+	bool BeginEndingCutsceneFlow(FName EndingMapName);
+
 	void SaveRuntimeProgressCheckpoint(ABryceCharacter* Player = nullptr);
 
 	bool HasBlockingEnemyThreat() const;

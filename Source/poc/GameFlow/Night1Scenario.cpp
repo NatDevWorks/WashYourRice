@@ -465,7 +465,8 @@ void UNight1Scenario::SpawnRadarEnemy()
 
 	for (int32 Attempt = 0; Attempt < MaxAttempts; ++Attempt)
 	{
-		const FVector Dir = FMath::VRand();
+		const float AngleRadians = FMath::FRandRange(0.0f, 2.0f * PI);
+		const FVector Dir(FMath::Cos(AngleRadians), FMath::Sin(AngleRadians), 0.0f);
 		const float Dist = FMath::FRandRange(FMath::Max(0.f, MinDist), FMath::Max(MinDist, MaxDist));
 		const FVector Candidate = Origin + Dir * Dist;
 

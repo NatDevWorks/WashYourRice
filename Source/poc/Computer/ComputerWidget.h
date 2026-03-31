@@ -152,6 +152,7 @@ private:
 	// Tutorial reward gating for sum.cpp (tutorial reward is Cable)
 	bool bTutorialCircuitRewardGranted = false;
 	bool bNight2WoodenBoardsRewardGranted = false;
+	bool bNight3RiceBowlRewardGranted = false;
 	bool bIsTutorialMode = false;
     void BuildHomeScreen();
     void BuildEditorScreen();
@@ -323,6 +324,8 @@ private:
 	void UpdateNightObjectiveFeedback(const FString& Msg, const FLinearColor& Color);
 	void ShowNightObjectiveCompletionBanner(const FString& Msg);
 	void HideNightObjectiveCompletionBanner();
+	void RefreshNightObjectiveUIState();
+	bool GrantNight3RiceBowlReward();
 	void CompleteNightFromComputerObjective();
 
 	FVector2D LastViewportSize = FVector2D::ZeroVector;
