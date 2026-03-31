@@ -90,6 +90,16 @@ const int32 Night3FroggerLaneCounts[Night3FroggerLaneCount] = { 2, 3, 2, 3, 2, 3
 const float Night3FroggerLaneInitialOffsets[Night3FroggerLaneCount] = { 1.0f, 9.0f, 4.5f, 2.0f, 11.0f, 6.0f };
 const TCHAR Night3FroggerLaneChars[Night3FroggerLaneCount] = { '=', '=', '=', 'X', 'X', 'X' };
 
+TCHAR GetNight3FroggerLaneChar(const int32 LaneIndex, const int32 Segment, const int32 SegmentCount)
+{
+	if (LaneIndex >= 0 && LaneIndex < 3)
+	{
+		return (Segment == 0 || Segment == SegmentCount - 1) ? TEXT('0') : TEXT('=');
+	}
+
+	return Night3FroggerLaneChars[LaneIndex];
+}
+
 constexpr int32 Night3AsteroidCount = 6;
 constexpr int32 Night3AsteroidTargetDestroyed = 10;
 constexpr float Night3AsteroidBoardWidth = 560.0f;
@@ -167,15 +177,15 @@ FString GetNight3CircuitGlyph(const ENight3CircuitPieceKind Kind, const int32 Ro
 {
 	if (Kind == ENight3CircuitPieceKind::Straight)
 	{
-		return (Rotation % 2 == 0) ? TEXT("│") : TEXT("─");
+		return (Rotation % 2 == 0) ? TEXT("║") : TEXT("═");
 	}
 
 	switch ((Rotation % 4 + 4) % 4)
 	{
-	case 0: return TEXT("└");
-	case 1: return TEXT("┌");
-	case 2: return TEXT("┐");
-	default: return TEXT("┘");
+	case 0: return TEXT("╚");
+	case 1: return TEXT("╔");
+	case 2: return TEXT("╗");
+	default: return TEXT("╝");
 	}
 }
 
@@ -374,7 +384,7 @@ void DrawNight3FroggerLaneObjects(FString& RowText, const int32 LaneIndex, const
 			const int32 DrawX = 1 + ((StartCell + Segment) % TrackWidth);
 			if (RowText.IsValidIndex(DrawX))
 			{
-				RowText[DrawX] = Night3FroggerLaneChars[LaneIndex];
+				RowText[DrawX] = GetNight3FroggerLaneChar(LaneIndex, Segment, Night3FroggerLaneLengths[LaneIndex]);
 			}
 		}
 	}
@@ -987,6 +997,7 @@ void UComputerWidget::NativeConstruct()
 			bSumBatteryRewardGranted = Sub->bSumBatteryRewardGranted;
 			bTutorialCircuitRewardGranted = Sub->bTutorialCircuitRewardGranted;
 			bNight2WoodenBoardsRewardGranted = Sub->bNight2WoodenBoardsRewardGranted;
+			bNight3RiceBowlRewardGranted = Sub->bNight3RiceBowlRewardGranted;
 		}
 	}
 	EnsureBinaryCodeArrayInitialized();
@@ -1028,6 +1039,8 @@ void UComputerWidget::NativeConstruct()
 	{
 		ShowHome();
 	}
+
+	RefreshNightObjectiveUIState();
 
 	if (bIsTutorialMode)
 	{
@@ -1512,9 +1525,20 @@ void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::
 
 	if (Input.Equals(Expected, ESearchCase::CaseSensitive))
 	{
-		UpdateNightObjectiveFeedback(FString::Printf(TEXT("Correct. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
-		ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
-		CompleteNightFromComputerObjective();
+		if (ActiveNightNumber == 3)
+		{
+			if (GrantNight3RiceBowlReward())
+			{
+				UpdateNightObjectiveFeedback(TEXT("The bowl of rice is now in your inventory. Take it to the door."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+				ShowNightObjectiveCompletionBanner(TEXT("BOWL OF RICE ACQUIRED"));
+			}
+		}
+		else
+		{
+			UpdateNightObjectiveFeedback(FString::Printf(TEXT("Correct. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+			ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
+			CompleteNightFromComputerObjective();
+		}
 	}
 	else
 	{
@@ -1788,6 +1812,7 @@ void UComputerWidget::ShowHome()
 	ScreenSwitcher->SetActiveWidget(HomeScreen);
 	PopulateHomeButtons();
 	ExitMazeMode();
+	RefreshNightObjectiveUIState();
 	UpdateResponsiveLayout(true);
 }
 
@@ -2503,7 +2528,7 @@ void UComputerWidget::RefreshNight3CircuitBoard()
 		{
 			const FString Glyph = GetNight3CircuitGlyph(Night3CircuitPieceKinds[Index], Night3CircuitRotations[Index]);
 			FString TileLabel = Glyph;
-			FSlateFontInfo TileFont = FCoreStyle::GetDefaultFontStyle("Regular", 54);
+			FSlateFontInfo TileFont = FCoreStyle::GetDefaultFontStyle("Bold", 60);
 			if (Index == Night3CircuitStartIndex)
 			{
 				TileLabel = FString::Printf(TEXT("IN\n%s"), *Glyph);
@@ -2517,6 +2542,7 @@ void UComputerWidget::RefreshNight3CircuitBoard()
 
 			Night3CircuitTexts[Index]->SetText(FText::FromString(TileLabel));
 			Night3CircuitTexts[Index]->SetFont(TileFont);
+			Night3CircuitTexts[Index]->SetColorAndOpacity(FLinearColor(0.05f, 0.05f, 0.05f, 1.f));
 		}
 
 		if (Night3CircuitBorders.IsValidIndex(Index) && Night3CircuitBorders[Index])
@@ -4434,6 +4460,16 @@ void UComputerWidget::OnNightObjectiveBypassClicked()
 		}
 	}
 
+	if (ActiveNightNumber == 3)
+	{
+		if (GrantNight3RiceBowlReward())
+		{
+			UpdateNightObjectiveFeedback(TEXT("Bypass accepted. The bowl of rice is now in your inventory."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+			ShowNightObjectiveCompletionBanner(TEXT("BOWL OF RICE ACQUIRED"));
+		}
+		return;
+	}
+
 	UpdateNightObjectiveFeedback(FString::Printf(TEXT("Bypass accepted. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
 	ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
 	CompleteNightFromComputerObjective();
@@ -4745,7 +4781,7 @@ bool UComputerWidget::ValidateAnswers()
                 }
             }
 
-            const bool bCorrect = (NormalizedAnswer == TEXT("rice") || NormalizedAnswer == TEXT("yourrice"));
+            const bool bCorrect = (NormalizedAnswer == TEXT("rice") || NormalizedAnswer == TEXT("yourrice") || NormalizedAnswer == TEXT("washyourrice"));
             BoxResults.Add(bCorrect);
             bAllCorrect = bCorrect;
         }
@@ -4921,6 +4957,7 @@ void UComputerWidget::SaveProgress()
 			Sub->bSumBatteryRewardGranted = bSumBatteryRewardGranted;
 			Sub->bTutorialCircuitRewardGranted = bTutorialCircuitRewardGranted;
 			Sub->bNight2WoodenBoardsRewardGranted = bNight2WoodenBoardsRewardGranted;
+			Sub->bNight3RiceBowlRewardGranted = bNight3RiceBowlRewardGranted;
 		}
 	}
 }
@@ -5199,6 +5236,87 @@ void UComputerWidget::HideNightObjectiveCompletionBanner()
 	{
 		NightObjectiveBypassButton->SetIsEnabled(true);
 	}
+}
+
+void UComputerWidget::RefreshNightObjectiveUIState()
+{
+	if (!NightObjectivePrompt)
+	{
+		return;
+	}
+
+	int32 ActiveNightNumber = 1;
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			ActiveNightNumber = FMath::Max(1, Flow->GetActiveNightNumber());
+		}
+	}
+
+	if (ActiveNightNumber == 3)
+	{
+		NightObjectivePrompt->SetText(FText::FromString(TEXT("Enter the binary string from the puzzles to claim the bowl of rice.")));
+		if (bNight3RiceBowlRewardGranted)
+		{
+			UpdateNightObjectiveFeedback(TEXT("Bowl of Rice acquired. Take it to the door."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+			ShowNightObjectiveCompletionBanner(TEXT("BOWL OF RICE ACQUIRED"));
+		}
+		else
+		{
+			HideNightObjectiveCompletionBanner();
+		}
+	}
+	else
+	{
+		NightObjectivePrompt->SetText(FText::FromString(TEXT("Enter the binary string from the puzzles to complete the night.")));
+		if (!bIsTutorialMode)
+		{
+			HideNightObjectiveCompletionBanner();
+		}
+	}
+}
+
+bool UComputerWidget::GrantNight3RiceBowlReward()
+{
+	if (bNight3RiceBowlRewardGranted)
+	{
+		RefreshNightObjectiveUIState();
+		return true;
+	}
+
+	ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
+	if (!Bryce)
+	{
+		UpdateNightObjectiveFeedback(TEXT("Reward failed: no player pawn."), FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+		HideNightObjectiveCompletionBanner();
+		return false;
+	}
+
+	const bool bAdded = Bryce->GiveItemById(Bryce->GetBowlOfRiceItemId(), 1, Bryce->GetBowlOfRiceDisplayName());
+	if (!bAdded)
+	{
+		UpdateNightObjectiveFeedback(TEXT("Inventory full: can't claim Bowl of Rice."), FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+		HideNightObjectiveCompletionBanner();
+		return false;
+	}
+
+	bNight3RiceBowlRewardGranted = true;
+	SaveProgress();
+	PersistRuntimeState();
+	ShowTutorialOverlay(TEXT("Check your Inventory"));
+	Bryce->ShowGameNotification(FText::FromString(TEXT("Check your Inventory")));
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			Flow->SaveRuntimeProgressCheckpoint(Bryce);
+		}
+	}
+
+	RefreshNightObjectiveUIState();
+	return true;
 }
 
 void UComputerWidget::CompleteNightFromComputerObjective()

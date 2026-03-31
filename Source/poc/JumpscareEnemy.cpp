@@ -11,6 +11,11 @@
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
+namespace
+{
+	constexpr float JumpscareGroundedZ = 0.0f;
+}
+
 AJumpscareEnemy::AJumpscareEnemy()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -32,6 +37,13 @@ AJumpscareEnemy::AJumpscareEnemy()
 void AJumpscareEnemy::BeginPlay()
 {
 	Super::BeginPlay();
+
+	FVector SpawnLocation = GetActorLocation();
+	if (!FMath::IsNearlyEqual(SpawnLocation.Z, JumpscareGroundedZ))
+	{
+		SpawnLocation.Z = JumpscareGroundedZ;
+		SetActorLocation(SpawnLocation, false);
+	}
 
 	PlaySpawnAudio();
 
@@ -135,8 +147,9 @@ void AJumpscareEnemy::Tick(float DeltaSeconds)
 		ToPlayer /= Dist;
 	}
 	const float Step = FMath::Max(0.f, ApproachSpeed) * DeltaSeconds;
-	const FVector NewLoc = GetActorLocation() + ToPlayer * Step;
-	
+	FVector NewLoc = GetActorLocation() + ToPlayer * Step;
+	NewLoc.Z = JumpscareGroundedZ;
+
 	SetActorLocation(NewLoc, false);
 	if (bKeepFacingPlayerWhileApproaching)
 	{

@@ -9,6 +9,11 @@
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
+namespace
+{
+	constexpr float RadarGroundedZ = 0.0f;
+}
+
 ARadarEnemy::ARadarEnemy()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -30,6 +35,13 @@ ARadarEnemy::ARadarEnemy()
 void ARadarEnemy::BeginPlay()
 {
 	Super::BeginPlay();
+
+	FVector SpawnLocation = GetActorLocation();
+	if (!FMath::IsNearlyEqual(SpawnLocation.Z, RadarGroundedZ))
+	{
+		SpawnLocation.Z = RadarGroundedZ;
+		SetActorLocation(SpawnLocation, false);
+	}
 
 	PlaySpawnAudio();
 

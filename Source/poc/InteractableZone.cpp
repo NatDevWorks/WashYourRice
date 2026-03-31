@@ -9,6 +9,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "BryceCharacter.h"
+#include "InventoryComponent.h"
 #include "GameFlow/NightFlowSubsystem.h"
 #include "Computer/ComputerWidget.h"
 #include "Server/ServerWidget.h"
@@ -81,6 +82,11 @@ void AInteractableZone::RefreshPromptText()
         break;
     case EInteractableZoneType::Computer:
     case EInteractableZoneType::Server:
+        PromptText->SetText(FText::FromString(TEXT("Press E.")));
+        break;
+    case EInteractableZoneType::Door:
+        PromptText->SetText(FText::FromString(TEXT("Press E to use the Bowl of Rice.")));
+        break;
     default:
         PromptText->SetText(FText::FromString(TEXT("Press E.")));
         break;
@@ -243,6 +249,47 @@ void AInteractableZone::OnInteract()
         {
             BC->ShowGameNotification(FText::FromString(TEXT("Nothing to barricade here.")));
         }
+        return;
+    }
+
+    if (ZoneType == EInteractableZoneType::Door)
+    {
+        if (!BC)
+        {
+            return;
+        }
+
+        UGameInstance* GI = GetGameInstance();
+        UNightFlowSubsystem* Flow = GI ? GI->GetSubsystem<UNightFlowSubsystem>() : nullptr;
+        const int32 ActiveNightNumber = Flow ? Flow->GetActiveNightNumber() : 0;
+        if (DoorRequiredNightNumber > 0 && ActiveNightNumber != DoorRequiredNightNumber)
+        {
+            BC->ShowGameNotification(FText::FromString(TEXT("It won't open yet.")));
+            return;
+        }
+
+        const FName RequiredItemId = DoorRequiredItemId.IsNone() ? BC->GetBowlOfRiceItemId() : DoorRequiredItemId;
+        const FText RequiredItemName = DoorRequiredItemDisplayName.IsEmpty() ? BC->GetBowlOfRiceDisplayName() : DoorRequiredItemDisplayName;
+        if (!BC->HasItem(RequiredItemId, 1))
+        {
+            BC->ShowGameNotification(FText::FromString(FString::Printf(TEXT("You need %s."), *RequiredItemName.ToString())));
+            return;
+        }
+
+        if (bConsumeDoorRequiredItemOnUse)
+        {
+            if (UInventoryComponent* Inv = BC->GetInventoryComponent())
+            {
+                Inv->Remove(RequiredItemId, 1);
+            }
+        }
+
+        if (Flow && Flow->BeginEndingCutsceneFlow(DoorDestinationMapName))
+        {
+            return;
+        }
+
+        BC->ShowGameNotification(FText::FromString(TEXT("The ending scene could not be opened.")));
         return;
     }
 

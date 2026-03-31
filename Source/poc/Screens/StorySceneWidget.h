@@ -18,6 +18,7 @@ public:
 	virtual void NativeConstruct() override;
 
 	void SetInitialStoryText(const FText& InText);
+	void SetContinueReturnsToTitle(bool bInReturnToTitle);
 
 private:
 	void BuildWidgetTreeIfNeeded();
@@ -36,4 +37,7 @@ private:
 
 	UPROPERTY(EditAnywhere, Category="Story")
 	FText InitialStoryText;
+
+	UPROPERTY(EditAnywhere, Category="Story")
+	bool bContinueReturnsToTitle = false;
 };

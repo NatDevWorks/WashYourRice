@@ -715,10 +715,12 @@ void UComputerWidget::BuildNight3Circuit(UVerticalBox* CodeVBox, bool bCompleted
         UTextBlock* TileText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), *FString::Printf(TEXT("Night3CircuitTileText_%d"), Index));
         TileText->SetJustification(ETextJustify::Center);
         {
-            FSlateFontInfo TileFont = FCoreStyle::GetDefaultFontStyle("Regular", 54);
+            FSlateFontInfo TileFont = FCoreStyle::GetDefaultFontStyle("Bold", 60);
             TileText->SetFont(TileFont);
         }
-        TileText->SetColorAndOpacity(FLinearColor(0.20f, 0.20f, 0.20f, 1.f));
+        TileText->SetColorAndOpacity(FLinearColor(0.05f, 0.05f, 0.05f, 1.f));
+        TileText->SetShadowOffset(FVector2D(1.0f, 1.0f));
+        TileText->SetShadowColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.35f));
         TileBorder->SetContent(TileText);
         TileButton->AddChild(TileBorder);
         TileSize->AddChild(TileButton);
@@ -1088,7 +1090,7 @@ void UComputerWidget::BuildNight3FinalRiddle(UVerticalBox* CodeVBox, bool bCompl
     AddCodeSegment(AnswerLine, TEXT("Answer: "));
     if (bCompleted)
     {
-        AddCorrectAnswerSegment(AnswerLine, TEXT("your rice"));
+        AddCorrectAnswerSegment(AnswerLine, TEXT("wash your rice"));
     }
     else
     {
@@ -1166,7 +1168,7 @@ void UComputerWidget::BuildNight3Frogger(UVerticalBox* CodeVBox, bool bCompleted
     RenderBorder->SetContent(Night3FroggerRenderText);
 
     UTextBlock* Legend = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-    Legend->SetText(FText::FromString(TEXT("@ = frog   X = car   = = log   ~ = water   U = goal")));
+    Legend->SetText(FText::FromString(TEXT("@ = frog   X = car   0===0 = log   ~ = water   U = goal")));
     Legend->SetAutoWrapText(true);
     {
         FSlateFontInfo LegendFont = Legend->GetFont();

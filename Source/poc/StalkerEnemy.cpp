@@ -7,6 +7,11 @@
 #include "Kismet/GameplayStatics.h"
 #include "poc/BryceCharacter.h"
 
+namespace
+{
+	constexpr float StalkerGroundedZ = 57.0f;
+}
+
 AStalkerEnemy::AStalkerEnemy()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -28,6 +33,13 @@ AStalkerEnemy::AStalkerEnemy()
 void AStalkerEnemy::BeginPlay()
 {
 	Super::BeginPlay();
+
+	FVector SpawnLocation = GetActorLocation();
+	if (!FMath::IsNearlyEqual(SpawnLocation.Z, StalkerGroundedZ))
+	{
+		SpawnLocation.Z = StalkerGroundedZ;
+		SetActorLocation(SpawnLocation, false);
+	}
 
 	if (bFacePlayerOnSpawn)
 	{
@@ -87,7 +99,8 @@ void AStalkerEnemy::Tick(float DeltaSeconds)
 	}
 
 	const float Step = FMath::Max(0.f, ApproachSpeed) * DeltaSeconds;
-	const FVector NewLoc = GetActorLocation() + ToPlayer * Step;
+	FVector NewLoc = GetActorLocation() + ToPlayer * Step;
+	NewLoc.Z = StalkerGroundedZ;
 	SetActorLocation(NewLoc, false);
 
 	if (bKeepFacingPlayerWhileApproaching)

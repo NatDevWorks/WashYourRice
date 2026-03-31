@@ -41,6 +41,9 @@ public:
 
 	UPROPERTY()
 	bool bNight2WoodenBoardsRewardGranted = false;
+
+	UPROPERTY(BlueprintReadWrite, Category="Computer|Progress")
+	bool bNight3RiceBowlRewardGranted = false;
 	// sliding puzzle stats
 	UPROPERTY(BlueprintReadWrite, Category="Computer|Runtime")
 	bool bHasSlidingPuzzleState = false;
@@ -71,6 +74,8 @@ public:
 		PuzzleBinaryCodes.Empty();
 		bSumBatteryRewardGranted = false;
 		bTutorialCircuitRewardGranted = false;
+		bNight2WoodenBoardsRewardGranted = false;
+		bNight3RiceBowlRewardGranted = false;
 		bWasInEditorLastTime = false;
 		LastOpenFile = EComputerFile::None;
 		FileRuntimeStates.Empty();

@@ -3,6 +3,7 @@
 #include "GameFramework/PlayerController.h"
 #include "poc/Screens/StorySceneWidget.h"
 #include "poc/UI/UIResponsiveUtils.h"
+#include "Kismet/GameplayStatics.h"
 
 AStorySceneGameMode::AStorySceneGameMode()
 {
@@ -26,6 +27,28 @@ void AStorySceneGameMode::BeginPlay()
 		return;
 	}
 
+	FText StoryTextToUse = InitialStoryText;
+	bool bReturnToTitleOnContinue = false;
+	if (World)
+	{
+		FString MapName = World->GetMapName();
+		MapName.RemoveFromStart(TEXT("UEDPIE_0_"));
+		MapName.RemoveFromStart(TEXT("UEDPIE_1_"));
+		MapName.RemoveFromStart(TEXT("UEDPIE_2_"));
+		MapName.RemoveFromStart(TEXT("UEDPIE_3_"));
+		int32 SlashIndex = INDEX_NONE;
+		if (MapName.FindLastChar('/', SlashIndex))
+		{
+			MapName = MapName.Mid(SlashIndex + 1);
+		}
+
+		if (MapName.Equals(TEXT("EndingScene"), ESearchCase::IgnoreCase))
+		{
+			StoryTextToUse = FText::FromString(TEXT("You slowly wake up. It seems that everything you just went through was just a dream. A horrible, horrible dream. Maybe you learned your lesson, and will always wash your rice.\n\nWhen you are ready, continue back to the title screen."));
+			bReturnToTitleOnContinue = true;
+		}
+	}
+
 	PC->bShowMouseCursor = true;
 	PC->SetInputMode(FInputModeUIOnly());
 
@@ -35,7 +58,8 @@ void AStorySceneGameMode::BeginPlay()
 		return;
 	}
 
-	StoryWidgetInstance->SetInitialStoryText(InitialStoryText);
+	StoryWidgetInstance->SetInitialStoryText(StoryTextToUse);
+	StoryWidgetInstance->SetContinueReturnsToTitle(bReturnToTitleOnContinue);
 	StoryWidgetInstance->AddToViewport(9999);
 	PocUIResponsive::ApplyUniformRootScale(StoryWidgetInstance, FVector2D(1920.f, 1080.f), 0.60f, 1.0f);
 	PocUIResponsive::ApplyTextWrappingToTree(StoryWidgetInstance, 0.50f, 320.f, 1000.f, 18);

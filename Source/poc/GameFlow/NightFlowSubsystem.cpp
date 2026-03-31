@@ -161,6 +161,55 @@ void UNightFlowSubsystem::ContinueFromStoryScene()
 	}
 }
 
+bool UNightFlowSubsystem::BeginEndingCutsceneFlow(FName EndingMapName)
+{
+	UWorld* World = GetWorld();
+	if (!World || EndingMapName.IsNone())
+	{
+		return false;
+	}
+
+	if (FlowState == ENightFlowState::InNight && ActiveNightNumber > 0)
+	{
+		if (UElapsedTimeCounter* Counter = World->GetSubsystem<UElapsedTimeCounter>())
+		{
+			UnbindNightCompletion(Counter);
+			Counter->SetEnabledForNight(false);
+		}
+
+		if (CurrentSave)
+		{
+			if (ABryceCharacter* Player = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+			{
+				CaptureRuntimeToSave(Player);
+			}
+			MarkNightCompletedInSave(ActiveNightNumber);
+			WriteSaveToDisk();
+		}
+	}
+
+	ClearReturnToTitleTimer();
+	ClearLoadingAdvanceTimer();
+	PendingStartMode = ENightStartMode::None;
+	PendingNightNumber = 1;
+	PendingDifficulty = EGameDifficulty::Normal;
+	bPendingIntroStory = false;
+	LoadingAdvanceRecoveryCount = 0;
+	bFastAdvanceNextLoading = false;
+	FlowState = ENightFlowState::Transition;
+
+	if (ActiveScenario)
+	{
+		ActiveScenario->ShutdownScenario();
+		ActiveScenario = nullptr;
+	}
+
+	const FString OpenOptions = FString::Printf(TEXT("game=/Script/poc.StorySceneGameMode"));
+	UE_LOG(LogTemp, Log, TEXT("[NightFlow] Opening ending cutscene map: %s"), *EndingMapName.ToString());
+	UGameplayStatics::OpenLevel(World, EndingMapName, true, OpenOptions);
+	return true;
+}
+
 void UNightFlowSubsystem::AbortToTitle(UWorld* World)
 {
 	if (!World)
@@ -708,6 +757,7 @@ void UNightFlowSubsystem::ApplySaveToRuntime(UWorld* World, ABryceCharacter* Pla
 			Prog->bSumBatteryRewardGranted = CurrentSave->bSumBatteryRewardGranted;
 			Prog->bTutorialCircuitRewardGranted = CurrentSave->bTutorialCircuitRewardGranted;
 			Prog->bNight2WoodenBoardsRewardGranted = CurrentSave->bNight2WoodenBoardsRewardGranted;
+			Prog->bNight3RiceBowlRewardGranted = CurrentSave->bNight3RiceBowlRewardGranted;
 			WriteSaveToDisk();
 		}
 	}
@@ -745,6 +795,7 @@ void UNightFlowSubsystem::CaptureRuntimeToSave(ABryceCharacter* Player)
 			CurrentSave->bSumBatteryRewardGranted = Prog->bSumBatteryRewardGranted;
 			CurrentSave->bTutorialCircuitRewardGranted = Prog->bTutorialCircuitRewardGranted;
 			CurrentSave->bNight2WoodenBoardsRewardGranted = Prog->bNight2WoodenBoardsRewardGranted;
+			CurrentSave->bNight3RiceBowlRewardGranted = Prog->bNight3RiceBowlRewardGranted;
 		}
 	}
 }
@@ -805,10 +856,12 @@ void UNightFlowSubsystem::CompleteAndAdvanceActiveNight(float DelayBeforeTravelS
 			const bool bKeepBatteryReward = Prog->bSumBatteryRewardGranted;
 			const bool bKeepTutorialReward = Prog->bTutorialCircuitRewardGranted;
 			const bool bKeepNight2BoardsReward = Prog->bNight2WoodenBoardsRewardGranted;
+			const bool bKeepNight3RiceReward = Prog->bNight3RiceBowlRewardGranted;
 			Prog->ResetPuzzleProgressOnly();
 			Prog->bSumBatteryRewardGranted = bKeepBatteryReward;
 			Prog->bTutorialCircuitRewardGranted = bKeepTutorialReward;
 			Prog->bNight2WoodenBoardsRewardGranted = bKeepNight2BoardsReward;
+			Prog->bNight3RiceBowlRewardGranted = bKeepNight3RiceReward;
 		}
 	}
 
