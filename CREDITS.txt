@@ -50,4 +50,7 @@ Assets
 13. Low Poly PS1 Horror Killer
 [Link](https://sketchfab.com/3d-models/low-poly-ps1-horror-killer-7b9c972e35e0422484b6255d696fbef7)
 
+14. Low Poly Door
+[Link](https://sketchfab.com/3d-models/low-poly-door-ae823f24039a4ecdbad86fe545778d4d)
+
 See LICENSES.md for full license details and links.
