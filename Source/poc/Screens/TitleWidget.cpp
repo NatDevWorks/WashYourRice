@@ -15,6 +15,8 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/TextBlock.h"
+#include "Engine/Engine.h"
+#include "GameFramework/GameUserSettings.h"
 #include "poc/UI/UIResponsiveUtils.h"
 
 namespace
@@ -132,6 +134,51 @@ void UTitleWidget::NativeConstruct()
 	
 	EnsureNoticeUI();
 	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.42f, 220.f, 720.f, 18, true);
+
+	PopulateGraphicsOptions();
+	ApplySavedGraphicsValuesToUI();
+
+	if (ResolutionDropdown)
+	{
+		ResolutionDropdown->OnSelectionChanged.Clear();
+		ResolutionDropdown->OnSelectionChanged.AddDynamic(
+			this, &UTitleWidget::OnResolutionChanged);
+	}
+
+	if (WindowModeDropdown)
+	{
+		WindowModeDropdown->OnSelectionChanged.Clear();
+		WindowModeDropdown->OnSelectionChanged.AddDynamic(
+			this, &UTitleWidget::OnWindowModeChanged);
+	}
+
+	if (QualityDropdown)
+	{
+		QualityDropdown->OnSelectionChanged.Clear();
+		QualityDropdown->OnSelectionChanged.AddDynamic(
+			this, &UTitleWidget::OnQualityChanged);
+	}
+
+	if (BrightnessSlider)
+	{
+		BrightnessSlider->OnValueChanged.Clear();
+		BrightnessSlider->OnValueChanged.AddDynamic(
+			this, &UTitleWidget::OnBrightnessChanged);
+	}
+
+	if (VolumeSlider)
+	{
+		VolumeSlider->OnValueChanged.Clear();
+		VolumeSlider->OnValueChanged.AddDynamic(
+			this, &UTitleWidget::OnVolumeChanged);
+	}
+
+	if (Btn_ResetDefault)
+	{
+		Btn_ResetDefault->OnClicked.Clear();
+		Btn_ResetDefault->OnClicked.AddDynamic(
+			this, &UTitleWidget::OnResetDefault);
+	}
 }
 
 void UTitleWidget::EnsureNoticeUI()
@@ -328,9 +375,65 @@ void UTitleWidget::OnExitSettingsClicked()
 
 void UTitleWidget::OnResolutionChanged(FString Sel, ESelectInfo::Type Type)
 {
-	FString Cmd = "r.SetRes " + Sel + "f";
-	UKismetSystemLibrary::ExecuteConsoleCommand(this, Cmd);
-	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.42f, 220.f, 720.f, 18, true);
+	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (!Settings) return;
+
+	FString L, R;
+	if (!Sel.Split(TEXT("x"), &L, &R)) return;
+
+	int32 W = FCString::Atoi(*L);
+	int32 H = FCString::Atoi(*R);
+
+	Settings->SetScreenResolution(FIntPoint(W, H));
+	Settings->ApplySettings(false);
+	Settings->SaveSettings();
+}
+/*
+void UTitleWidget::OnResetDefault()
+{
+	PlayBtnClick();
+
+	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (Settings)
+	{
+		Settings->SetScreenResolution(FIntPoint(1920, 1080));
+		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
+		Settings->SetOverallScalabilityLevel(2);
+		Settings->ApplySettings(false);
+	}
+
+	if (BrightnessSlider) BrightnessSlider->SetValue(0.5f);
+	if (VolumeSlider) VolumeSlider->SetValue(0.75f);
+
+	UKismetSystemLibrary::ExecuteConsoleCommand(this, TEXT("r.gamma 1.0"));
+	UGameplayStatics::SetSoundMixClassOverride(this, nullptr, nullptr, 0.75f, 1.0f, 0.1f);
+
+	ApplySavedGraphicsValuesToUI();
+}
+*/
+
+void UTitleWidget::OnResetDefault()
+{
+	PlayBtnClick();
+
+	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (Settings)
+	{
+		Settings->SetScreenResolution(FIntPoint(1920, 1080));
+		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
+		Settings->SetOverallScalabilityLevel(2);
+
+		Settings->ApplySettings(false);
+		Settings->SaveSettings();
+	}
+
+	if (BrightnessSlider) BrightnessSlider->SetValue(0.5f);
+	if (VolumeSlider) VolumeSlider->SetValue(0.75f);
+
+	UKismetSystemLibrary::ExecuteConsoleCommand(this, TEXT("r.gamma 1.0"));
+	UGameplayStatics::SetSoundMixClassOverride(this, nullptr, nullptr, 0.75f, 1.0f, 0.1f);
+
+	ApplySavedGraphicsValuesToUI();
 }
 
 void UTitleWidget::OnBrightnessChanged(float V)
@@ -343,28 +446,6 @@ void UTitleWidget::OnBrightnessChanged(float V)
 void UTitleWidget::OnVolumeChanged(float V)
 {
 	UGameplayStatics::SetSoundMixClassOverride(this, nullptr, nullptr, V, 1.0f, 0.1f);
-}
-
-void UTitleWidget::OnResetDefault()
-{
-	PlayBtnClick();
-	if (ResolutionDropdown)
-	{
-		ResolutionDropdown->SetSelectedOption("1920x1080");
-	}
-	if (BrightnessSlider)
-	{
-		BrightnessSlider->SetValue(0.5f);
-	}
-	if (VolumeSlider)
-	{
-		VolumeSlider->SetValue(0.75f);
-	}
-
-	UKismetSystemLibrary::ExecuteConsoleCommand(this, "r.SetRes 1920x1080f");
-	UKismetSystemLibrary::ExecuteConsoleCommand(this, "r.gamma 1.0");
-	UGameplayStatics::SetSoundMixClassOverride(this, nullptr, nullptr, 0.75f, 1.0f, 0.1f);
-	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.42f, 220.f, 720.f, 18, true);
 }
 
 void UTitleWidget::OnTutorialClicked()
@@ -450,4 +531,96 @@ void UTitleWidget::PlayBtnClick()
 	{
 		UGameplayStatics::PlaySound2D(this, BtnClickSound);
 	}
+}
+
+void UTitleWidget::PopulateGraphicsOptions()
+{
+	UE_LOG(LogTemp, Warning, TEXT("PopulateGraphicsOptions ran"));
+
+	if (WindowModeDropdown)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("WindowModeDropdown found"));
+		WindowModeDropdown->ClearOptions();
+		WindowModeDropdown->AddOption(TEXT("Fullscreen"));
+		WindowModeDropdown->AddOption(TEXT("WindowedFullscreen"));
+		WindowModeDropdown->AddOption(TEXT("Windowed"));
+	}
+
+	if (QualityDropdown)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("QualityDropdown found"));
+		QualityDropdown->ClearOptions();
+		QualityDropdown->AddOption(TEXT("Low"));
+		QualityDropdown->AddOption(TEXT("Medium"));
+		QualityDropdown->AddOption(TEXT("High"));
+		QualityDropdown->AddOption(TEXT("Epic"));
+	}
+}
+
+void UTitleWidget::ApplySavedGraphicsValuesToUI()
+{
+	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (!Settings) return;
+
+	if (ResolutionDropdown)
+	{
+		FIntPoint Res = Settings->GetScreenResolution();
+		ResolutionDropdown->SetSelectedOption(FString::Printf(TEXT("%dx%d"), Res.X, Res.Y));
+	}
+
+	if (WindowModeDropdown)
+	{
+		FString Mode = TEXT("Fullscreen");
+		switch (Settings->GetFullscreenMode())
+		{
+		case EWindowMode::WindowedFullscreen: Mode = TEXT("WindowedFullscreen"); break;
+		case EWindowMode::Windowed: Mode = TEXT("Windowed"); break;
+		}
+		WindowModeDropdown->SetSelectedOption(Mode);
+	}
+
+	if (QualityDropdown)
+	{
+		int32 Q = Settings->GetOverallScalabilityLevel();
+		FString Text = TEXT("High");
+		if (Q == 0) Text = TEXT("Low");
+		else if (Q == 1) Text = TEXT("Medium");
+		else if (Q == 3) Text = TEXT("Epic");
+		QualityDropdown->SetSelectedOption(Text);
+	}
+
+	if (BrightnessSlider) BrightnessSlider->SetValue(0.5f);
+	if (VolumeSlider) VolumeSlider->SetValue(0.75f);
+}
+
+void UTitleWidget::OnWindowModeChanged(FString Sel, ESelectInfo::Type Type)
+{
+	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (!Settings) return;
+
+	if (Sel == TEXT("Windowed"))
+		Settings->SetFullscreenMode(EWindowMode::Windowed);
+	else if (Sel == TEXT("WindowedFullscreen"))
+		Settings->SetFullscreenMode(EWindowMode::WindowedFullscreen);
+	else
+		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
+
+	Settings->ApplySettings(false);
+	Settings->SaveSettings();
+}
+
+void UTitleWidget::OnQualityChanged(FString Sel, ESelectInfo::Type Type)
+{
+	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (!Settings) return;
+
+	int32 Level = 2;
+	if (Sel == TEXT("Low")) Level = 0;
+	else if (Sel == TEXT("Medium")) Level = 1;
+	else if (Sel == TEXT("High")) Level = 2;
+	else if (Sel == TEXT("Epic")) Level = 3;
+
+	Settings->SetOverallScalabilityLevel(Level);
+	Settings->ApplySettings(false);
+	Settings->SaveSettings();
 }

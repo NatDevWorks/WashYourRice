@@ -27,6 +27,21 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FPauseMenuEvent OnResumeRequested;
 
+	UFUNCTION()
+	void OnWindowModeChanged(FString Sel, ESelectInfo::Type Type);
+
+	UFUNCTION()
+	void OnQualityChanged(FString Sel, ESelectInfo::Type Type);
+
+	void PopulateGraphicsOptions();
+	void ApplySavedGraphicsValuesToUI();
+
+	UPROPERTY(meta = (BindWidget))
+	UComboBoxString* WindowModeDropdown;
+
+	UPROPERTY(meta = (BindWidget))
+	UComboBoxString* QualityDropdown;
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
