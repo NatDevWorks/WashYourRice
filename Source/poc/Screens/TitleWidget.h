@@ -2,20 +2,17 @@
 
 #include "Sound/SoundBase.h"
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "SettingsPanelWidget.h"
 #include "Components/Widget.h"
 #include "TitleWidget.generated.h"
 
-
 class UButton;
 class UWidget;
-class UComboBoxString;
-class USlider;
 class UCanvasPanel;
 class UTextBlock;
 
 UCLASS()
-class POC_API UTitleWidget : public UUserWidget
+class POC_API UTitleWidget : public USettingsPanelWidget
 {
 	GENERATED_BODY()
 
@@ -23,15 +20,18 @@ public:
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
+	using USettingsPanelWidget::ResolutionDropdown;
+	using USettingsPanelWidget::WindowModeDropdown;
+	using USettingsPanelWidget::BrightnessSlider;
+	using USettingsPanelWidget::VolumeSlider;
+	using USettingsPanelWidget::Btn_ResetDefault;
+	
+	UFUNCTION() void OnResetDefault();
 	UFUNCTION() void OnExitClicked();
 	UFUNCTION() void OnExitSettingsClicked();
 	UFUNCTION() void OnNewGameClicked();
 	UFUNCTION() void OnLoadGameClicked();
 	UFUNCTION() void OnSettingsClicked();
-	UFUNCTION() void OnResolutionChanged(FString SelectedItem, ESelectInfo::Type SelectionType);
-	UFUNCTION() void OnBrightnessChanged(float Value);
-	UFUNCTION() void OnVolumeChanged(float Value);
-	UFUNCTION() void OnResetDefault();
 
 	UFUNCTION() void OnDifficultyBack();
 	UFUNCTION() void OnTutorialClicked();
@@ -73,19 +73,7 @@ public:
 	UButton* Btn_Exit = nullptr;
 
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
-	UComboBoxString* ResolutionDropdown = nullptr;
-
-	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	UWidget* SettingsOverlay = nullptr;
-
-	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
-	USlider* BrightnessSlider = nullptr;
-
-	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
-	USlider* VolumeSlider = nullptr;
-
-	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
-	UButton* Btn_ResetDefault = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
 	USoundBase* BtnClickSound = nullptr;
