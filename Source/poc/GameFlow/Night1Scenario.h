@@ -121,7 +121,7 @@ private:
 	TArray<FVector> RiceSpillLevelSpawnCenters;
 
 	UPROPERTY(EditAnywhere, Category="Events|Rice Spill", meta=(ClampMin="0.0"))
-	float RiceSpillSpawnJitterRadius = 55.0f;
+	float RiceSpillSpawnJitterRadius = 35.0f;
 
 	UFUNCTION()
 	void HandleComputerInterfaceStateChanged(bool bIsOpen);
