@@ -13,6 +13,7 @@ enum class EGameOverReason : uint8
 {
 	Generic UMETA(DisplayName="Generic"),
 	TimeRanOut UMETA(DisplayName="Time Ran Out"),
+	RiceSpill UMETA(DisplayName="Rice Spill"),
 	StalkerCaught UMETA(DisplayName="Stalker Caught")
 };
 
@@ -40,6 +41,7 @@ class UDevMenuWidget;
 
 DECLARE_MULTICAST_DELEGATE(FOnPlayerAction);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnPlayerPuzzleResult, bool /*bCorrect*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnComputerInterfaceStateChanged, bool /*bIsOpen*/);
 
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
@@ -121,6 +123,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	bool DevSpawnStalkerEnemy();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	bool DevTriggerRiceSpillEvent();
 
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	void DevTogglePauseGame();
@@ -264,6 +269,7 @@ public:
 	FOnPlayerAction OnPlayerOpenedInventory;
 	FOnPlayerAction OnPlayerClosedInventory;
 	FOnPlayerAction OnPlayerOpenedComputer;
+	FOnComputerInterfaceStateChanged OnComputerInterfaceStateChanged;
 	FOnPlayerAction OnPlayerInventoryChanged;
 	FOnPlayerPuzzleResult OnPlayerPuzzleResult;
 

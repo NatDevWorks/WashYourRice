@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
@@ -70,6 +70,9 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	UButton* Btn_SpawnStalkerEnemy = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UButton* Btn_TriggerRiceSpill = nullptr;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	UTextBlock* Txt_Status = nullptr;
@@ -167,6 +170,9 @@ protected:
 
 	UFUNCTION()
 	void HandleSpawnStalkerEnemyClicked();
+
+	UFUNCTION()
+	void HandleTriggerRiceSpillClicked();
 	/*
 	UFUNCTION()
 	void HandleTogglePauseMenuClicked();

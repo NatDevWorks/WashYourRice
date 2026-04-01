@@ -424,6 +424,8 @@ void ABryceCharacter::CrosshairOn()
 
 void ABryceCharacter::SetComputerUIOpen(bool bOpen)
 {
+	const bool bWasOpen = ComputerUI.IsOpen();
+
 	if (GameNotificationInstance)
 	{
 		GameNotificationInstance->SetBottomCenterUsesBlackBackground(bOpen);
@@ -432,8 +434,11 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     if (bOpen)
     {
         ComputerUI.Open();
-        ComputerUI.IncrementCounter();
-        OnPlayerOpenedComputer.Broadcast();
+        if (!bWasOpen)
+        {
+        	ComputerUI.IncrementCounter();
+        	OnPlayerOpenedComputer.Broadcast();
+        }
     }
     else
     {
@@ -441,6 +446,11 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     }
 
     RefreshCrosshairVisibility();
+
+	if (bWasOpen != ComputerUI.IsOpen())
+	{
+		OnComputerInterfaceStateChanged.Broadcast(ComputerUI.IsOpen());
+	}
 }
 
 
@@ -963,21 +973,11 @@ void ABryceCharacter::InteractPressed()
             {
                 if (AItemPickup* Pickup = Cast<AItemPickup>(A))
                 {
-                    if (Inventory)
+                    if (Pickup->TryPickup(this))
                     {
-                        Inventory->RegisterDisplayName(Pickup->ItemId, Pickup->DisplayName);
-                        if (Inventory->Add(Pickup->ItemId, 1))
-                        {
-                            SCREEN("Picked up item", FColor::Cyan);
-                            Pickup->Destroy();
-                            return;
-                        }
-                        else
-                        {
-                            SCREEN("Inventory full", FColor::Red);
-                            return;
-                        }
+                    	return;
                     }
+                    return;
                 }
             }
         }
@@ -2642,6 +2642,19 @@ bool ABryceCharacter::DevSpawnStalkerEnemy()
 	return true;
 }
 
+bool ABryceCharacter::DevTriggerRiceSpillEvent()
+{
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			return Flow->DevTriggerRiceSpillEvent();
+		}
+	}
+
+	return false;
+}
+
 void ABryceCharacter::HandleInventoryChanged()
 {
 	OnPlayerInventoryChanged.Broadcast();
@@ -2908,6 +2921,10 @@ void ABryceCharacter::BuildGameOverDisplayTexts(EGameOverReason Reason, FText& O
 	{
 	case EGameOverReason::TimeRanOut:
 		OutMessage = FText::FromString(FString::Printf(TEXT("You failed Night %d. You ran out of time!"), FMath::Max(1, CurrentNightNumber)));
+		break;
+
+	case EGameOverReason::RiceSpill:
+		OutMessage = FText::FromString(TEXT("You left the spilled rice on the floor for too long."));
 		break;
 
 	case EGameOverReason::StalkerCaught:

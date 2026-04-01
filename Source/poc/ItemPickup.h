@@ -6,6 +6,10 @@
 
 class UStaticMeshComponent;
 class UBoxComponent;
+class ABryceCharacter;
+class AItemPickup;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnItemPickupCollected, AItemPickup*, Pickup);
 
 UCLASS()
 class POC_API AItemPickup : public AActor
@@ -14,6 +18,9 @@ class POC_API AItemPickup : public AActor
 
 public:
 	AItemPickup();
+
+	UFUNCTION(BlueprintCallable, Category="Item")
+	bool TryPickup(ABryceCharacter* Collector);
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Item")
 	FName ItemId = "BATTERY";
@@ -21,8 +28,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Item")
 	FText DisplayName;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Item")
+	bool bGrantInventoryItemOnPickup = true;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Item")
 	UBoxComponent* InteractBox = nullptr;
+
+	UPROPERTY(BlueprintAssignable, Category="Item")
+	FOnItemPickupCollected OnCollected;
 
 protected:
 	UPROPERTY(VisibleAnywhere) UStaticMeshComponent* Mesh = nullptr;

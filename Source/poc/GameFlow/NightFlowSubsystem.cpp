@@ -54,6 +54,11 @@ bool UNightFlowSubsystem::TryBarricadeActiveStalkerAtZone(AInteractableZone* Zon
 	return ActiveScenario ? ActiveScenario->TryBarricadeStalkerAtZone(Zone, Player) : false;
 }
 
+bool UNightFlowSubsystem::DevTriggerRiceSpillEvent()
+{
+	return ActiveScenario ? ActiveScenario->DebugTriggerRiceSpillEvent() : false;
+}
+
 
 void UNightFlowSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {

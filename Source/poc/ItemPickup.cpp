@@ -42,6 +42,36 @@ void AItemPickup::BeginPlay()
 	}
 }
 
+bool AItemPickup::TryPickup(ABryceCharacter* Collector)
+{
+	if (!Collector)
+	{
+		return false;
+	}
+
+	if (bGrantInventoryItemOnPickup)
+	{
+		if (UInventoryComponent* Inv = Collector->GetInventoryComponent())
+		{
+			Inv->RegisterDisplayName(ItemId, DisplayName);
+			if (!Inv->Add(ItemId, 1))
+			{
+				SCREEN("Inventory full", FColor::Red);
+				return false;
+			}
+		}
+		else
+		{
+			return false;
+		}
+	}
+
+	SCREEN("Picked up item", FColor::Cyan);
+	OnCollected.Broadcast(this);
+	Destroy();
+	return true;
+}
+
 void AItemPickup::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
 								 int32 OtherBodyIndex, bool bFromSweep, const FHitResult& Sweep)
 {

@@ -4,11 +4,13 @@
 #include "poc/BryceCharacter.h"
 #include "poc/ElapsedTimeCounter.h"
 #include "poc/InteractableZone.h"
+#include "poc/ItemPickup.h"
 #include "poc/JumpscareEnemy.h"
 #include "poc/RadarEnemy.h"
 #include "poc/StalkerEnemy.h"
 #include "poc/StalkerSpawnPoint.h"
 
+#include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Components/AudioComponent.h"
 #include "Engine/EngineTypes.h"
@@ -81,6 +83,12 @@ void UNight1Scenario::StartScenario()
 
 	BindClock();
 	BindResting();
+	BindComputerInterface();
+	bRiceSpillEventActive = false;
+	bRiceSpillEventCompleted = false;
+	RiceSpillCountdownRemainingSeconds = 0;
+	RiceSpillPickupsRemaining = 0;
+	ActiveRiceSpillPickups.Reset();
 
 	UE_LOG(LogTemp, Log, TEXT("[NightScenario] Started generic scenario logic for Night %d"), GetScenarioNightNumber());
 }
@@ -97,9 +105,13 @@ void UNight1Scenario::ShutdownScenario()
 		LocalWorld->GetTimerManager().ClearTimer(StalkerSpawnTimerHandle);
 		LocalWorld->GetTimerManager().ClearTimer(StalkerWarningTimerHandle);
 		LocalWorld->GetTimerManager().ClearTimer(StalkerWarningAudioStopTimerHandle);
+		LocalWorld->GetTimerManager().ClearTimer(RiceSpillComputerUsageTimerHandle);
+		LocalWorld->GetTimerManager().ClearTimer(RiceSpillCountdownTimerHandle);
 	}
 
 	StopStalkerWarningAudio();
+	CleanupRiceSpillPickups();
+	UnbindComputerInterface();
 	UnbindResting();
 	UnbindClock();
 
@@ -132,7 +144,7 @@ void UNight1Scenario::ShutdownScenario()
 
 bool UNight1Scenario::HasBlockingThreat() const
 {
-	return ActiveStalkerWindowZone.IsValid() || ActiveStalkerEnemy.IsValid();
+	return bRiceSpillEventActive || ActiveStalkerWindowZone.IsValid() || ActiveStalkerEnemy.IsValid();
 }
 
 bool UNight1Scenario::IsStalkerThreatActiveAtZone(const AInteractableZone* Zone) const
@@ -178,6 +190,17 @@ bool UNight1Scenario::TryBarricadeStalkerAtZone(AInteractableZone* Zone, ABryceC
 	return true;
 }
 
+bool UNight1Scenario::DebugTriggerRiceSpillEvent()
+{
+	if (!bEnableRiceSpillEvent || bRiceSpillEventActive || bRiceSpillEventCompleted)
+	{
+		return false;
+	}
+
+	HandleRiceSpillComputerUsageExpired();
+	return bRiceSpillEventActive;
+}
+
 void UNight1Scenario::BindClock()
 {
 	if (UElapsedTimeCounter* Counter = GetTimeCounter())
@@ -210,6 +233,22 @@ void UNight1Scenario::UnbindResting()
 	}
 }
 
+void UNight1Scenario::BindComputerInterface()
+{
+	if (ABryceCharacter* LocalPlayer = GetPlayer())
+	{
+		LocalPlayer->OnComputerInterfaceStateChanged.AddUObject(this, &UNight1Scenario::HandleComputerInterfaceStateChanged);
+	}
+}
+
+void UNight1Scenario::UnbindComputerInterface()
+{
+	if (ABryceCharacter* LocalPlayer = GetPlayer())
+	{
+		LocalPlayer->OnComputerInterfaceStateChanged.RemoveAll(this);
+	}
+}
+
 void UNight1Scenario::HandlePlayerRestingChanged(bool bIsResting)
 {
 	if (bIsResting)
@@ -233,6 +272,231 @@ void UNight1Scenario::HandlePlayerRestingChanged(bool bIsResting)
 	{
 		bStalkerSpawnQueued = false;
 		BeginStalkerWarning();
+	}
+}
+
+void UNight1Scenario::HandleComputerInterfaceStateChanged(bool bIsOpen)
+{
+	UWorld* LocalWorld = GetWorldSafe();
+	if (!LocalWorld || !bEnableRiceSpillEvent || bRiceSpillEventActive || bRiceSpillEventCompleted)
+	{
+		return;
+	}
+
+	LocalWorld->GetTimerManager().ClearTimer(RiceSpillComputerUsageTimerHandle);
+	if (bIsOpen)
+	{
+		LocalWorld->GetTimerManager().SetTimer(
+			RiceSpillComputerUsageTimerHandle,
+			this,
+			&UNight1Scenario::HandleRiceSpillComputerUsageExpired,
+			FMath::Max(0.1f, RiceSpillComputerUsageThresholdSeconds),
+			false
+		);
+	}
+}
+
+void UNight1Scenario::HandleRiceSpillComputerUsageExpired()
+{
+	ABryceCharacter* LocalPlayer = GetPlayer();
+	UWorld* LocalWorld = GetWorldSafe();
+	if (!LocalPlayer || !LocalWorld || bRiceSpillEventActive || bRiceSpillEventCompleted || !bEnableRiceSpillEvent)
+	{
+		return;
+	}
+
+	bRiceSpillEventActive = true;
+	LocalWorld->GetTimerManager().ClearTimer(RiceSpillComputerUsageTimerHandle);
+	LocalPlayer->OnRequestForceCloseComputer.Broadcast();
+
+	SpawnRiceSpillPickups();
+	if (RiceSpillPickupsRemaining <= 0)
+	{
+		FailRiceSpillEvent();
+		return;
+	}
+
+	RiceSpillCountdownRemainingSeconds = FMath::Max(1, RiceSpillCountdownSeconds);
+	ShowRiceSpillCountdownDialogue();
+	LocalWorld->GetTimerManager().SetTimer(
+		RiceSpillCountdownTimerHandle,
+		this,
+		&UNight1Scenario::HandleRiceSpillCountdownTick,
+		1.0f,
+		true
+	);
+}
+
+void UNight1Scenario::HandleRiceSpillCountdownTick()
+{
+	if (!bRiceSpillEventActive)
+	{
+		return;
+	}
+
+	--RiceSpillCountdownRemainingSeconds;
+	if (RiceSpillCountdownRemainingSeconds <= 0)
+	{
+		FailRiceSpillEvent();
+		return;
+	}
+
+	ShowRiceSpillCountdownDialogue();
+}
+
+void UNight1Scenario::SpawnRiceSpillPickups()
+{
+	UWorld* LocalWorld = GetWorldSafe();
+	ABryceCharacter* LocalPlayer = GetPlayer();
+	if (!LocalWorld || !LocalPlayer)
+	{
+		return;
+	}
+
+	CleanupRiceSpillPickups();
+
+	TSubclassOf<AItemPickup> PickupClass = RiceSpillPickupClass;
+	if (!PickupClass)
+	{
+		PickupClass = AItemPickup::StaticClass();
+	}
+	const FVector Origin = LocalPlayer->GetActorLocation();
+	const FVector Forward = LocalPlayer->GetActorForwardVector().GetSafeNormal2D();
+	const FVector Right = LocalPlayer->GetActorRightVector().GetSafeNormal2D();
+	const TArray<FVector> DefaultOffsets = {
+		FVector(110.0f, 0.0f, 0.0f),
+		FVector(145.0f, 45.0f, 0.0f),
+		FVector(145.0f, -45.0f, 0.0f)
+	};
+
+	RiceSpillPickupsRemaining = 0;
+	for (int32 Index = 0; Index < FMath::Max(1, RiceSpillPickupCount); ++Index)
+	{
+		const FVector LocalOffset = RiceSpillSpawnOffsets.IsValidIndex(Index)
+			? RiceSpillSpawnOffsets[Index]
+			: DefaultOffsets[Index % DefaultOffsets.Num()];
+		FVector SpawnLocation = Origin + (Forward * LocalOffset.X) + (Right * LocalOffset.Y);
+		SpawnLocation.Z = Origin.Z + 20.0f + LocalOffset.Z;
+
+		FHitResult FloorHit;
+		FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(RiceSpillPickupFloorTrace), false, LocalPlayer);
+		const FVector TraceStart = SpawnLocation + FVector(0.0f, 0.0f, 120.0f);
+		const FVector TraceEnd = SpawnLocation - FVector(0.0f, 0.0f, 250.0f);
+		if (LocalWorld->LineTraceSingleByChannel(FloorHit, TraceStart, TraceEnd, ECC_Visibility, QueryParams) && FloorHit.bBlockingHit)
+		{
+			SpawnLocation = FloorHit.ImpactPoint + FVector(0.0f, 0.0f, 10.0f);
+		}
+
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		AItemPickup* SpawnedPickup = LocalWorld->SpawnActor<AItemPickup>(PickupClass, SpawnLocation, FRotator::ZeroRotator, SpawnParams);
+		if (!SpawnedPickup)
+		{
+			continue;
+		}
+
+		SpawnedPickup->ItemId = RiceSpillPickupItemId;
+		SpawnedPickup->DisplayName = RiceSpillPickupDisplayName;
+		SpawnedPickup->bGrantInventoryItemOnPickup = false;
+		SpawnedPickup->OnCollected.AddDynamic(this, &UNight1Scenario::HandleRicePickupCollected);
+		ActiveRiceSpillPickups.Add(SpawnedPickup);
+		++RiceSpillPickupsRemaining;
+	}
+}
+
+void UNight1Scenario::CleanupRiceSpillPickups()
+{
+	for (TWeakObjectPtr<AItemPickup>& Pickup : ActiveRiceSpillPickups)
+	{
+		if (Pickup.IsValid())
+		{
+			Pickup->OnCollected.RemoveAll(this);
+			Pickup->Destroy();
+		}
+	}
+
+	ActiveRiceSpillPickups.Reset();
+	RiceSpillPickupsRemaining = 0;
+}
+
+void UNight1Scenario::HandleRicePickupCollected(AItemPickup* Pickup)
+{
+	if (!bRiceSpillEventActive)
+	{
+		return;
+	}
+
+	if (Pickup)
+	{
+		Pickup->OnCollected.RemoveAll(this);
+		ActiveRiceSpillPickups.RemoveAll([Pickup](const TWeakObjectPtr<AItemPickup>& Entry)
+		{
+			return !Entry.IsValid() || Entry.Get() == Pickup;
+		});
+	}
+	else
+	{
+		ActiveRiceSpillPickups.RemoveAll([](const TWeakObjectPtr<AItemPickup>& Entry)
+		{
+			return !Entry.IsValid();
+		});
+	}
+
+	RiceSpillPickupsRemaining = FMath::Max(0, RiceSpillPickupsRemaining - 1);
+	if (RiceSpillPickupsRemaining <= 0)
+	{
+		CompleteRiceSpillEvent();
+	}
+}
+
+void UNight1Scenario::CompleteRiceSpillEvent()
+{
+	UWorld* LocalWorld = GetWorldSafe();
+	ABryceCharacter* LocalPlayer = GetPlayer();
+	if (LocalWorld)
+	{
+		LocalWorld->GetTimerManager().ClearTimer(RiceSpillCountdownTimerHandle);
+	}
+
+	bRiceSpillEventActive = false;
+	bRiceSpillEventCompleted = true;
+	CleanupRiceSpillPickups();
+
+	if (LocalPlayer)
+	{
+		LocalPlayer->ShowDialogue(FText::FromString(TEXT("You cleaned up the spilled rice.")), 2.0f, FLinearColor::Green);
+	}
+}
+
+void UNight1Scenario::FailRiceSpillEvent()
+{
+	UWorld* LocalWorld = GetWorldSafe();
+	ABryceCharacter* LocalPlayer = GetPlayer();
+	if (LocalWorld)
+	{
+		LocalWorld->GetTimerManager().ClearTimer(RiceSpillCountdownTimerHandle);
+	}
+
+	bRiceSpillEventActive = false;
+	CleanupRiceSpillPickups();
+
+	if (LocalPlayer)
+	{
+		LocalPlayer->TriggerGameOverForReason(EGameOverReason::RiceSpill);
+	}
+}
+
+void UNight1Scenario::ShowRiceSpillCountdownDialogue() const
+{
+	if (ABryceCharacter* LocalPlayer = GetPlayer())
+	{
+		LocalPlayer->ShowDialogue(
+			FText::FromString(FString::Printf(
+				TEXT("You have %d seconds to pick up the rice we spilled."),
+				FMath::Max(0, RiceSpillCountdownRemainingSeconds))),
+			1.1f,
+			FLinearColor::Red
+		);
 	}
 }
 
