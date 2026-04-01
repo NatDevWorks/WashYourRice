@@ -258,6 +258,7 @@ void ABryceCharacter::BeginPlay()
         Inventory->RegisterDisplayName(FlashlightItemId, FlashlightDisplayName);
         Inventory->RegisterDisplayName(WoodenBoardsItemId, WoodenBoardsDisplayName);
         Inventory->RegisterDisplayName(BowlOfRiceItemId, BowlOfRiceDisplayName);
+        Inventory->RegisterDisplayName(RiceSpillItemId, RiceSpillDisplayName);
 
         if (bAutoRegisterFlashlightRecipe)
         {

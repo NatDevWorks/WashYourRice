@@ -34,12 +34,14 @@ private:
 	void UnbindResting();
 	void BindComputerInterface();
 	void UnbindComputerInterface();
+	void StartRiceSpillEvent(bool bResetForDebug);
 	void HandlePlayerRestingChanged(bool bIsResting);
 	void SpawnRiceSpillPickups();
 	void CleanupRiceSpillPickups();
 	void CompleteRiceSpillEvent();
 	void FailRiceSpillEvent();
 	void ShowRiceSpillCountdownDialogue() const;
+	FText BuildRiceSpillStatusText() const;
 
 	void HandleNightTimeUpdated(float ElapsedSeconds, float Progress, int32 HourIndex, int32 Hour24);
 
@@ -116,13 +118,10 @@ private:
 	FName RiceSpillSpawnPointTag = TEXT("RiceSpillSpawn");
 
 	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
-	TArray<FVector> RiceSpillSpawnOffsets;
+	TArray<FVector> RiceSpillLevelSpawnCenters;
 
-	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
-	FName RiceSpillPickupItemId = TEXT("rice_spill");
-
-	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
-	FText RiceSpillPickupDisplayName = FText::FromString(TEXT("Rice Pile"));
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill", meta=(ClampMin="0.0"))
+	float RiceSpillSpawnJitterRadius = 55.0f;
 
 	UFUNCTION()
 	void HandleComputerInterfaceStateChanged(bool bIsOpen);

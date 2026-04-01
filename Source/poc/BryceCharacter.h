@@ -189,6 +189,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Inventory|Items")
 	FText GetBowlOfRiceDisplayName() const { return BowlOfRiceDisplayName; }
 
+	UFUNCTION(BlueprintCallable, Category="Inventory|Items")
+	FName GetRiceSpillItemId() const { return RiceSpillItemId; }
+
+	UFUNCTION(BlueprintCallable, Category="Inventory|Items")
+	FText GetRiceSpillDisplayName() const { return RiceSpillDisplayName; }
+
 	UFUNCTION(BlueprintCallable, Category="GameOver")
 	void TriggerGameOver();
 
@@ -638,6 +644,12 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category="Inventory|Items")
 	FText BowlOfRiceDisplayName = FText::FromString(TEXT("Bowl of Rice"));
+
+	UPROPERTY(EditAnywhere, Category="Inventory|Items")
+	FName RiceSpillItemId = TEXT("rice_spill");
+
+	UPROPERTY(EditAnywhere, Category="Inventory|Items")
+	FText RiceSpillDisplayName = FText::FromString(TEXT("Rice Pile"));
 
 	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
 	TSubclassOf<AItemPickup> RiceSpillPickupClassOverride;
