@@ -11,6 +11,7 @@ class UHorizontalBox;
 class UInputKeySelector;
 class USlider;
 class UVerticalBox;
+class URichTextBlock;
 
 UCLASS(Abstract)
 class POC_API USettingsPanelWidget : public UUserWidget
@@ -55,6 +56,7 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	UHorizontalBox* SettingsFooterHost = nullptr;
 
+	virtual void NativeConstruct() override;
 	virtual void BuildSharedSettingsPanel();
 
 	virtual void ApplyBrightnessSetting(float Value);
@@ -103,6 +105,9 @@ protected:
 	UFUNCTION()
 	void OnMoveRightKeySelected(FInputChord SelectedKey);
 
+	UPROPERTY(meta = (BindWidget))
+	URichTextBlock* SettingsTitle = nullptr;
+	
 	UPROPERTY(Transient)
 	UComboBoxString* ResolutionDropdown = nullptr;
 

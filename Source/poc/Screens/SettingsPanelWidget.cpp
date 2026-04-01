@@ -11,6 +11,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Components/RichTextBlock.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/InputSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -90,6 +91,13 @@ namespace
 	}
 }
 
+void USettingsPanelWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	BuildSharedSettingsPanel();
+}
+
 void USettingsPanelWidget::BuildSharedSettingsPanel()
 {
 	if (!SettingsContentHost || !SettingsFooterHost || !WidgetTree)
@@ -97,6 +105,11 @@ void USettingsPanelWidget::BuildSharedSettingsPanel()
 		return;
 	}
 
+	if (SettingsTitle)
+	{
+		SettingsTitle->SetText(FText::FromString(TEXT("Settings")));
+	}
+	
 	SettingsContentHost->ClearChildren();
 	SettingsFooterHost->ClearChildren();
 	ResolutionDropdown = nullptr;
