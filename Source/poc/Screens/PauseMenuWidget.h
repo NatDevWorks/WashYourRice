@@ -10,6 +10,7 @@
 
 class UButton;
 class UOverlay;
+class UTextBlock;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FPauseMenuEvent);
 
@@ -40,6 +41,16 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio")
 	USoundBase* BtnClickSound = nullptr;
+
+	//font changes
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* Text = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* TextBlock = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* Exit = nullptr;
 
 private:
 	FName MainMenuLevelName;
