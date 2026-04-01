@@ -7,8 +7,6 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
-#include "Components/ComboBoxString.h"
-#include "Components/Slider.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Border.h"
@@ -71,30 +69,6 @@ void UTitleWidget::NativeConstruct()
 		UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Binding Btn_Exit"));
 	}
 
-	if (ResolutionDropdown)
-	{
-		ResolutionDropdown->OnSelectionChanged.AddDynamic(this, &UTitleWidget::OnResolutionChanged);
-		UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Binding ResolutionDropdown"));
-	}
-
-	if (BrightnessSlider)
-	{
-		BrightnessSlider->OnValueChanged.AddDynamic(this, &UTitleWidget::OnBrightnessChanged);
-		UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Binding BrightnessSlider"));
-	}
-
-	if (VolumeSlider)
-	{
-		VolumeSlider->OnValueChanged.AddDynamic(this, &UTitleWidget::OnVolumeChanged);
-		UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Binding VolumeSlider"));
-	}
-
-	if (Btn_ResetDefault)
-	{
-		Btn_ResetDefault->OnClicked.AddDynamic(this, &UTitleWidget::OnResetDefault);
-		UE_LOG(LogTemp, Log, TEXT("[TitleWidget] Binding Btn_ResetDefault"));
-	}
-
 	if (DifficultyOverlay)
 	{
 		DifficultyOverlay->SetVisibility(ESlateVisibility::Collapsed);
@@ -133,6 +107,7 @@ void UTitleWidget::NativeConstruct()
 	}
 	
 	EnsureNoticeUI();
+	BuildSharedSettingsPanel();
 	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.42f, 220.f, 720.f, 18, true);
 
 	PopulateGraphicsOptions();
@@ -446,6 +421,11 @@ void UTitleWidget::OnBrightnessChanged(float V)
 void UTitleWidget::OnVolumeChanged(float V)
 {
 	UGameplayStatics::SetSoundMixClassOverride(this, nullptr, nullptr, V, 1.0f, 0.1f);
+}
+
+void UTitleWidget::OnResetDefault()
+{
+	OnSharedResetDefault();
 }
 
 void UTitleWidget::OnTutorialClicked()

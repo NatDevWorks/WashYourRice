@@ -24,6 +24,7 @@
 #include "JumpscareEnemy.h"
 #include "StalkerEnemy.h"
 #include "StalkerSpawnPoint.h"
+#include "EnemySpawnUtils.h"
 #include "RadarWidget.h"
 #include "Components/EditableTextBox.h"
 #include "InventoryComponent.h"
@@ -256,6 +257,7 @@ void ABryceCharacter::BeginPlay()
         Inventory->RegisterDisplayName(BrokenFlashlightItemId, BrokenFlashlightDisplayName);
         Inventory->RegisterDisplayName(FlashlightItemId, FlashlightDisplayName);
         Inventory->RegisterDisplayName(WoodenBoardsItemId, WoodenBoardsDisplayName);
+        Inventory->RegisterDisplayName(BowlOfRiceItemId, BowlOfRiceDisplayName);
 
         if (bAutoRegisterFlashlightRecipe)
         {
@@ -2447,6 +2449,7 @@ bool ABryceCharacter::TryFindManualRadarSpawnLocation(FVector& OutLocation) cons
 	const float MinDist = FMath::Max(120.0f, GetRadarSpawnMinDistanceForNight(CurrentNightNumber));
 	const float MaxDist = FMath::Max(MinDist, GetRadarSpawnMaxDistanceForNight(CurrentNightNumber));
 	const float CollisionRadius = FMath::Max(30.0f, GetRadarSpawnCollisionRadiusForNight(CurrentNightNumber));
+	const float ClearanceZ = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
 	const FVector Origin = GetActorLocation();
 	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
 	const TArray<float> YawOffsets = {0.f, 45.f, -45.f, 90.f, -90.f, 135.f, -135.f, 180.f};
@@ -2456,12 +2459,18 @@ bool ABryceCharacter::TryFindManualRadarSpawnLocation(FVector& OutLocation) cons
 		const FVector Dir = FRotator(0.f, YawOffset, 0.f).RotateVector(Forward.IsNearlyZero() ? FVector::ForwardVector : Forward);
 		const float Dist = FMath::Clamp((MinDist + MaxDist) * 0.5f, MinDist, MaxDist);
 		const FVector Candidate = Origin + Dir * Dist;
-		const FVector Center(Candidate.X, Candidate.Y, Origin.Z);
 
+		FVector FloorPoint;
+		if (!EnemySpawnUtils::ProjectPointToFloor(World, this, Candidate, FloorPoint))
+		{
+			continue;
+		}
+
+		const FVector Center(FloorPoint.X, FloorPoint.Y, FloorPoint.Z + ClearanceZ);
 		const bool bOverlaps = World->OverlapAnyTestByChannel(Center, FQuat::Identity, ECC_WorldStatic, FCollisionShape::MakeSphere(CollisionRadius));
 		if (!bOverlaps)
 		{
-			OutLocation = Center;
+			OutLocation = FloorPoint;
 			return true;
 		}
 	}

@@ -3,17 +3,17 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Sound/SoundBase.h"
+#include "SettingsPanelWidget.h"
+#include "Components/Widget.h"
 #include "TitleWidget.generated.h"
 
 class UButton;
 class UWidget;
-class UComboBoxString;
-class USlider;
 class UCanvasPanel;
 class UTextBlock;
 
 UCLASS()
-class POC_API UTitleWidget : public UUserWidget
+class POC_API UTitleWidget : public USettingsPanelWidget
 {
 	GENERATED_BODY()
 
@@ -22,6 +22,17 @@ public:
 	virtual void NativeTick(const FGeometry& MyGeometry,
 		float InDeltaTime) override;
 	
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
+	using USettingsPanelWidget::ResolutionDropdown;
+	using USettingsPanelWidget::WindowModeDropdown;
+	using USettingsPanelWidget::BrightnessSlider;
+	using USettingsPanelWidget::VolumeSlider;
+	using USettingsPanelWidget::Btn_ResetDefault;
+	
+	UFUNCTION() void OnResetDefault();
+	UFUNCTION() void OnExitClicked();
+	UFUNCTION() void OnExitSettingsClicked();
 	UFUNCTION() void OnNewGameClicked();
 	UFUNCTION() void OnLoadGameClicked();
 	UFUNCTION() void OnSettingsClicked();
@@ -44,6 +55,7 @@ public:
 	UFUNCTION() void OnVolumeChanged(float Value);
 	UFUNCTION() void OnResetDefault();
 	
+
 	UFUNCTION() void OnDifficultyBack();
 	UFUNCTION() void OnTutorialClicked();
 	UFUNCTION() void OnDifficultyEasy();
@@ -84,9 +96,11 @@ public:
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	UButton* Btn_Hard = nullptr;
 
+
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	UButton* Btn_DifficultyBack = nullptr;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	UButton* Btn_Tutorial = nullptr;
 	

@@ -152,6 +152,7 @@ private:
 	// Tutorial reward gating for sum.cpp (tutorial reward is Cable)
 	bool bTutorialCircuitRewardGranted = false;
 	bool bNight2WoodenBoardsRewardGranted = false;
+	bool bNight3RiceBowlRewardGranted = false;
 	bool bIsTutorialMode = false;
     void BuildHomeScreen();
     void BuildEditorScreen();
@@ -169,6 +170,11 @@ private:
 	void BuildNight2TrapHallway(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildNight2RedLight(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildNight2Wordle(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildNight3Circuit(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildNight3Cube(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildNight3Frogger(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildNight3Asteroids(UVerticalBox* CodeVBox, bool bCompleted);
+	void BuildNight3FinalRiddle(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildHelloWorldPy(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildFibCpp(UVerticalBox* CodeVBox, bool bCompleted);
 	void BuildSeventeenC(UVerticalBox* CodeVBox, bool bCompleted);
@@ -180,6 +186,11 @@ private:
 	bool IsNight2TrapHallwayFile(EComputerFile File) const;
 	bool IsNight2RedLightFile(EComputerFile File) const;
 	bool IsNight2WordleFile(EComputerFile File) const;
+	bool IsNight3CircuitFile(EComputerFile File) const;
+	bool IsNight3CubeFile(EComputerFile File) const;
+	bool IsNight3FroggerFile(EComputerFile File) const;
+	bool IsNight3AsteroidsFile(EComputerFile File) const;
+	bool IsNight3FinalRiddleFile(EComputerFile File) const;
 	int32 GetActiveNightNumberForComputer() const;
 	void EnsureNight2MusicMemoryStateInitialized();
 	void QueueNight2MusicMemoryInitialPlayback();
@@ -203,10 +214,24 @@ private:
 	void RefreshNight2RedLightText();
 	void CompleteNight2RedLight();
 	void EnsureNight2WordleStateInitialized();
+	void EnsureNight3CircuitStateInitialized();
+	void EnsureNight3CubeStateInitialized();
+	void EnsureNight3FroggerStateInitialized();
+	void ResetNight3FroggerState(bool bResetDeathsAndLanes);
+	void TickNight3Frogger(float InDeltaTime);
+	void RefreshNight3FroggerText();
+	void EnsureNight3AsteroidsStateInitialized();
+	void ResetNight3AsteroidsState(bool bResetDestroyedCount);
+	void TickNight3Asteroids(float InDeltaTime);
+	void RefreshNight3AsteroidsBoard();
 	void StartNewNight2WordleRound(bool bChooseDifferentWord);
 	void RefreshNight2WordleBoard();
 	void SubmitNight2WordleGuess(const FString& GuessText);
 	void CompleteNight2Wordle();
+	void CompleteNight3Circuit();
+	void CompleteNight3Cube();
+	void CompleteNight3Frogger();
+	void CompleteNight3Asteroids();
 	TArray<int32> EvaluateNight2WordleGuess(const FString& GuessText) const;
 	bool IsNight2RedLightCurrentlyRed() const;
 	FString SerializeMusicMemoryIndices(const TArray<int32>& InValues) const;
@@ -216,6 +241,20 @@ private:
 	void DeserializeNight2RedLightState(const FString& InText);
 	FString SerializeNight2WordleState() const;
 	void DeserializeNight2WordleState(const FString& InText);
+	FString SerializeNight3CircuitState() const;
+	FString SerializeNight3CubeState() const;
+	FString SerializeNight3FroggerState() const;
+	FString SerializeNight3AsteroidsState() const;
+	void DeserializeNight3CircuitState(const FString& InText);
+	void DeserializeNight3CubeState(const FString& InText);
+	void DeserializeNight3FroggerState(const FString& InText);
+	void DeserializeNight3AsteroidsState(const FString& InText);
+	void RefreshNight3CircuitBoard();
+	void RefreshNight3CubeBoard();
+	void HandleNight3CircuitTileClicked(int32 TileIndex);
+	void HandleNight3CubePieceClicked(int32 PieceIndex);
+	void MoveNight3Frogger(int32 DeltaX, int32 DeltaRow);
+	void HandleNight3AsteroidClicked(int32 AsteroidIndex);
 	TArray<int32> DeserializeMusicMemoryIndices(const FString& InText) const;
 
     void AddCodeLine(UVerticalBox* Parent, const FString& Code);
@@ -285,6 +324,8 @@ private:
 	void UpdateNightObjectiveFeedback(const FString& Msg, const FLinearColor& Color);
 	void ShowNightObjectiveCompletionBanner(const FString& Msg);
 	void HideNightObjectiveCompletionBanner();
+	void RefreshNightObjectiveUIState();
+	bool GrantNight3RiceBowlReward();
 	void CompleteNightFromComputerObjective();
 
 	FVector2D LastViewportSize = FVector2D::ZeroVector;
@@ -402,4 +443,53 @@ private:
 	UFUNCTION() void OnNight2MusicMemoryButton6();
 	UFUNCTION() void OnNight2MusicMemoryButton7();
 	UFUNCTION() void OnNight2MusicMemoryButton8();
+	UFUNCTION() void OnNight3CircuitTile1();
+	UFUNCTION() void OnNight3CircuitTile9();
+	UFUNCTION() void OnNight3CircuitTile11();
+	UFUNCTION() void OnNight3CubePiece0();
+	UFUNCTION() void OnNight3CubePiece1();
+	UFUNCTION() void OnNight3CubePiece2();
+	UFUNCTION() void OnNight3CubePiece3();
+	UFUNCTION() void OnNight3Asteroid0();
+	UFUNCTION() void OnNight3Asteroid1();
+	UFUNCTION() void OnNight3Asteroid2();
+	UFUNCTION() void OnNight3Asteroid3();
+	UFUNCTION() void OnNight3Asteroid4();
+	UFUNCTION() void OnNight3Asteroid5();
+
+	UPROPERTY() UTextBlock* Night3CircuitStatusText = nullptr;
+	UPROPERTY() UUniformGridPanel* Night3CircuitGrid = nullptr;
+	UPROPERTY() TArray<UButton*> Night3CircuitButtons;
+	UPROPERTY() TArray<UBorder*> Night3CircuitBorders;
+	UPROPERTY() TArray<UTextBlock*> Night3CircuitTexts;
+	TArray<int32> Night3CircuitRotations;
+	bool bNight3CircuitInitialized = false;
+
+	UPROPERTY() UTextBlock* Night3CubeStatusText = nullptr;
+	UPROPERTY() TArray<UCanvasPanel*> Night3CubePieceLayers;
+	UPROPERTY() TArray<UButton*> Night3CubeRotateButtons;
+	UPROPERTY() TArray<UTextBlock*> Night3CubeRotateButtonTexts;
+	TArray<int32> Night3CubeRotations;
+	bool bNight3CubeInitialized = false;
+
+	UPROPERTY() UTextBlock* Night3FroggerStatusText = nullptr;
+	UPROPERTY() UTextBlock* Night3FroggerRenderText = nullptr;
+	float Night3FroggerPlayerX = 0.0f;
+	int32 Night3FroggerPlayerRow = 0;
+	int32 Night3FroggerDeaths = 0;
+	TArray<float> Night3FroggerLaneOffsets;
+	bool bNight3FroggerInitialized = false;
+
+	UPROPERTY() UTextBlock* Night3AsteroidsStatusText = nullptr;
+	UPROPERTY() UCanvasPanel* Night3AsteroidsCanvas = nullptr;
+	UPROPERTY() TArray<UButton*> Night3AsteroidButtons;
+	UPROPERTY() TArray<UTextBlock*> Night3AsteroidTexts;
+	int32 Night3AsteroidsDestroyed = 0;
+	TArray<float> Night3AsteroidXs;
+	TArray<float> Night3AsteroidYs;
+	TArray<float> Night3AsteroidSpeeds;
+	TArray<float> Night3AsteroidSizes;
+	TArray<float> Night3AsteroidAngles;
+	TArray<float> Night3AsteroidSpinSpeeds;
+	bool bNight3AsteroidsInitialized = false;
 };

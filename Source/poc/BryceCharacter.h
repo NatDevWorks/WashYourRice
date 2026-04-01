@@ -175,6 +175,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Inventory|Items")
 	FText GetWoodenBoardsDisplayName() const { return WoodenBoardsDisplayName; }
 
+	UFUNCTION(BlueprintCallable, Category="Inventory|Items")
+	FName GetBowlOfRiceItemId() const { return BowlOfRiceItemId; }
+
+	UFUNCTION(BlueprintCallable, Category="Inventory|Items")
+	FText GetBowlOfRiceDisplayName() const { return BowlOfRiceDisplayName; }
+
 	UFUNCTION(BlueprintCallable, Category="GameOver")
 	void TriggerGameOver();
 
@@ -614,6 +620,12 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category="Inventory|Items")
 	FText WoodenBoardsDisplayName = FText::FromString(TEXT("Wooden Boards"));
+
+	UPROPERTY(EditAnywhere, Category="Inventory|Items")
+	FName BowlOfRiceItemId = TEXT("bowl_of_rice");
+
+	UPROPERTY(EditAnywhere, Category="Inventory|Items")
+	FText BowlOfRiceDisplayName = FText::FromString(TEXT("Bowl of Rice"));
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<UInventoryAppWidget> InventoryWidgetClass;

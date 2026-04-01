@@ -46,6 +46,11 @@ void UStorySceneWidget::SetInitialStoryText(const FText& InText)
 	}
 }
 
+void UStorySceneWidget::SetContinueReturnsToTitle(bool bInReturnToTitle)
+{
+	bContinueReturnsToTitle = bInReturnToTitle;
+}
+
 void UStorySceneWidget::BuildWidgetTreeIfNeeded()
 {
 	if (!WidgetTree)
@@ -134,7 +139,14 @@ void UStorySceneWidget::OnContinueClicked()
 	{
 		if (UNightFlowSubsystem* NightFlow = GI->GetSubsystem<UNightFlowSubsystem>())
 		{
-			NightFlow->ContinueFromStoryScene();
+			if (bContinueReturnsToTitle)
+			{
+				NightFlow->AbortToTitle(GetWorld());
+			}
+			else
+			{
+				NightFlow->ContinueFromStoryScene();
+			}
 		}
 	}
 }

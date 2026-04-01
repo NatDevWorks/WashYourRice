@@ -66,6 +66,330 @@ constexpr int32 Night2WordleMaxWordLength = 5;
 constexpr int32 Night2WordleWordCount = 4;
 const TCHAR* Night2WordleWords[Night2WordleWordCount] = { TEXT("death"), TEXT("watch"), TEXT("kills"), TEXT("hunts") };
 
+constexpr int32 Night3CubePieceCount = 4;
+const int32 Night3CubeInitialRotations[Night3CubePieceCount] = { 1, 3, 2, 1 };
+
+constexpr int32 Night3FroggerWidth = 35;
+constexpr int32 Night3FroggerHeight = 12;
+constexpr int32 Night3FroggerGoalRow = 1;
+constexpr int32 Night3FroggerWaterTopRow = 2;
+constexpr int32 Night3FroggerWaterBottomRow = 4;
+constexpr int32 Night3FroggerSafeMidRow = 5;
+constexpr int32 Night3FroggerRoadTopRow = 6;
+constexpr int32 Night3FroggerRoadBottomRow = 8;
+constexpr int32 Night3FroggerStartRow = 10;
+constexpr float Night3FroggerStartX = 17.0f;
+constexpr float Night3FroggerMinX = 1.0f;
+constexpr float Night3FroggerMaxX = static_cast<float>(Night3FroggerWidth - 2);
+constexpr int32 Night3FroggerGoalCount = 5;
+const int32 Night3FroggerGoalCenters[Night3FroggerGoalCount] = { 4, 10, 17, 24, 30 };
+constexpr int32 Night3FroggerLaneCount = 6;
+const float Night3FroggerLaneSpeeds[Night3FroggerLaneCount] = { 3.0f, -3.8f, 2.7f, 4.4f, -5.2f, 5.8f };
+const int32 Night3FroggerLaneLengths[Night3FroggerLaneCount] = { 7, 6, 8, 3, 4, 3 };
+const int32 Night3FroggerLaneCounts[Night3FroggerLaneCount] = { 2, 3, 2, 3, 2, 3 };
+const float Night3FroggerLaneInitialOffsets[Night3FroggerLaneCount] = { 1.0f, 9.0f, 4.5f, 2.0f, 11.0f, 6.0f };
+const TCHAR Night3FroggerLaneChars[Night3FroggerLaneCount] = { '=', '=', '=', 'X', 'X', 'X' };
+
+TCHAR GetNight3FroggerLaneChar(const int32 LaneIndex, const int32 Segment, const int32 SegmentCount)
+{
+	if (LaneIndex >= 0 && LaneIndex < 3)
+	{
+		return (Segment == 0 || Segment == SegmentCount - 1) ? TEXT('0') : TEXT('=');
+	}
+
+	return Night3FroggerLaneChars[LaneIndex];
+}
+
+constexpr int32 Night3AsteroidCount = 6;
+constexpr int32 Night3AsteroidTargetDestroyed = 10;
+constexpr float Night3AsteroidBoardWidth = 560.0f;
+constexpr float Night3AsteroidBoardHeight = 340.0f;
+constexpr float Night3AsteroidSpawnMinX = Night3AsteroidBoardWidth + 20.0f;
+constexpr float Night3AsteroidSpawnMaxX = Night3AsteroidBoardWidth + 260.0f;
+constexpr float Night3AsteroidMinY = 34.0f;
+constexpr float Night3AsteroidMaxY = Night3AsteroidBoardHeight - 34.0f;
+
+void GenerateNight3AsteroidFromSeed(const int32 Seed, const int32 Index, float& OutX, float& OutY, float& OutSpeed, float& OutSize, float& OutAngle, float& OutSpinSpeed)
+{
+	const int32 SafeSeed = FMath::Max(0, Seed);
+	OutX = Night3AsteroidSpawnMinX + static_cast<float>((SafeSeed * 53 + Index * 47) % 240);
+	OutY = Night3AsteroidMinY + static_cast<float>((SafeSeed * 37 + Index * 71) % static_cast<int32>(Night3AsteroidMaxY - Night3AsteroidMinY));
+	OutSpeed = 110.0f + static_cast<float>((SafeSeed * 19 + Index * 23) % 85);
+	OutSize = 34.0f + static_cast<float>((SafeSeed * 11 + Index * 17) % 22);
+	OutAngle = static_cast<float>((SafeSeed * 41 + Index * 67) % 360);
+	const float SpinBase = 55.0f + static_cast<float>((SafeSeed * 13 + Index * 29) % 55);
+	OutSpinSpeed = ((SafeSeed + Index) % 2 == 0) ? SpinBase : -SpinBase;
+}
+
+enum class ENight3CircuitPieceKind : uint8
+{
+	Straight,
+	Corner
+};
+
+constexpr int32 Night3CircuitGridSize = 4;
+constexpr int32 Night3CircuitCellCount = Night3CircuitGridSize * Night3CircuitGridSize;
+constexpr int32 Night3CircuitStartIndex = 0;
+constexpr int32 Night3CircuitSinkIndex = 7;
+constexpr int32 Night3CircuitStartSide = 3; // west
+constexpr int32 Night3CircuitSinkSide = 1;  // east
+const ENight3CircuitPieceKind Night3CircuitPieceKinds[Night3CircuitCellCount] =
+{
+	ENight3CircuitPieceKind::Straight, ENight3CircuitPieceKind::Corner,  ENight3CircuitPieceKind::Corner,   ENight3CircuitPieceKind::Straight,
+	ENight3CircuitPieceKind::Straight, ENight3CircuitPieceKind::Straight, ENight3CircuitPieceKind::Straight, ENight3CircuitPieceKind::Corner,
+	ENight3CircuitPieceKind::Corner,   ENight3CircuitPieceKind::Corner,  ENight3CircuitPieceKind::Straight, ENight3CircuitPieceKind::Corner,
+	ENight3CircuitPieceKind::Straight, ENight3CircuitPieceKind::Corner,  ENight3CircuitPieceKind::Straight, ENight3CircuitPieceKind::Corner
+};
+const int32 Night3CircuitBaseRotations[Night3CircuitCellCount] =
+{
+	1, 3, 2, 0,
+	0, 0, 1, 1,
+	1, 0, 1, 0,
+	1, 3, 0, 2
+};
+const bool Night3CircuitTurnable[Night3CircuitCellCount] =
+{
+	false, true,  false, false,
+	false, false, false, false,
+	false, true,  false, true,
+	false, false, false, false
+};
+
+uint8 GetNight3CircuitConnectionMask(const ENight3CircuitPieceKind Kind, const int32 Rotation)
+{
+	switch (Kind)
+	{
+	case ENight3CircuitPieceKind::Straight:
+		return (Rotation % 2 == 0) ? static_cast<uint8>((1 << 0) | (1 << 2)) : static_cast<uint8>((1 << 1) | (1 << 3));
+	case ENight3CircuitPieceKind::Corner:
+	default:
+		switch ((Rotation % 4 + 4) % 4)
+		{
+		case 0: return static_cast<uint8>((1 << 0) | (1 << 1));
+		case 1: return static_cast<uint8>((1 << 1) | (1 << 2));
+		case 2: return static_cast<uint8>((1 << 2) | (1 << 3));
+		default: return static_cast<uint8>((1 << 3) | (1 << 0));
+		}
+	}
+}
+
+FString GetNight3CircuitGlyph(const ENight3CircuitPieceKind Kind, const int32 Rotation)
+{
+	if (Kind == ENight3CircuitPieceKind::Straight)
+	{
+		return (Rotation % 2 == 0) ? TEXT("║") : TEXT("═");
+	}
+
+	switch ((Rotation % 4 + 4) % 4)
+	{
+	case 0: return TEXT("╚");
+	case 1: return TEXT("╔");
+	case 2: return TEXT("╗");
+	default: return TEXT("╝");
+	}
+}
+
+int32 GetNight3CircuitNeighborIndex(const int32 Index, const int32 Direction)
+{
+	const int32 Row = Index / Night3CircuitGridSize;
+	const int32 Col = Index % Night3CircuitGridSize;
+	switch (Direction)
+	{
+	case 0: return (Row > 0) ? (Index - Night3CircuitGridSize) : INDEX_NONE;
+	case 1: return (Col < Night3CircuitGridSize - 1) ? (Index + 1) : INDEX_NONE;
+	case 2: return (Row < Night3CircuitGridSize - 1) ? (Index + Night3CircuitGridSize) : INDEX_NONE;
+	case 3: return (Col > 0) ? (Index - 1) : INDEX_NONE;
+	default: return INDEX_NONE;
+	}
+}
+
+int32 GetNight3CircuitOppositeDirection(const int32 Direction)
+{
+	return (Direction + 2) % 4;
+}
+
+void GetNight3CircuitEnergizedCells(const TArray<int32>& Rotations, TSet<int32>& OutEnergized)
+{
+	OutEnergized.Reset();
+	if (Rotations.Num() != Night3CircuitCellCount)
+	{
+		return;
+	}
+
+	const uint8 StartMask = GetNight3CircuitConnectionMask(Night3CircuitPieceKinds[Night3CircuitStartIndex], Rotations[Night3CircuitStartIndex]);
+	if ((StartMask & (1 << Night3CircuitStartSide)) == 0)
+	{
+		return;
+	}
+
+	TArray<int32> Frontier;
+	Frontier.Add(Night3CircuitStartIndex);
+	OutEnergized.Add(Night3CircuitStartIndex);
+
+	for (int32 FrontierIndex = 0; FrontierIndex < Frontier.Num(); ++FrontierIndex)
+	{
+		const int32 CellIndex = Frontier[FrontierIndex];
+		const uint8 CellMask = GetNight3CircuitConnectionMask(Night3CircuitPieceKinds[CellIndex], Rotations[CellIndex]);
+		for (int32 Direction = 0; Direction < 4; ++Direction)
+		{
+			if ((CellMask & (1 << Direction)) == 0)
+			{
+				continue;
+			}
+
+			const int32 NeighborIndex = GetNight3CircuitNeighborIndex(CellIndex, Direction);
+			if (NeighborIndex == INDEX_NONE || OutEnergized.Contains(NeighborIndex))
+			{
+				continue;
+			}
+
+			const uint8 NeighborMask = GetNight3CircuitConnectionMask(Night3CircuitPieceKinds[NeighborIndex], Rotations[NeighborIndex]);
+			if ((NeighborMask & (1 << GetNight3CircuitOppositeDirection(Direction))) == 0)
+			{
+				continue;
+			}
+
+			OutEnergized.Add(NeighborIndex);
+			Frontier.Add(NeighborIndex);
+		}
+	}
+}
+
+bool IsNight3CircuitSolvedForRotations(const TArray<int32>& Rotations)
+{
+	TSet<int32> Energized;
+	GetNight3CircuitEnergizedCells(Rotations, Energized);
+	if (!Energized.Contains(Night3CircuitSinkIndex))
+	{
+		return false;
+	}
+
+	const uint8 SinkMask = GetNight3CircuitConnectionMask(Night3CircuitPieceKinds[Night3CircuitSinkIndex], Rotations[Night3CircuitSinkIndex]);
+	return (SinkMask & (1 << Night3CircuitSinkSide)) != 0;
+}
+
+bool IsNight3CubeSolvedForRotations(const TArray<int32>& Rotations)
+{
+	if (Rotations.Num() != Night3CubePieceCount)
+	{
+		return false;
+	}
+
+	for (int32 Index = 0; Index < Night3CubePieceCount; ++Index)
+	{
+		if (((Rotations[Index] % 4) + 4) % 4 != 0)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+float WrapNight3FroggerLaneOffset(float Value)
+{
+	const float TrackWidth = static_cast<float>(Night3FroggerWidth - 2);
+	if (TrackWidth <= KINDA_SMALL_NUMBER)
+	{
+		return 0.0f;
+	}
+
+	Value = FMath::Fmod(Value, TrackWidth);
+	if (Value < 0.0f)
+	{
+		Value += TrackWidth;
+	}
+	return Value;
+}
+
+bool IsNight3FroggerWaterRow(const int32 Row)
+{
+	return Row >= Night3FroggerWaterTopRow && Row <= Night3FroggerWaterBottomRow;
+}
+
+bool IsNight3FroggerRoadRow(const int32 Row)
+{
+	return Row >= Night3FroggerRoadTopRow && Row <= Night3FroggerRoadBottomRow;
+}
+
+int32 GetNight3FroggerLaneIndexFromRow(const int32 Row)
+{
+	if (IsNight3FroggerWaterRow(Row))
+	{
+		return Row - Night3FroggerWaterTopRow;
+	}
+
+	if (IsNight3FroggerRoadRow(Row))
+	{
+		return 3 + (Row - Night3FroggerRoadTopRow);
+	}
+
+	return INDEX_NONE;
+}
+
+bool IsNight3FroggerGoalColumn(const int32 Col)
+{
+	for (int32 GoalIndex = 0; GoalIndex < Night3FroggerGoalCount; ++GoalIndex)
+	{
+		if (FMath::Abs(Col - Night3FroggerGoalCenters[GoalIndex]) <= 1)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool IsNight3FroggerLaneOccupiedAt(const float PlayerX, const int32 LaneIndex, const TArray<float>& LaneOffsets)
+{
+	if (!LaneOffsets.IsValidIndex(LaneIndex) || LaneIndex < 0 || LaneIndex >= Night3FroggerLaneCount)
+	{
+		return false;
+	}
+
+	const float TrackWidth = static_cast<float>(Night3FroggerWidth - 2);
+	const float LocalX = PlayerX - 1.0f;
+	const float Spacing = TrackWidth / static_cast<float>(Night3FroggerLaneCounts[LaneIndex]);
+	for (int32 ObjectIndex = 0; ObjectIndex < Night3FroggerLaneCounts[LaneIndex]; ++ObjectIndex)
+	{
+		const float Start = WrapNight3FroggerLaneOffset(LaneOffsets[LaneIndex] + (Spacing * static_cast<float>(ObjectIndex)));
+		const float End = Start + static_cast<float>(Night3FroggerLaneLengths[LaneIndex]);
+		const bool bContains = (End <= TrackWidth)
+			? (LocalX >= Start && LocalX < End)
+			: (LocalX >= Start || LocalX < (End - TrackWidth));
+		if (bContains)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void DrawNight3FroggerLaneObjects(FString& RowText, const int32 LaneIndex, const float LaneOffset)
+{
+	if (LaneIndex < 0 || LaneIndex >= Night3FroggerLaneCount)
+	{
+		return;
+	}
+
+	const int32 TrackWidth = Night3FroggerWidth - 2;
+	const float Spacing = static_cast<float>(TrackWidth) / static_cast<float>(Night3FroggerLaneCounts[LaneIndex]);
+	for (int32 ObjectIndex = 0; ObjectIndex < Night3FroggerLaneCounts[LaneIndex]; ++ObjectIndex)
+	{
+		const float Start = WrapNight3FroggerLaneOffset(LaneOffset + (Spacing * static_cast<float>(ObjectIndex)));
+		const int32 StartCell = FMath::FloorToInt(Start);
+		for (int32 Segment = 0; Segment < Night3FroggerLaneLengths[LaneIndex]; ++Segment)
+		{
+			const int32 DrawX = 1 + ((StartCell + Segment) % TrackWidth);
+			if (RowText.IsValidIndex(DrawX))
+			{
+				RowText[DrawX] = GetNight3FroggerLaneChar(LaneIndex, Segment, Night3FroggerLaneLengths[LaneIndex]);
+			}
+		}
+	}
+}
+
 int32 ChooseNight2WordleIndexDifferentFrom(int32 PreviousIndex)
 {
     if (Night2WordleWordCount <= 1)
@@ -673,6 +997,7 @@ void UComputerWidget::NativeConstruct()
 			bSumBatteryRewardGranted = Sub->bSumBatteryRewardGranted;
 			bTutorialCircuitRewardGranted = Sub->bTutorialCircuitRewardGranted;
 			bNight2WoodenBoardsRewardGranted = Sub->bNight2WoodenBoardsRewardGranted;
+			bNight3RiceBowlRewardGranted = Sub->bNight3RiceBowlRewardGranted;
 		}
 	}
 	EnsureBinaryCodeArrayInitialized();
@@ -715,6 +1040,8 @@ void UComputerWidget::NativeConstruct()
 		ShowHome();
 	}
 
+	RefreshNightObjectiveUIState();
+
 	if (bIsTutorialMode)
 	{
 		ShowTutorialOverlay(TEXT("Complete the puzzle"));
@@ -755,6 +1082,16 @@ void UComputerWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (IsNight2RedLightFile(CurrentFile) && Night2RedLightRenderText)
 	{
 		TickNight2RedLight(InDeltaTime);
+	}
+
+	if (IsNight3FroggerFile(CurrentFile) && Night3FroggerRenderText)
+	{
+		TickNight3Frogger(InDeltaTime);
+	}
+
+	if (IsNight3AsteroidsFile(CurrentFile) && Night3AsteroidsCanvas)
+	{
+		TickNight3Asteroids(InDeltaTime);
 	}
 }
 
@@ -832,6 +1169,47 @@ FReply UComputerWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyE
 				RefreshNight2RedLightText();
 			}
 			return FReply::Handled();
+		}
+	}
+
+	if (IsNight3FroggerFile(CurrentFile) && ScreenSwitcher && ScreenSwitcher->GetActiveWidget() == EditorScreen)
+	{
+		const FKey Key = InKeyEvent.GetKey();
+		if (!InKeyEvent.IsRepeat())
+		{
+			if (Key == EKeys::W || Key == EKeys::Up)
+			{
+				MoveNight3Frogger(0, -1);
+				return FReply::Handled();
+			}
+			if (Key == EKeys::S || Key == EKeys::Down)
+			{
+				MoveNight3Frogger(0, 1);
+				return FReply::Handled();
+			}
+			if (Key == EKeys::A || Key == EKeys::Left)
+			{
+				MoveNight3Frogger(-1, 0);
+				return FReply::Handled();
+			}
+			if (Key == EKeys::D || Key == EKeys::Right)
+			{
+				MoveNight3Frogger(1, 0);
+				return FReply::Handled();
+			}
+			if (Key == EKeys::R)
+			{
+				EnsureNight3FroggerStateInitialized();
+				ResetNight3FroggerState(false);
+				if (FeedbackText)
+				{
+					FeedbackText->SetText(FText::FromString(TEXT("Frogger reset.")));
+					FeedbackText->SetColorAndOpacity(FLinearColor(0.9f, 0.9f, 0.5f, 1.f));
+				}
+				CacheCurrentEditorInputsToSubsystem();
+				RefreshNight3FroggerText();
+				return FReply::Handled();
+			}
 		}
 	}
 
@@ -1147,9 +1525,20 @@ void UComputerWidget::OnNightObjectiveCommitted(const FText& Text, ETextCommit::
 
 	if (Input.Equals(Expected, ESearchCase::CaseSensitive))
 	{
-		UpdateNightObjectiveFeedback(FString::Printf(TEXT("Correct. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
-		ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
-		CompleteNightFromComputerObjective();
+		if (ActiveNightNumber == 3)
+		{
+			if (GrantNight3RiceBowlReward())
+			{
+				UpdateNightObjectiveFeedback(TEXT("The bowl of rice is now in your inventory. Take it to the door."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+				ShowNightObjectiveCompletionBanner(TEXT("BOWL OF RICE ACQUIRED"));
+			}
+		}
+		else
+		{
+			UpdateNightObjectiveFeedback(FString::Printf(TEXT("Correct. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+			ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
+			CompleteNightFromComputerObjective();
+		}
 	}
 	else
 	{
@@ -1376,16 +1765,41 @@ bool UComputerWidget::IsNight2WordleFile(EComputerFile File) const
 	return !bIsTutorialMode && GetActiveNightNumberForComputer() == 2 && File == EComputerFile::SlideCpp;
 }
 
+bool UComputerWidget::IsNight3CircuitFile(EComputerFile File) const
+{
+	return !bIsTutorialMode && GetActiveNightNumberForComputer() == 3 && File == EComputerFile::SumCpp;
+}
+
+bool UComputerWidget::IsNight3CubeFile(EComputerFile File) const
+{
+	return !bIsTutorialMode && GetActiveNightNumberForComputer() == 3 && File == EComputerFile::FibCpp;
+}
+
+bool UComputerWidget::IsNight3FroggerFile(EComputerFile File) const
+{
+	return !bIsTutorialMode && GetActiveNightNumberForComputer() == 3 && File == EComputerFile::SeventeenC;
+}
+
+bool UComputerWidget::IsNight3AsteroidsFile(EComputerFile File) const
+{
+	return !bIsTutorialMode && GetActiveNightNumberForComputer() == 3 && File == EComputerFile::PrimeCpp;
+}
+
+bool UComputerWidget::IsNight3FinalRiddleFile(EComputerFile File) const
+{
+	return !bIsTutorialMode && GetActiveNightNumberForComputer() == 3 && File == EComputerFile::SlideCpp;
+}
+
 FString UComputerWidget::GetFileName(EComputerFile File)
 {
 	switch (File)
 	{
-	case EComputerFile::SumCpp: return bIsTutorialMode ? TEXT("helloworld.py") : (IsNight2MusicMemoryFile(File) ? TEXT("melody.exe") : TEXT("sum.cpp"));
-	case EComputerFile::FibCpp: return IsNight2RiddleFile(File) ? TEXT("riddle.txt") : TEXT("maze.exe");
-	case EComputerFile::SeventeenC: return IsNight2TrapHallwayFile(File) ? TEXT("hallway.exe") : TEXT("Seventeen.c");
+	case EComputerFile::SumCpp: return bIsTutorialMode ? TEXT("helloworld.py") : (IsNight2MusicMemoryFile(File) ? TEXT("melody.exe") : (IsNight3CircuitFile(File) ? TEXT("circuit.exe") : TEXT("sum.cpp")));
+	case EComputerFile::FibCpp: return IsNight2RiddleFile(File) ? TEXT("riddle.txt") : (IsNight3CubeFile(File) ? TEXT("cube.exe") : TEXT("maze.exe"));
+	case EComputerFile::SeventeenC: return IsNight2TrapHallwayFile(File) ? TEXT("hallway.exe") : (IsNight3FroggerFile(File) ? TEXT("frogger.exe") : TEXT("Seventeen.c"));
 	// case EComputerFile::FactCpp: return TEXT("fact.cpp");
-	case EComputerFile::PrimeCpp: return IsNight2RedLightFile(File) ? TEXT("redlight.exe") : TEXT("prime.cpp");
-	case EComputerFile::SlideCpp: return IsNight2WordleFile(File) ? TEXT("wordle.exe") : TEXT("slide.cpp");
+	case EComputerFile::PrimeCpp: return IsNight2RedLightFile(File) ? TEXT("redlight.exe") : (IsNight3AsteroidsFile(File) ? TEXT("asteroids.exe") : TEXT("prime.cpp"));
+	case EComputerFile::SlideCpp: return IsNight2WordleFile(File) ? TEXT("wordle.exe") : (IsNight3FinalRiddleFile(File) ? TEXT("final.txt") : TEXT("slide.cpp"));
 	default: return TEXT("");
 	}
 }
@@ -1398,6 +1812,7 @@ void UComputerWidget::ShowHome()
 	ScreenSwitcher->SetActiveWidget(HomeScreen);
 	PopulateHomeButtons();
 	ExitMazeMode();
+	RefreshNightObjectiveUIState();
 	UpdateResponsiveLayout(true);
 }
 
@@ -1407,7 +1822,7 @@ void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 	StopNight2MusicMemoryPlayback();
 	CacheCurrentEditorInputsToSubsystem();
 	SetLastScreenEditorInSubsystem(FileToShow);
-	if (FileToShow == EComputerFile::FibCpp && !IsNight2RiddleFile(FileToShow))
+	if (FileToShow == EComputerFile::FibCpp && !IsNight2RiddleFile(FileToShow) && !IsNight3CubeFile(FileToShow))
 	{
 		EnterMazeMode();
 		return;
@@ -1419,7 +1834,7 @@ void UComputerWidget::ShowEditor(EComputerFile FileToShow)
 	if (FeedbackText) FeedbackText->SetText(FText::FromString(TEXT("")));
 	UpdateSubmitButtonVisibility();
 	UpdateResponsiveLayout(true);
-	if (IsNight2TrapHallwayFile(FileToShow) || IsNight2RedLightFile(FileToShow))
+	if (IsNight2TrapHallwayFile(FileToShow) || IsNight2RedLightFile(FileToShow) || IsNight3FroggerFile(FileToShow))
 	{
 		SetKeyboardFocus();
 	}
@@ -1488,6 +1903,15 @@ bool UComputerWidget::IsSubmitButtonVisibleTest() const
 void UComputerWidget::LoadFile(EComputerFile FileToShow)
 {
 	FeedbackIcons.Empty();
+	Night3CircuitStatusText = nullptr;
+	Night3CircuitGrid = nullptr;
+	Night3CircuitButtons.Empty();
+	Night3CircuitBorders.Empty();
+	Night3CircuitTexts.Empty();
+	Night3CubeStatusText = nullptr;
+	Night3CubePieceLayers.Empty();
+	Night3CubeRotateButtons.Empty();
+	Night3CubeRotateButtonTexts.Empty();
 	Night2TrapHallwayStatusText = nullptr;
 	Night2TrapHallwayRenderText = nullptr;
 	Night2TrapHallwayBypassInput = nullptr;
@@ -1502,6 +1926,8 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 	Night2WordleTileTexts.Empty();
 	Night2WordleGuessInput = nullptr;
 	Night2WordleBypassInput = nullptr;
+	Night3FroggerStatusText = nullptr;
+	Night3FroggerRenderText = nullptr;
     if (!FileBodyText) return;
     
     // Clear previous answer boxes and feedback
@@ -1527,30 +1953,40 @@ void UComputerWidget::LoadFile(EComputerFile FileToShow)
 				BuildHelloWorldPy(CodeVBox, bFileCompleted);
 			else if (IsNight2MusicMemoryFile(FileToShow))
 				BuildNight2MusicMemory(CodeVBox, bFileCompleted);
+			else if (IsNight3CircuitFile(FileToShow))
+				BuildNight3Circuit(CodeVBox, bFileCompleted);
 			else
 				BuildSumCpp(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::FibCpp:
 			if (IsNight2RiddleFile(FileToShow))
 				BuildNight2Riddle(CodeVBox, bFileCompleted);
+			else if (IsNight3CubeFile(FileToShow))
+				BuildNight3Cube(CodeVBox, bFileCompleted);
 			else
 				BuildFibCpp(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::SeventeenC:
 			if (IsNight2TrapHallwayFile(FileToShow))
 				BuildNight2TrapHallway(CodeVBox, bFileCompleted);
+			else if (IsNight3FroggerFile(FileToShow))
+				BuildNight3Frogger(CodeVBox, bFileCompleted);
 			else
 				BuildSeventeenC(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::PrimeCpp:
 			if (IsNight2RedLightFile(FileToShow))
 				BuildNight2RedLight(CodeVBox, bFileCompleted);
+			else if (IsNight3AsteroidsFile(FileToShow))
+				BuildNight3Asteroids(CodeVBox, bFileCompleted);
 			else
 				BuildPrimeCpp(CodeVBox, bFileCompleted);
 			break;
 		case EComputerFile::SlideCpp:
 			if (IsNight2WordleFile(FileToShow))
 				BuildNight2Wordle(CodeVBox, bFileCompleted);
+			else if (IsNight3FinalRiddleFile(FileToShow))
+				BuildNight3FinalRiddle(CodeVBox, bFileCompleted);
 			else
 				BuildSlideCpp(CodeVBox, bFileCompleted);
 			break;
@@ -1998,6 +2434,967 @@ void UComputerWidget::HandleNight2MusicMemoryButtonPressed(int32 ButtonIndex)
 	}
 }
 
+
+void UComputerWidget::EnsureNight3CircuitStateInitialized()
+{
+	if (bNight3CircuitInitialized)
+	{
+		return;
+	}
+
+	bNight3CircuitInitialized = true;
+	Night3CircuitRotations.SetNum(Night3CircuitCellCount);
+	for (int32 Index = 0; Index < Night3CircuitCellCount; ++Index)
+	{
+		Night3CircuitRotations[Index] = Night3CircuitBaseRotations[Index];
+	}
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			if (const FComputerFileRuntimeState* State = Sub->FileRuntimeStates.Find(EComputerFile::SumCpp))
+			{
+				if (State->AnswerTexts.Num() > 0)
+				{
+					DeserializeNight3CircuitState(State->AnswerTexts[0]);
+				}
+			}
+		}
+	}
+}
+
+FString UComputerWidget::SerializeNight3CircuitState() const
+{
+	if (Night3CircuitRotations.Num() != Night3CircuitCellCount)
+	{
+		return FString();
+	}
+
+	FString Out;
+	for (int32 Index = 0; Index < Night3CircuitCellCount; ++Index)
+	{
+		if (Index > 0)
+		{
+			Out += TEXT(",");
+		}
+		Out += FString::FromInt(Night3CircuitRotations[Index]);
+	}
+	return Out;
+}
+
+void UComputerWidget::DeserializeNight3CircuitState(const FString& InText)
+{
+	Night3CircuitRotations.SetNum(Night3CircuitCellCount);
+	for (int32 Index = 0; Index < Night3CircuitCellCount; ++Index)
+	{
+		Night3CircuitRotations[Index] = Night3CircuitBaseRotations[Index];
+	}
+
+	TArray<FString> Parts;
+	InText.ParseIntoArray(Parts, TEXT(","), true);
+	if (Parts.Num() != Night3CircuitCellCount)
+	{
+		return;
+	}
+
+	for (int32 Index = 0; Index < Night3CircuitCellCount; ++Index)
+	{
+		const int32 ParsedRotation = FCString::Atoi(*Parts[Index]);
+		Night3CircuitRotations[Index] = (Night3CircuitPieceKinds[Index] == ENight3CircuitPieceKind::Straight)
+			? (ParsedRotation % 2 + 2) % 2
+			: (ParsedRotation % 4 + 4) % 4;
+	}
+}
+
+void UComputerWidget::RefreshNight3CircuitBoard()
+{
+	if (!Night3CircuitStatusText)
+	{
+		return;
+	}
+
+	EnsureNight3CircuitStateInitialized();
+	const bool bCompleted = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	const bool bCanInteract = (!bCompleted && static_cast<int32>(CurrentFile) == CurrentProgress);
+
+	TSet<int32> Energized;
+	GetNight3CircuitEnergizedCells(Night3CircuitRotations, Energized);
+	const bool bSolved = IsNight3CircuitSolvedForRotations(Night3CircuitRotations);
+
+	for (int32 Index = 0; Index < Night3CircuitCellCount; ++Index)
+	{
+		if (Night3CircuitTexts.IsValidIndex(Index) && Night3CircuitTexts[Index])
+		{
+			const FString Glyph = GetNight3CircuitGlyph(Night3CircuitPieceKinds[Index], Night3CircuitRotations[Index]);
+			FString TileLabel = Glyph;
+			FSlateFontInfo TileFont = FCoreStyle::GetDefaultFontStyle("Bold", 60);
+			if (Index == Night3CircuitStartIndex)
+			{
+				TileLabel = FString::Printf(TEXT("IN\n%s"), *Glyph);
+				TileFont = FCoreStyle::GetDefaultFontStyle("Regular", 30);
+			}
+			else if (Index == Night3CircuitSinkIndex)
+			{
+				TileLabel = FString::Printf(TEXT("OUT\n%s"), *Glyph);
+				TileFont = FCoreStyle::GetDefaultFontStyle("Regular", 30);
+			}
+
+			Night3CircuitTexts[Index]->SetText(FText::FromString(TileLabel));
+			Night3CircuitTexts[Index]->SetFont(TileFont);
+			Night3CircuitTexts[Index]->SetColorAndOpacity(FLinearColor(0.05f, 0.05f, 0.05f, 1.f));
+		}
+
+		if (Night3CircuitBorders.IsValidIndex(Index) && Night3CircuitBorders[Index])
+		{
+			FLinearColor CellColor = Night3CircuitTurnable[Index]
+				? FLinearColor(0.42f, 0.66f, 0.93f, 1.f)
+				: FLinearColor(0.67f, 0.70f, 0.74f, 1.f);
+
+			if (Index == Night3CircuitStartIndex)
+			{
+				CellColor = FLinearColor(0.87f, 0.47f, 0.28f, 1.f);
+			}
+			else if (Index == Night3CircuitSinkIndex)
+			{
+				CellColor = FLinearColor(0.40f, 0.72f, 0.44f, 1.f);
+			}
+
+			if (Energized.Contains(Index))
+			{
+				CellColor = FLinearColor(0.96f, 0.82f, 0.36f, 1.f);
+				if (Index == Night3CircuitSinkIndex && !bSolved)
+				{
+					CellColor = FLinearColor(0.76f, 0.87f, 0.38f, 1.f);
+				}
+			}
+			if (Index == Night3CircuitSinkIndex && bSolved)
+			{
+				CellColor = FLinearColor(0.45f, 0.90f, 0.55f, 1.f);
+			}
+			Night3CircuitBorders[Index]->SetBrushColor(CellColor);
+		}
+
+		if (Night3CircuitButtons.IsValidIndex(Index) && Night3CircuitButtons[Index])
+		{
+			Night3CircuitButtons[Index]->SetIsEnabled(bCanInteract && Night3CircuitTurnable[Index]);
+		}
+	}
+
+	if (Night3CircuitStatusText)
+	{
+		if (bCompleted)
+		{
+			Night3CircuitStatusText->SetText(FText::FromString(TEXT("Circuit restored. Binary string unlocked.")));
+			Night3CircuitStatusText->SetColorAndOpacity(FLinearColor(0.20f, 0.55f, 0.20f, 1.f));
+		}
+		else
+		{
+			Night3CircuitStatusText->SetText(FText::FromString(TEXT("Route power from the orange IN panel to the green OUT panel. Only the 3 blue panels rotate.")));
+			Night3CircuitStatusText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+		}
+	}
+}
+
+void UComputerWidget::HandleNight3CircuitTileClicked(int32 TileIndex)
+{
+	EnsureNight3CircuitStateInitialized();
+	if (!Night3CircuitTurnable[TileIndex] || static_cast<int32>(CurrentFile) != CurrentProgress || static_cast<int32>(CurrentFile) > MaxPuzzleCount)
+	{
+		RefreshNight3CircuitBoard();
+		return;
+	}
+
+	if (Night3CircuitPieceKinds[TileIndex] == ENight3CircuitPieceKind::Straight)
+	{
+		Night3CircuitRotations[TileIndex] = (Night3CircuitRotations[TileIndex] + 1) % 2;
+	}
+	else
+	{
+		Night3CircuitRotations[TileIndex] = (Night3CircuitRotations[TileIndex] + 1) % 4;
+	}
+
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight3CircuitBoard();
+	if (IsNight3CircuitSolvedForRotations(Night3CircuitRotations))
+	{
+		CompleteNight3Circuit();
+		OnAnswerValidated.Broadcast(true);
+	}
+}
+
+void UComputerWidget::CompleteNight3Circuit()
+{
+	if (CurrentFile != EComputerFile::SumCpp || !IsNight3CircuitFile(CurrentFile) || static_cast<int32>(CurrentFile) != CurrentProgress)
+	{
+		return;
+	}
+
+	EnsureBinaryCodeForFile(EComputerFile::SumCpp);
+	OnPuzzleCompleted.Broadcast(EComputerFile::SumCpp);
+
+	if (CurrentProgress <= MaxPuzzleCount)
+	{
+		CurrentProgress++;
+		if (CurrentProgress == AllPuzzlesCompleteProgressValue)
+		{
+			OnAllPuzzlesCompleted.Broadcast();
+		}
+	}
+
+	if (FeedbackText)
+	{
+		FeedbackText->SetText(FText::FromString(TEXT("Circuit restored. Binary string unlocked.")));
+		FeedbackText->SetColorAndOpacity(FLinearColor(0.95f, 0.78f, 0.18f, 1.f));
+	}
+
+	SaveProgress();
+	CacheCurrentEditorInputsToSubsystem();
+	PopulateHomeButtons();
+	UpdateSubmitButtonVisibility();
+	RefreshNight3CircuitBoard();
+}
+
+void UComputerWidget::EnsureNight3CubeStateInitialized()
+{
+	if (bNight3CubeInitialized)
+	{
+		return;
+	}
+
+	bNight3CubeInitialized = true;
+	Night3CubeRotations.SetNum(Night3CubePieceCount);
+	for (int32 Index = 0; Index < Night3CubePieceCount; ++Index)
+	{
+		Night3CubeRotations[Index] = Night3CubeInitialRotations[Index];
+	}
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			if (const FComputerFileRuntimeState* State = Sub->FileRuntimeStates.Find(EComputerFile::FibCpp))
+			{
+				if (State->AnswerTexts.Num() > 0)
+				{
+					DeserializeNight3CubeState(State->AnswerTexts[0]);
+				}
+			}
+		}
+	}
+}
+
+FString UComputerWidget::SerializeNight3CubeState() const
+{
+	if (Night3CubeRotations.Num() != Night3CubePieceCount)
+	{
+		return FString();
+	}
+
+	FString Out;
+	for (int32 Index = 0; Index < Night3CubePieceCount; ++Index)
+	{
+		if (Index > 0)
+		{
+			Out += TEXT(",");
+		}
+		Out += FString::FromInt(((Night3CubeRotations[Index] % 4) + 4) % 4);
+	}
+	return Out;
+}
+
+void UComputerWidget::DeserializeNight3CubeState(const FString& InText)
+{
+	Night3CubeRotations.SetNum(Night3CubePieceCount);
+	for (int32 Index = 0; Index < Night3CubePieceCount; ++Index)
+	{
+		Night3CubeRotations[Index] = Night3CubeInitialRotations[Index];
+	}
+
+	TArray<FString> Parts;
+	InText.ParseIntoArray(Parts, TEXT(","), true);
+	if (Parts.Num() != Night3CubePieceCount)
+	{
+		return;
+	}
+
+	for (int32 Index = 0; Index < Night3CubePieceCount; ++Index)
+	{
+		Night3CubeRotations[Index] = (FCString::Atoi(*Parts[Index]) % 4 + 4) % 4;
+	}
+}
+
+void UComputerWidget::RefreshNight3CubeBoard()
+{
+	if (!Night3CubeStatusText)
+	{
+		return;
+	}
+
+	EnsureNight3CubeStateInitialized();
+	const bool bCompleted = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	const bool bCanInteract = (!bCompleted && static_cast<int32>(CurrentFile) == CurrentProgress);
+
+	static const FLinearColor PieceColors[Night3CubePieceCount] =
+	{
+		FLinearColor(0.98f, 0.62f, 0.75f, 1.f),
+		FLinearColor(0.57f, 0.87f, 0.95f, 1.f),
+		FLinearColor(0.98f, 0.88f, 0.53f, 1.f),
+		FLinearColor(0.73f, 0.94f, 0.73f, 1.f)
+	};
+
+	for (int32 Index = 0; Index < Night3CubePieceCount; ++Index)
+	{
+		if (Night3CubePieceLayers.IsValidIndex(Index) && Night3CubePieceLayers[Index])
+		{
+			Night3CubePieceLayers[Index]->SetRenderTransformAngle(static_cast<float>(Night3CubeRotations[Index] * 90));
+			Night3CubePieceLayers[Index]->SetRenderOpacity(bCompleted ? 0.92f : 0.88f);
+		}
+
+		if (Night3CubeRotateButtons.IsValidIndex(Index) && Night3CubeRotateButtons[Index])
+		{
+			Night3CubeRotateButtons[Index]->SetIsEnabled(bCanInteract);
+			Night3CubeRotateButtons[Index]->SetBackgroundColor(PieceColors[Index]);
+		}
+
+		if (Night3CubeRotateButtonTexts.IsValidIndex(Index) && Night3CubeRotateButtonTexts[Index])
+		{
+			Night3CubeRotateButtonTexts[Index]->SetText(FText::FromString(FString::Printf(TEXT("Piece %c  (%d°)"), TCHAR('A' + Index), Night3CubeRotations[Index] * 90)));
+		}
+	}
+
+	if (bCompleted)
+	{
+		Night3CubeStatusText->SetText(FText::FromString(TEXT("Cube reconstructed. Binary string unlocked.")));
+		Night3CubeStatusText->SetColorAndOpacity(FLinearColor(0.20f, 0.55f, 0.20f, 1.f));
+	}
+	else
+	{
+		Night3CubeStatusText->SetText(FText::FromString(TEXT("Rotate each colored piece until its lines sit directly on top of the gray cube outline.")));
+		Night3CubeStatusText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+	}
+}
+
+void UComputerWidget::HandleNight3CubePieceClicked(int32 PieceIndex)
+{
+	EnsureNight3CubeStateInitialized();
+	if (!Night3CubeRotations.IsValidIndex(PieceIndex) || static_cast<int32>(CurrentFile) != CurrentProgress || static_cast<int32>(CurrentFile) > MaxPuzzleCount)
+	{
+		RefreshNight3CubeBoard();
+		return;
+	}
+
+	Night3CubeRotations[PieceIndex] = (Night3CubeRotations[PieceIndex] + 1) % 4;
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight3CubeBoard();
+	if (IsNight3CubeSolvedForRotations(Night3CubeRotations))
+	{
+		CompleteNight3Cube();
+		OnAnswerValidated.Broadcast(true);
+	}
+}
+
+void UComputerWidget::CompleteNight3Cube()
+{
+	if (CurrentFile != EComputerFile::FibCpp || !IsNight3CubeFile(CurrentFile) || static_cast<int32>(CurrentFile) != CurrentProgress)
+	{
+		return;
+	}
+
+	for (int32 Index = 0; Index < Night3CubePieceCount; ++Index)
+	{
+		if (Night3CubeRotations.IsValidIndex(Index))
+		{
+			Night3CubeRotations[Index] = 0;
+		}
+	}
+
+	EnsureBinaryCodeForFile(EComputerFile::FibCpp);
+	OnPuzzleCompleted.Broadcast(EComputerFile::FibCpp);
+
+	if (CurrentProgress <= MaxPuzzleCount)
+	{
+		CurrentProgress++;
+		if (CurrentProgress == AllPuzzlesCompleteProgressValue)
+		{
+			OnAllPuzzlesCompleted.Broadcast();
+		}
+	}
+
+	if (FeedbackText)
+	{
+		FeedbackText->SetText(FText::FromString(TEXT("Cube reconstructed. Binary string unlocked.")));
+		FeedbackText->SetColorAndOpacity(FLinearColor(0.95f, 0.78f, 0.18f, 1.f));
+	}
+
+	SaveProgress();
+	CacheCurrentEditorInputsToSubsystem();
+	PopulateHomeButtons();
+	UpdateSubmitButtonVisibility();
+	RefreshNight3CubeBoard();
+}
+
+void UComputerWidget::EnsureNight3FroggerStateInitialized()
+{
+	if (bNight3FroggerInitialized)
+	{
+		return;
+	}
+
+	bNight3FroggerInitialized = true;
+	Night3FroggerLaneOffsets.SetNum(Night3FroggerLaneCount);
+	ResetNight3FroggerState(true);
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			if (const FComputerFileRuntimeState* State = Sub->FileRuntimeStates.Find(EComputerFile::SeventeenC))
+			{
+				if (State->AnswerTexts.Num() > 0)
+				{
+					DeserializeNight3FroggerState(State->AnswerTexts[0]);
+				}
+			}
+		}
+	}
+}
+
+void UComputerWidget::ResetNight3FroggerState(bool bResetDeathsAndLanes)
+{
+	Night3FroggerPlayerX = Night3FroggerStartX;
+	Night3FroggerPlayerRow = Night3FroggerStartRow;
+
+	if (bResetDeathsAndLanes)
+	{
+		Night3FroggerDeaths = 0;
+		Night3FroggerLaneOffsets.SetNum(Night3FroggerLaneCount);
+		for (int32 LaneIndex = 0; LaneIndex < Night3FroggerLaneCount; ++LaneIndex)
+		{
+			Night3FroggerLaneOffsets[LaneIndex] = Night3FroggerLaneInitialOffsets[LaneIndex];
+		}
+	}
+}
+
+FString UComputerWidget::SerializeNight3FroggerState() const
+{
+	FString Out = FString::Printf(TEXT("%.3f|%d|%d"), Night3FroggerPlayerX, Night3FroggerPlayerRow, Night3FroggerDeaths);
+	for (int32 LaneIndex = 0; LaneIndex < Night3FroggerLaneOffsets.Num(); ++LaneIndex)
+	{
+		Out += FString::Printf(TEXT("|%.3f"), Night3FroggerLaneOffsets[LaneIndex]);
+	}
+	return Out;
+}
+
+void UComputerWidget::DeserializeNight3FroggerState(const FString& InText)
+{
+	ResetNight3FroggerState(true);
+
+	TArray<FString> Parts;
+	InText.ParseIntoArray(Parts, TEXT("|"), true);
+	if (Parts.Num() < 3)
+	{
+		return;
+	}
+
+	Night3FroggerPlayerX = FMath::Clamp(FCString::Atof(*Parts[0]), Night3FroggerMinX, Night3FroggerMaxX);
+	Night3FroggerPlayerRow = FMath::Clamp(FCString::Atoi(*Parts[1]), Night3FroggerGoalRow, Night3FroggerStartRow);
+	Night3FroggerDeaths = FMath::Max(0, FCString::Atoi(*Parts[2]));
+	for (int32 LaneIndex = 0; LaneIndex < Night3FroggerLaneCount && (LaneIndex + 3) < Parts.Num(); ++LaneIndex)
+	{
+		Night3FroggerLaneOffsets[LaneIndex] = WrapNight3FroggerLaneOffset(FCString::Atof(*Parts[LaneIndex + 3]));
+	}
+}
+
+void UComputerWidget::RefreshNight3FroggerText()
+{
+	if (!Night3FroggerRenderText)
+	{
+		return;
+	}
+
+	EnsureNight3FroggerStateInitialized();
+	const bool bCompleted = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	TArray<FString> Rows;
+	Rows.SetNum(Night3FroggerHeight);
+	for (int32 Row = 0; Row < Night3FroggerHeight; ++Row)
+	{
+		Rows[Row] = FString::ChrN(Night3FroggerWidth, ' ');
+	}
+
+	for (int32 X = 0; X < Night3FroggerWidth; ++X)
+	{
+		Rows[0][X] = '#';
+		Rows[Night3FroggerHeight - 1][X] = '#';
+	}
+	for (int32 Row = 1; Row < Night3FroggerHeight - 1; ++Row)
+	{
+		Rows[Row][0] = '#';
+		Rows[Row][Night3FroggerWidth - 1] = '#';
+		for (int32 Col = 1; Col < Night3FroggerWidth - 1; ++Col)
+		{
+			TCHAR FillChar = ' ';
+			if (Row >= Night3FroggerWaterTopRow && Row <= Night3FroggerWaterBottomRow)
+			{
+				FillChar = '~';
+			}
+			else if (Row == Night3FroggerSafeMidRow || Row == Night3FroggerStartRow)
+			{
+				FillChar = '=';
+			}
+			else if (Row >= Night3FroggerRoadTopRow && Row <= Night3FroggerRoadBottomRow)
+			{
+				FillChar = '.';
+			}
+			Rows[Row][Col] = FillChar;
+		}
+	}
+
+	for (int32 Col = 1; Col < Night3FroggerWidth - 1; ++Col)
+	{
+		Rows[Night3FroggerGoalRow][Col] = IsNight3FroggerGoalColumn(Col) ? 'U' : ' ';
+	}
+
+	for (int32 LaneIndex = 0; LaneIndex < Night3FroggerLaneCount; ++LaneIndex)
+	{
+		const int32 Row = (LaneIndex < 3) ? (Night3FroggerWaterTopRow + LaneIndex) : (Night3FroggerRoadTopRow + (LaneIndex - 3));
+		DrawNight3FroggerLaneObjects(Rows[Row], LaneIndex, Night3FroggerLaneOffsets.IsValidIndex(LaneIndex) ? Night3FroggerLaneOffsets[LaneIndex] : 0.0f);
+	}
+
+	const int32 PlayerCol = FMath::Clamp(FMath::RoundToInt(Night3FroggerPlayerX), 1, Night3FroggerWidth - 2);
+	const int32 PlayerRow = FMath::Clamp(Night3FroggerPlayerRow, 1, Night3FroggerHeight - 2);
+	Rows[PlayerRow][PlayerCol] = '@';
+
+	Night3FroggerRenderText->SetText(FText::FromString(FString::Join(Rows, TEXT("\n"))));
+
+	if (Night3FroggerStatusText)
+	{
+		if (bCompleted)
+		{
+			Night3FroggerStatusText->SetText(FText::FromString(TEXT("Frog escaped the highway. Binary string unlocked.")));
+			Night3FroggerStatusText->SetColorAndOpacity(FLinearColor(0.2f, 0.55f, 0.2f, 1.f));
+		}
+		else
+		{
+			Night3FroggerStatusText->SetText(FText::FromString(FString::Printf(TEXT("WASD / Arrows move  |  R reset\nCross the road, ride the logs, and jump into any top goal. Deaths: %d"), Night3FroggerDeaths)));
+			Night3FroggerStatusText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+		}
+	}
+}
+
+void UComputerWidget::CompleteNight3Frogger()
+{
+	if (CurrentFile != EComputerFile::SeventeenC || !IsNight3FroggerFile(CurrentFile) || static_cast<int32>(CurrentFile) != CurrentProgress)
+	{
+		return;
+	}
+
+	Night3FroggerPlayerRow = Night3FroggerGoalRow;
+	Night3FroggerPlayerX = static_cast<float>(Night3FroggerGoalCenters[2]);
+
+	EnsureBinaryCodeForFile(EComputerFile::SeventeenC);
+	OnPuzzleCompleted.Broadcast(EComputerFile::SeventeenC);
+
+	if (CurrentProgress <= MaxPuzzleCount)
+	{
+		CurrentProgress++;
+		if (CurrentProgress == AllPuzzlesCompleteProgressValue)
+		{
+			OnAllPuzzlesCompleted.Broadcast();
+		}
+	}
+
+	if (FeedbackText)
+	{
+		FeedbackText->SetText(FText::FromString(TEXT("Frog escaped the highway. Binary string unlocked.")));
+		FeedbackText->SetColorAndOpacity(FLinearColor(0.95f, 0.78f, 0.18f, 1.f));
+	}
+
+	SaveProgress();
+	CacheCurrentEditorInputsToSubsystem();
+	PopulateHomeButtons();
+	UpdateSubmitButtonVisibility();
+	RefreshNight3FroggerText();
+}
+
+void UComputerWidget::MoveNight3Frogger(int32 DeltaX, int32 DeltaRow)
+{
+	EnsureNight3FroggerStateInitialized();
+	if (CurrentFile != EComputerFile::SeventeenC || !IsNight3FroggerFile(CurrentFile) || static_cast<int32>(CurrentFile) != CurrentProgress)
+	{
+		RefreshNight3FroggerText();
+		return;
+	}
+
+	Night3FroggerPlayerX = FMath::Clamp(Night3FroggerPlayerX + static_cast<float>(DeltaX), Night3FroggerMinX, Night3FroggerMaxX);
+	Night3FroggerPlayerRow = FMath::Clamp(Night3FroggerPlayerRow + DeltaRow, Night3FroggerGoalRow, Night3FroggerStartRow);
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight3FroggerText();
+}
+
+void UComputerWidget::TickNight3Frogger(float InDeltaTime)
+{
+	EnsureNight3FroggerStateInitialized();
+	const bool bCompleted = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	if (bCompleted)
+	{
+		RefreshNight3FroggerText();
+		return;
+	}
+
+	for (int32 LaneIndex = 0; LaneIndex < Night3FroggerLaneCount; ++LaneIndex)
+	{
+		Night3FroggerLaneOffsets[LaneIndex] = WrapNight3FroggerLaneOffset(Night3FroggerLaneOffsets[LaneIndex] + (Night3FroggerLaneSpeeds[LaneIndex] * InDeltaTime));
+	}
+
+	auto ResetAfterFailure = [this](const FString& Message)
+	{
+		++Night3FroggerDeaths;
+		ResetNight3FroggerState(false);
+		if (FeedbackText)
+		{
+			FeedbackText->SetText(FText::FromString(Message));
+			FeedbackText->SetColorAndOpacity(FLinearColor(1.0f, 0.4f, 0.4f, 1.f));
+		}
+		CacheCurrentEditorInputsToSubsystem();
+		RefreshNight3FroggerText();
+	};
+
+	if (IsNight3FroggerWaterRow(Night3FroggerPlayerRow))
+	{
+		const int32 LaneIndex = GetNight3FroggerLaneIndexFromRow(Night3FroggerPlayerRow);
+		const bool bOnLog = IsNight3FroggerLaneOccupiedAt(Night3FroggerPlayerX, LaneIndex, Night3FroggerLaneOffsets);
+		if (!bOnLog)
+		{
+			ResetAfterFailure(TEXT("You fell into the river."));
+			return;
+		}
+
+		Night3FroggerPlayerX += Night3FroggerLaneSpeeds[LaneIndex] * InDeltaTime;
+		if (Night3FroggerPlayerX < Night3FroggerMinX || Night3FroggerPlayerX > Night3FroggerMaxX)
+		{
+			ResetAfterFailure(TEXT("A log carried you off-screen."));
+			return;
+		}
+	}
+	else if (IsNight3FroggerRoadRow(Night3FroggerPlayerRow))
+	{
+		const int32 LaneIndex = GetNight3FroggerLaneIndexFromRow(Night3FroggerPlayerRow);
+		if (IsNight3FroggerLaneOccupiedAt(Night3FroggerPlayerX, LaneIndex, Night3FroggerLaneOffsets))
+		{
+			ResetAfterFailure(TEXT("You were flattened by traffic."));
+			return;
+		}
+	}
+	else if (Night3FroggerPlayerRow == Night3FroggerGoalRow)
+	{
+		if (IsNight3FroggerGoalColumn(FMath::RoundToInt(Night3FroggerPlayerX)))
+		{
+			CompleteNight3Frogger();
+			OnAnswerValidated.Broadcast(true);
+			return;
+		}
+
+		ResetAfterFailure(TEXT("You missed the goal pad."));
+		return;
+	}
+
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight3FroggerText();
+}
+
+void UComputerWidget::OnNight3CubePiece0()
+{
+	HandleNight3CubePieceClicked(0);
+}
+
+void UComputerWidget::OnNight3CubePiece1()
+{
+	HandleNight3CubePieceClicked(1);
+}
+
+void UComputerWidget::OnNight3CubePiece2()
+{
+	HandleNight3CubePieceClicked(2);
+}
+
+void UComputerWidget::OnNight3CubePiece3()
+{
+	HandleNight3CubePieceClicked(3);
+}
+
+void UComputerWidget::OnNight3Asteroid0() { HandleNight3AsteroidClicked(0); }
+void UComputerWidget::OnNight3Asteroid1() { HandleNight3AsteroidClicked(1); }
+void UComputerWidget::OnNight3Asteroid2() { HandleNight3AsteroidClicked(2); }
+void UComputerWidget::OnNight3Asteroid3() { HandleNight3AsteroidClicked(3); }
+void UComputerWidget::OnNight3Asteroid4() { HandleNight3AsteroidClicked(4); }
+void UComputerWidget::OnNight3Asteroid5() { HandleNight3AsteroidClicked(5); }
+
+void UComputerWidget::OnNight3CircuitTile1()
+{
+	HandleNight3CircuitTileClicked(1);
+}
+
+void UComputerWidget::OnNight3CircuitTile9()
+{
+	HandleNight3CircuitTileClicked(9);
+}
+
+void UComputerWidget::OnNight3CircuitTile11()
+{
+	HandleNight3CircuitTileClicked(11);
+}
+
+
+void UComputerWidget::EnsureNight3AsteroidsStateInitialized()
+{
+	if (bNight3AsteroidsInitialized)
+	{
+		return;
+	}
+
+	bNight3AsteroidsInitialized = true;
+	ResetNight3AsteroidsState(true);
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UComputerProgressSubsystem* Sub = GI->GetSubsystem<UComputerProgressSubsystem>())
+		{
+			if (const FComputerFileRuntimeState* State = Sub->FileRuntimeStates.Find(EComputerFile::PrimeCpp))
+			{
+				if (State->AnswerTexts.Num() > 0)
+				{
+					DeserializeNight3AsteroidsState(State->AnswerTexts[0]);
+				}
+			}
+		}
+	}
+}
+
+void UComputerWidget::ResetNight3AsteroidsState(bool bResetDestroyedCount)
+{
+	Night3AsteroidButtons.SetNum(Night3AsteroidCount);
+	Night3AsteroidTexts.SetNum(Night3AsteroidCount);
+	Night3AsteroidXs.SetNum(Night3AsteroidCount);
+	Night3AsteroidYs.SetNum(Night3AsteroidCount);
+	Night3AsteroidSpeeds.SetNum(Night3AsteroidCount);
+	Night3AsteroidSizes.SetNum(Night3AsteroidCount);
+	Night3AsteroidAngles.SetNum(Night3AsteroidCount);
+	Night3AsteroidSpinSpeeds.SetNum(Night3AsteroidCount);
+
+	if (bResetDestroyedCount)
+	{
+		Night3AsteroidsDestroyed = 0;
+	}
+
+	for (int32 Index = 0; Index < Night3AsteroidCount; ++Index)
+	{
+		GenerateNight3AsteroidFromSeed(3 + Index * 5, Index,
+			Night3AsteroidXs[Index],
+			Night3AsteroidYs[Index],
+			Night3AsteroidSpeeds[Index],
+			Night3AsteroidSizes[Index],
+			Night3AsteroidAngles[Index],
+			Night3AsteroidSpinSpeeds[Index]);
+	}
+}
+
+FString UComputerWidget::SerializeNight3AsteroidsState() const
+{
+	FString Out = FString::Printf(TEXT("%d"), Night3AsteroidsDestroyed);
+	for (int32 Index = 0; Index < Night3AsteroidCount; ++Index)
+	{
+		Out += FString::Printf(TEXT("|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f"),
+			Night3AsteroidXs.IsValidIndex(Index) ? Night3AsteroidXs[Index] : 0.0f,
+			Night3AsteroidYs.IsValidIndex(Index) ? Night3AsteroidYs[Index] : 0.0f,
+			Night3AsteroidSpeeds.IsValidIndex(Index) ? Night3AsteroidSpeeds[Index] : 0.0f,
+			Night3AsteroidSizes.IsValidIndex(Index) ? Night3AsteroidSizes[Index] : 0.0f,
+			Night3AsteroidAngles.IsValidIndex(Index) ? Night3AsteroidAngles[Index] : 0.0f,
+			Night3AsteroidSpinSpeeds.IsValidIndex(Index) ? Night3AsteroidSpinSpeeds[Index] : 0.0f);
+	}
+	return Out;
+}
+
+void UComputerWidget::DeserializeNight3AsteroidsState(const FString& InText)
+{
+	ResetNight3AsteroidsState(true);
+
+	TArray<FString> Parts;
+	InText.ParseIntoArray(Parts, TEXT("|"), true);
+	if (Parts.Num() < 1)
+	{
+		return;
+	}
+
+	Night3AsteroidsDestroyed = FMath::Max(0, FCString::Atoi(*Parts[0]));
+	for (int32 Index = 0; Index < Night3AsteroidCount; ++Index)
+	{
+		const int32 Base = 1 + Index * 6;
+		if (Parts.Num() <= Base + 5)
+		{
+			break;
+		}
+		Night3AsteroidXs[Index] = FCString::Atof(*Parts[Base]);
+		Night3AsteroidYs[Index] = FCString::Atof(*Parts[Base + 1]);
+		Night3AsteroidSpeeds[Index] = FCString::Atof(*Parts[Base + 2]);
+		Night3AsteroidSizes[Index] = FCString::Atof(*Parts[Base + 3]);
+		Night3AsteroidAngles[Index] = FCString::Atof(*Parts[Base + 4]);
+		Night3AsteroidSpinSpeeds[Index] = FCString::Atof(*Parts[Base + 5]);
+	}
+}
+
+void UComputerWidget::RefreshNight3AsteroidsBoard()
+{
+	EnsureNight3AsteroidsStateInitialized();
+	const bool bCompleted = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	const bool bCanInteract = (!bCompleted && static_cast<int32>(CurrentFile) == CurrentProgress);
+
+	for (int32 Index = 0; Index < Night3AsteroidCount; ++Index)
+	{
+		if (Night3AsteroidButtons.IsValidIndex(Index) && Night3AsteroidButtons[Index])
+		{
+			Night3AsteroidButtons[Index]->SetIsEnabled(bCanInteract);
+			Night3AsteroidButtons[Index]->SetBackgroundColor(FLinearColor(0.44f, 0.31f, 0.18f, 0.96f));
+			Night3AsteroidButtons[Index]->SetRenderOpacity(bCompleted ? 0.70f : 1.0f);
+			Night3AsteroidButtons[Index]->SetRenderTransformAngle(Night3AsteroidAngles.IsValidIndex(Index) ? Night3AsteroidAngles[Index] : 0.0f);
+			if (UCanvasPanelSlot* AsteroidSlot = Cast<UCanvasPanelSlot>(Night3AsteroidButtons[Index]->Slot))
+			{
+				const float Size = Night3AsteroidSizes.IsValidIndex(Index) ? Night3AsteroidSizes[Index] : 42.0f;
+				const float X = Night3AsteroidXs.IsValidIndex(Index) ? Night3AsteroidXs[Index] : Night3AsteroidSpawnMinX;
+				const float Y = Night3AsteroidYs.IsValidIndex(Index) ? Night3AsteroidYs[Index] : Night3AsteroidMinY;
+				AsteroidSlot->SetAutoSize(false);
+				AsteroidSlot->SetSize(FVector2D(Size, Size));
+				AsteroidSlot->SetPosition(FVector2D(X - Size * 0.5f, Y - Size * 0.5f));
+			}
+		}
+		if (Night3AsteroidTexts.IsValidIndex(Index) && Night3AsteroidTexts[Index])
+		{
+			Night3AsteroidTexts[Index]->SetText(FText::FromString(TEXT("✦")));
+		}
+	}
+
+	if (Night3AsteroidsStatusText)
+	{
+		if (bCompleted)
+		{
+			Night3AsteroidsStatusText->SetText(FText::FromString(TEXT("Asteroid field cleared. Binary string unlocked.")));
+			Night3AsteroidsStatusText->SetColorAndOpacity(FLinearColor(0.2f, 0.55f, 0.2f, 1.f));
+		}
+		else
+		{
+			Night3AsteroidsStatusText->SetText(FText::FromString(FString::Printf(TEXT("Destroy 10 asteroids before they drift away. Destroyed: %d / %d"), Night3AsteroidsDestroyed, Night3AsteroidTargetDestroyed)));
+			Night3AsteroidsStatusText->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
+		}
+	}
+}
+
+void UComputerWidget::TickNight3Asteroids(float InDeltaTime)
+{
+	EnsureNight3AsteroidsStateInitialized();
+	const bool bCompleted = (static_cast<int32>(CurrentFile) < CurrentProgress);
+	if (bCompleted)
+	{
+		RefreshNight3AsteroidsBoard();
+		return;
+	}
+
+	for (int32 Index = 0; Index < Night3AsteroidCount; ++Index)
+	{
+		if (!Night3AsteroidXs.IsValidIndex(Index))
+		{
+			continue;
+		}
+		Night3AsteroidXs[Index] -= Night3AsteroidSpeeds[Index] * InDeltaTime;
+		Night3AsteroidAngles[Index] = FMath::Fmod(Night3AsteroidAngles[Index] + (Night3AsteroidSpinSpeeds[Index] * InDeltaTime), 360.0f);
+		if (Night3AsteroidXs[Index] < -Night3AsteroidSizes[Index])
+		{
+			GenerateNight3AsteroidFromSeed(100 + Night3AsteroidsDestroyed * 7 + Index * 13, Index,
+				Night3AsteroidXs[Index],
+				Night3AsteroidYs[Index],
+				Night3AsteroidSpeeds[Index],
+				Night3AsteroidSizes[Index],
+				Night3AsteroidAngles[Index],
+				Night3AsteroidSpinSpeeds[Index]);
+		}
+	}
+
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight3AsteroidsBoard();
+}
+
+void UComputerWidget::HandleNight3AsteroidClicked(int32 AsteroidIndex)
+{
+	EnsureNight3AsteroidsStateInitialized();
+	if (CurrentFile != EComputerFile::PrimeCpp || !IsNight3AsteroidsFile(CurrentFile) || static_cast<int32>(CurrentFile) != CurrentProgress)
+	{
+		RefreshNight3AsteroidsBoard();
+		return;
+	}
+
+	if (!Night3AsteroidXs.IsValidIndex(AsteroidIndex))
+	{
+		return;
+	}
+
+	++Night3AsteroidsDestroyed;
+	if (Night3AsteroidsDestroyed >= Night3AsteroidTargetDestroyed)
+	{
+		CompleteNight3Asteroids();
+		OnAnswerValidated.Broadcast(true);
+		return;
+	}
+
+	GenerateNight3AsteroidFromSeed(200 + Night3AsteroidsDestroyed * 11 + AsteroidIndex * 5, AsteroidIndex,
+		Night3AsteroidXs[AsteroidIndex],
+		Night3AsteroidYs[AsteroidIndex],
+		Night3AsteroidSpeeds[AsteroidIndex],
+		Night3AsteroidSizes[AsteroidIndex],
+		Night3AsteroidAngles[AsteroidIndex],
+		Night3AsteroidSpinSpeeds[AsteroidIndex]);
+
+	if (FeedbackText)
+	{
+		FeedbackText->SetText(FText::FromString(FString::Printf(TEXT("Asteroid destroyed. %d / %d cleared."), Night3AsteroidsDestroyed, Night3AsteroidTargetDestroyed)));
+		FeedbackText->SetColorAndOpacity(FLinearColor(0.95f, 0.78f, 0.18f, 1.f));
+	}
+
+	CacheCurrentEditorInputsToSubsystem();
+	RefreshNight3AsteroidsBoard();
+}
+
+void UComputerWidget::CompleteNight3Asteroids()
+{
+	if (CurrentFile != EComputerFile::PrimeCpp || !IsNight3AsteroidsFile(CurrentFile) || static_cast<int32>(CurrentFile) != CurrentProgress)
+	{
+		return;
+	}
+
+	Night3AsteroidsDestroyed = Night3AsteroidTargetDestroyed;
+
+	EnsureBinaryCodeForFile(EComputerFile::PrimeCpp);
+	OnPuzzleCompleted.Broadcast(EComputerFile::PrimeCpp);
+
+	if (CurrentProgress <= MaxPuzzleCount)
+	{
+		CurrentProgress++;
+		if (CurrentProgress == AllPuzzlesCompleteProgressValue)
+		{
+			OnAllPuzzlesCompleted.Broadcast();
+		}
+	}
+
+	if (FeedbackText)
+	{
+		FeedbackText->SetText(FText::FromString(TEXT("Asteroid field cleared. Binary string unlocked.")));
+		FeedbackText->SetColorAndOpacity(FLinearColor(0.95f, 0.78f, 0.18f, 1.f));
+	}
+
+	SaveProgress();
+	CacheCurrentEditorInputsToSubsystem();
+	PopulateHomeButtons();
+	UpdateSubmitButtonVisibility();
+	RefreshNight3AsteroidsBoard();
+}
 
 void UComputerWidget::EnsureNight2TrapHallwayStateInitialized()
 {
@@ -3063,6 +4460,16 @@ void UComputerWidget::OnNightObjectiveBypassClicked()
 		}
 	}
 
+	if (ActiveNightNumber == 3)
+	{
+		if (GrantNight3RiceBowlReward())
+		{
+			UpdateNightObjectiveFeedback(TEXT("Bypass accepted. The bowl of rice is now in your inventory."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+			ShowNightObjectiveCompletionBanner(TEXT("BOWL OF RICE ACQUIRED"));
+		}
+		return;
+	}
+
 	UpdateNightObjectiveFeedback(FString::Printf(TEXT("Bypass accepted. Night %d completed!"), ActiveNightNumber), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
 	ShowNightObjectiveCompletionBanner(FString::Printf(TEXT("NIGHT %d COMPLETE"), ActiveNightNumber));
 	CompleteNightFromComputerObjective();
@@ -3091,6 +4498,34 @@ void UComputerWidget::BypassCurrentPuzzle()
 		return;
 	}
 
+	if (CurrentFile == EComputerFile::SumCpp && IsNight3CircuitFile(CurrentFile))
+	{
+		CompleteNight3Circuit();
+		OnAnswerValidated.Broadcast(true);
+		return;
+	}
+
+	if (CurrentFile == EComputerFile::FibCpp && IsNight3CubeFile(CurrentFile))
+	{
+		CompleteNight3Cube();
+		OnAnswerValidated.Broadcast(true);
+		return;
+	}
+
+	if (CurrentFile == EComputerFile::SeventeenC && IsNight3FroggerFile(CurrentFile))
+	{
+		CompleteNight3Frogger();
+		OnAnswerValidated.Broadcast(true);
+		return;
+	}
+
+	if (CurrentFile == EComputerFile::PrimeCpp && IsNight3AsteroidsFile(CurrentFile))
+	{
+		CompleteNight3Asteroids();
+		OnAnswerValidated.Broadcast(true);
+		return;
+	}
+
 	if (CurrentFile == EComputerFile::SeventeenC && IsNight2TrapHallwayFile(CurrentFile))
 	{
 		CompleteNight2TrapHallway();
@@ -3109,6 +4544,16 @@ void UComputerWidget::BypassCurrentPuzzle()
 	{
 		CompleteNight2Wordle();
 		OnAnswerValidated.Broadcast(true);
+		return;
+	}
+
+	if (CurrentFile == EComputerFile::SlideCpp && IsNight3FinalRiddleFile(CurrentFile))
+	{
+		TArray<bool> BoxResults;
+		BoxResults.Init(true, AnswerBoxes.Num());
+		ShowFeedback(true, BoxResults);
+		OnAnswerValidated.Broadcast(true);
+		UpdateSubmitButtonVisibility();
 		return;
 	}
 
@@ -3195,6 +4640,18 @@ bool UComputerWidget::ValidateAnswers()
         OnAnswerValidated.Broadcast(bSolved);
         return bSolved;
     }
+    else if (CurrentFile == EComputerFile::SumCpp && IsNight3CircuitFile(CurrentFile))
+    {
+        const bool bSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+        OnAnswerValidated.Broadcast(bSolved);
+        return bSolved;
+    }
+    else if (CurrentFile == EComputerFile::FibCpp && IsNight3CubeFile(CurrentFile))
+    {
+        const bool bSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
+        OnAnswerValidated.Broadcast(bSolved);
+        return bSolved;
+    }
     else if (CurrentFile == EComputerFile::SumCpp && bIsTutorialMode)
     {
         if (AnswerBoxes.Num() > 0 && AnswerBoxes[0])
@@ -3261,7 +4718,7 @@ bool UComputerWidget::ValidateAnswers()
     }
     else if (CurrentFile == EComputerFile::SeventeenC)
     {
-        if (IsNight2TrapHallwayFile(CurrentFile))
+        if (IsNight2TrapHallwayFile(CurrentFile) || IsNight3FroggerFile(CurrentFile))
         {
             const bool bSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
             OnAnswerValidated.Broadcast(bSolved);
@@ -3285,7 +4742,7 @@ bool UComputerWidget::ValidateAnswers()
     }
     else if (CurrentFile == EComputerFile::PrimeCpp)
     {
-        if (IsNight2RedLightFile(CurrentFile))
+        if (IsNight2RedLightFile(CurrentFile) || IsNight3AsteroidsFile(CurrentFile))
         {
             const bool bSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
             OnAnswerValidated.Broadcast(bSolved);
@@ -3309,6 +4766,24 @@ bool UComputerWidget::ValidateAnswers()
             const bool bSolved = (static_cast<int32>(CurrentFile) < CurrentProgress);
             OnAnswerValidated.Broadcast(bSolved);
             return bSolved;
+        }
+
+        if (IsNight3FinalRiddleFile(CurrentFile) && AnswerBoxes.Num() > 0 && AnswerBoxes[0])
+        {
+            FString UserAnswer = AnswerBoxes[0]->GetText().ToString().TrimStartAndEnd().ToLower();
+            FString NormalizedAnswer;
+            NormalizedAnswer.Reserve(UserAnswer.Len());
+            for (TCHAR Ch : UserAnswer)
+            {
+                if (FChar::IsAlnum(Ch))
+                {
+                    NormalizedAnswer.AppendChar(Ch);
+                }
+            }
+
+            const bool bCorrect = (NormalizedAnswer == TEXT("rice") || NormalizedAnswer == TEXT("yourrice") || NormalizedAnswer == TEXT("washyourrice"));
+            BoxResults.Add(bCorrect);
+            bAllCorrect = bCorrect;
         }
     }
 
@@ -3456,8 +4931,10 @@ void UComputerWidget::UpdateSubmitButtonVisibility()
 	{
 		// Only show submit when this file is the current puzzle to solve (not yet completed).
 		// Sliding puzzle is interactive and auto-completes when solved.
-		const bool bShowSubmit = (!bIsAllDone && CurrentFile != EComputerFile::None && CurrentFile != EComputerFile::SlideCpp && !bMazeModeActive
+		const bool bShowSubmit = (!bIsAllDone && CurrentFile != EComputerFile::None && !bMazeModeActive
+			&& (CurrentFile != EComputerFile::SlideCpp || IsNight3FinalRiddleFile(CurrentFile))
 			&& !IsNight2MusicMemoryFile(CurrentFile) && !IsNight2TrapHallwayFile(CurrentFile) && !IsNight2RedLightFile(CurrentFile)
+			&& !IsNight3CircuitFile(CurrentFile) && !IsNight3CubeFile(CurrentFile) && !IsNight3FroggerFile(CurrentFile) && !IsNight3AsteroidsFile(CurrentFile)
 			&& static_cast<int32>(CurrentFile) == CurrentProgress);
 		CheckAnswerButton->SetVisibility(bShowSubmit ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
@@ -3480,6 +4957,7 @@ void UComputerWidget::SaveProgress()
 			Sub->bSumBatteryRewardGranted = bSumBatteryRewardGranted;
 			Sub->bTutorialCircuitRewardGranted = bTutorialCircuitRewardGranted;
 			Sub->bNight2WoodenBoardsRewardGranted = bNight2WoodenBoardsRewardGranted;
+			Sub->bNight3RiceBowlRewardGranted = bNight3RiceBowlRewardGranted;
 		}
 	}
 }
@@ -3499,6 +4977,26 @@ void UComputerWidget::CacheCurrentEditorInputsToSubsystem()
 			State.AnswerTexts.SetNum(2);
 			State.AnswerTexts[0] = SerializeMusicMemoryIndices(Night2MusicMemorySequence);
 			State.AnswerTexts[1] = SerializeMusicMemoryIndices(Night2MusicMemoryPlayerInput);
+		}
+		else if (IsNight3CircuitFile(CurrentFile))
+		{
+			State.AnswerTexts.SetNum(1);
+			State.AnswerTexts[0] = SerializeNight3CircuitState();
+		}
+		else if (IsNight3CubeFile(CurrentFile))
+		{
+			State.AnswerTexts.SetNum(1);
+			State.AnswerTexts[0] = SerializeNight3CubeState();
+		}
+		else if (IsNight3FroggerFile(CurrentFile))
+		{
+			State.AnswerTexts.SetNum(1);
+			State.AnswerTexts[0] = SerializeNight3FroggerState();
+		}
+		else if (IsNight3AsteroidsFile(CurrentFile))
+		{
+			State.AnswerTexts.SetNum(1);
+			State.AnswerTexts[0] = SerializeNight3AsteroidsState();
 		}
 		else if (IsNight2TrapHallwayFile(CurrentFile))
 		{
@@ -3540,6 +5038,34 @@ void UComputerWidget::RestoreCachedInputsForFile(EComputerFile FileToShow)
 	{
 		EnsureNight2MusicMemoryStateInitialized();
 		RefreshNight2MusicMemoryText();
+		return;
+	}
+
+	if (IsNight3CircuitFile(FileToShow))
+	{
+		EnsureNight3CircuitStateInitialized();
+		RefreshNight3CircuitBoard();
+		return;
+	}
+
+	if (IsNight3CubeFile(FileToShow))
+	{
+		EnsureNight3CubeStateInitialized();
+		RefreshNight3CubeBoard();
+		return;
+	}
+
+	if (IsNight3FroggerFile(FileToShow))
+	{
+		EnsureNight3FroggerStateInitialized();
+		RefreshNight3FroggerText();
+		return;
+	}
+
+	if (IsNight3AsteroidsFile(FileToShow))
+	{
+		EnsureNight3AsteroidsStateInitialized();
+		RefreshNight3AsteroidsBoard();
 		return;
 	}
 
@@ -3710,6 +5236,87 @@ void UComputerWidget::HideNightObjectiveCompletionBanner()
 	{
 		NightObjectiveBypassButton->SetIsEnabled(true);
 	}
+}
+
+void UComputerWidget::RefreshNightObjectiveUIState()
+{
+	if (!NightObjectivePrompt)
+	{
+		return;
+	}
+
+	int32 ActiveNightNumber = 1;
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			ActiveNightNumber = FMath::Max(1, Flow->GetActiveNightNumber());
+		}
+	}
+
+	if (ActiveNightNumber == 3)
+	{
+		NightObjectivePrompt->SetText(FText::FromString(TEXT("Enter the binary string from the puzzles to claim the bowl of rice.")));
+		if (bNight3RiceBowlRewardGranted)
+		{
+			UpdateNightObjectiveFeedback(TEXT("Bowl of Rice acquired. Take it to the door."), FLinearColor(0.2f, 1.f, 0.3f, 1.f));
+			ShowNightObjectiveCompletionBanner(TEXT("BOWL OF RICE ACQUIRED"));
+		}
+		else
+		{
+			HideNightObjectiveCompletionBanner();
+		}
+	}
+	else
+	{
+		NightObjectivePrompt->SetText(FText::FromString(TEXT("Enter the binary string from the puzzles to complete the night.")));
+		if (!bIsTutorialMode)
+		{
+			HideNightObjectiveCompletionBanner();
+		}
+	}
+}
+
+bool UComputerWidget::GrantNight3RiceBowlReward()
+{
+	if (bNight3RiceBowlRewardGranted)
+	{
+		RefreshNightObjectiveUIState();
+		return true;
+	}
+
+	ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn());
+	if (!Bryce)
+	{
+		UpdateNightObjectiveFeedback(TEXT("Reward failed: no player pawn."), FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+		HideNightObjectiveCompletionBanner();
+		return false;
+	}
+
+	const bool bAdded = Bryce->GiveItemById(Bryce->GetBowlOfRiceItemId(), 1, Bryce->GetBowlOfRiceDisplayName());
+	if (!bAdded)
+	{
+		UpdateNightObjectiveFeedback(TEXT("Inventory full: can't claim Bowl of Rice."), FLinearColor(1.f, 0.3f, 0.3f, 1.f));
+		HideNightObjectiveCompletionBanner();
+		return false;
+	}
+
+	bNight3RiceBowlRewardGranted = true;
+	SaveProgress();
+	PersistRuntimeState();
+	ShowTutorialOverlay(TEXT("Check your Inventory"));
+	Bryce->ShowGameNotification(FText::FromString(TEXT("Check your Inventory")));
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			Flow->SaveRuntimeProgressCheckpoint(Bryce);
+		}
+	}
+
+	RefreshNightObjectiveUIState();
+	return true;
 }
 
 void UComputerWidget::CompleteNightFromComputerObjective()

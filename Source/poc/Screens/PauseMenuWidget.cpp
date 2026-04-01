@@ -1,11 +1,9 @@
 ﻿#include "PauseMenuWidget.h"
+#include "Camera/CameraComponent.h"
 #include "Components/Button.h"
 #include "Components/Overlay.h"
-#include "Components/ComboBoxString.h"
-#include "Components/Slider.h"
-#include "Kismet/GameplayStatics.h"
-#include "Kismet/KismetSystemLibrary.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
 #include "poc/BryceCharacter.h"
@@ -55,34 +53,10 @@ void UPauseMenuWidget::NativeConstruct()
 		Btn_Back->OnClicked.AddDynamic(this, &UPauseMenuWidget::OnBackClicked);
 		UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Binding Btn_Back"));
 	}
-	if (ResolutionDropdown)
-	{
-		ResolutionDropdown->OnSelectionChanged.Clear();
-		ResolutionDropdown->OnSelectionChanged.AddDynamic(this, &UPauseMenuWidget::OnResolutionChanged);
-	}
-	if (BrightnessSlider)
-	{
-		BrightnessSlider->OnValueChanged.Clear();
-		BrightnessSlider->OnValueChanged.AddDynamic(this, &UPauseMenuWidget::OnBrightnessChanged);
-	}
-	if (VolumeSlider)
-	{
-		VolumeSlider->OnValueChanged.Clear();
-		VolumeSlider->OnValueChanged.AddDynamic(this, &UPauseMenuWidget::OnVolumeChanged);
-	}
-	if (Btn_ResetDefault)
-	{
-		Btn_ResetDefault->OnClicked.Clear();
-		Btn_ResetDefault->OnClicked.AddDynamic(this, &UPauseMenuWidget::OnResetDefault);
-	}
-	if (SettingsOverlay)
-	{
-		SettingsOverlay->SetVisibility(ESlateVisibility::Collapsed);
-	}
-	if (PauseOverlay)
-	{
-		PauseOverlay->SetVisibility(ESlateVisibility::Visible);
-	}
+
+	if (SettingsOverlay){SettingsOverlay->SetVisibility(ESlateVisibility::Collapsed);}
+	if (PauseOverlay){PauseOverlay->SetVisibility(ESlateVisibility::Visible);}
+	BuildSharedSettingsPanel();
 
 	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.40f, 220.f, 680.f, 18, true);
 
@@ -102,6 +76,28 @@ void UPauseMenuWidget::NativeConstruct()
 		QualityDropdown->OnSelectionChanged.AddDynamic(
 			this, &UPauseMenuWidget::OnQualityChanged);
 	}
+}
+
+void UPauseMenuWidget::ApplyBrightnessSetting(float Value)
+{
+	APlayerController* PC = GetOwningPlayer();
+	ABryceCharacter* Bryce = PC ? Cast<ABryceCharacter>(PC->GetPawn()) : nullptr;
+	if (!Bryce || !Bryce->Camera)
+	{
+		Super::ApplyBrightnessSetting(Value);
+		return;
+	}
+
+	UCameraComponent* Camera = Bryce->Camera;
+	Camera->PostProcessBlendWeight = 1.0f;
+
+	FPostProcessSettings& PPS = Camera->PostProcessSettings;
+	PPS.bOverride_AutoExposureBias = true;
+	PPS.AutoExposureBias = FMath::Lerp(-1.5f, 1.5f, Value);
+
+	PPS.bOverride_ColorGamma = true;
+	const float GammaScale = FMath::Lerp(0.8f, 1.2f, Value);
+	PPS.ColorGamma = FVector4(GammaScale, GammaScale, GammaScale, 1.0f);
 }
 
 void UPauseMenuWidget::OnResumeClicked()
@@ -125,7 +121,7 @@ void UPauseMenuWidget::OnRestartClicked()
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Restart clicked"));
 
 	UWorld* World = GetWorld();
-	if (!World) return;
+	if (!World){return;}
 
 	UGameplayStatics::SetGamePaused(World, false);
 
@@ -138,8 +134,8 @@ void UPauseMenuWidget::OnSettingsClicked()
 	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Settings clicked"));
 
-	if (SettingsOverlay) SettingsOverlay->SetVisibility(ESlateVisibility::Visible);
-	if (PauseOverlay) PauseOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	if (SettingsOverlay){SettingsOverlay->SetVisibility(ESlateVisibility::Visible);}
+	if (PauseOverlay){PauseOverlay->SetVisibility(ESlateVisibility::Collapsed);}
 }
 
 void UPauseMenuWidget::OnBackClicked()
@@ -147,8 +143,8 @@ void UPauseMenuWidget::OnBackClicked()
 	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Back clicked"));
 
-	if (SettingsOverlay) SettingsOverlay->SetVisibility(ESlateVisibility::Collapsed);
-	if (PauseOverlay) PauseOverlay->SetVisibility(ESlateVisibility::Visible);
+	if (SettingsOverlay){SettingsOverlay->SetVisibility(ESlateVisibility::Collapsed);}
+	if (PauseOverlay){PauseOverlay->SetVisibility(ESlateVisibility::Visible);}
 }
 
 void UPauseMenuWidget::OnQuitClicked()
@@ -157,10 +153,9 @@ void UPauseMenuWidget::OnQuitClicked()
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Quit clicked"));
 
 	UWorld* World = GetWorld();
-	if (!World) return;
+	if (!World){return;}
 
 	UGameplayStatics::SetGamePaused(World, false);
-
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Opening level: %s"), *MainMenuLevelName.ToString());
 	UGameplayStatics::OpenLevel(World, MainMenuLevelName);
 }

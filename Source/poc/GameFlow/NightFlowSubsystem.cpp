@@ -15,8 +15,24 @@
 #include "TimerManager.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
+#include "Misc/PackageName.h"
 
 const FString UNightFlowSubsystem::SaveSlot = TEXT("WYR_SaveSlot0");
+
+namespace
+{
+	bool DoesNightMapPackageExist(const FName MapName)
+	{
+		if (MapName.IsNone())
+		{
+			return false;
+		}
+
+		const FString ShortName = MapName.ToString();
+		FString UnusedFilename;
+		return FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Maps/%s"), *ShortName), &UnusedFilename);
+	}
+}
 
 bool UNightFlowSubsystem::HasBlockingEnemyThreat() const
 {
@@ -143,6 +159,55 @@ void UNightFlowSubsystem::ContinueFromStoryScene()
 		UE_LOG(LogTemp, Log, TEXT("[NightFlow] Story scene complete. Returning to LoadingScreen before Night %d."), PendingNightNumber);
 		UGameplayStatics::OpenLevel(World, LoadingMapName);
 	}
+}
+
+bool UNightFlowSubsystem::BeginEndingCutsceneFlow(FName EndingMapName)
+{
+	UWorld* World = GetWorld();
+	if (!World || EndingMapName.IsNone())
+	{
+		return false;
+	}
+
+	if (FlowState == ENightFlowState::InNight && ActiveNightNumber > 0)
+	{
+		if (UElapsedTimeCounter* Counter = World->GetSubsystem<UElapsedTimeCounter>())
+		{
+			UnbindNightCompletion(Counter);
+			Counter->SetEnabledForNight(false);
+		}
+
+		if (CurrentSave)
+		{
+			if (ABryceCharacter* Player = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
+			{
+				CaptureRuntimeToSave(Player);
+			}
+			MarkNightCompletedInSave(ActiveNightNumber);
+			WriteSaveToDisk();
+		}
+	}
+
+	ClearReturnToTitleTimer();
+	ClearLoadingAdvanceTimer();
+	PendingStartMode = ENightStartMode::None;
+	PendingNightNumber = 1;
+	PendingDifficulty = EGameDifficulty::Normal;
+	bPendingIntroStory = false;
+	LoadingAdvanceRecoveryCount = 0;
+	bFastAdvanceNextLoading = false;
+	FlowState = ENightFlowState::Transition;
+
+	if (ActiveScenario)
+	{
+		ActiveScenario->ShutdownScenario();
+		ActiveScenario = nullptr;
+	}
+
+	const FString OpenOptions = FString::Printf(TEXT("game=/Script/poc.StorySceneGameMode"));
+	UE_LOG(LogTemp, Log, TEXT("[NightFlow] Opening ending cutscene map: %s"), *EndingMapName.ToString());
+	UGameplayStatics::OpenLevel(World, EndingMapName, true, OpenOptions);
+	return true;
 }
 
 void UNightFlowSubsystem::AbortToTitle(UWorld* World)
@@ -692,6 +757,7 @@ void UNightFlowSubsystem::ApplySaveToRuntime(UWorld* World, ABryceCharacter* Pla
 			Prog->bSumBatteryRewardGranted = CurrentSave->bSumBatteryRewardGranted;
 			Prog->bTutorialCircuitRewardGranted = CurrentSave->bTutorialCircuitRewardGranted;
 			Prog->bNight2WoodenBoardsRewardGranted = CurrentSave->bNight2WoodenBoardsRewardGranted;
+			Prog->bNight3RiceBowlRewardGranted = CurrentSave->bNight3RiceBowlRewardGranted;
 			WriteSaveToDisk();
 		}
 	}
@@ -729,6 +795,7 @@ void UNightFlowSubsystem::CaptureRuntimeToSave(ABryceCharacter* Player)
 			CurrentSave->bSumBatteryRewardGranted = Prog->bSumBatteryRewardGranted;
 			CurrentSave->bTutorialCircuitRewardGranted = Prog->bTutorialCircuitRewardGranted;
 			CurrentSave->bNight2WoodenBoardsRewardGranted = Prog->bNight2WoodenBoardsRewardGranted;
+			CurrentSave->bNight3RiceBowlRewardGranted = Prog->bNight3RiceBowlRewardGranted;
 		}
 	}
 }
@@ -789,10 +856,12 @@ void UNightFlowSubsystem::CompleteAndAdvanceActiveNight(float DelayBeforeTravelS
 			const bool bKeepBatteryReward = Prog->bSumBatteryRewardGranted;
 			const bool bKeepTutorialReward = Prog->bTutorialCircuitRewardGranted;
 			const bool bKeepNight2BoardsReward = Prog->bNight2WoodenBoardsRewardGranted;
+			const bool bKeepNight3RiceReward = Prog->bNight3RiceBowlRewardGranted;
 			Prog->ResetPuzzleProgressOnly();
 			Prog->bSumBatteryRewardGranted = bKeepBatteryReward;
 			Prog->bTutorialCircuitRewardGranted = bKeepTutorialReward;
 			Prog->bNight2WoodenBoardsRewardGranted = bKeepNight2BoardsReward;
+			Prog->bNight3RiceBowlRewardGranted = bKeepNight3RiceReward;
 		}
 	}
 
@@ -864,6 +933,20 @@ FName UNightFlowSubsystem::ResolveNightMapName(int32 NightNumber) const
 	{
 		if (Entry.NightNumber == NightNumber)
 		{
+			if (NightNumber == 3)
+			{
+				const FName PreferredNight3Map = TEXT("Night3");
+				const FName LegacyNight3Map = TEXT("Night3Map");
+				if (DoesNightMapPackageExist(PreferredNight3Map))
+				{
+					return PreferredNight3Map;
+				}
+				if (DoesNightMapPackageExist(LegacyNight3Map))
+				{
+					return LegacyNight3Map;
+				}
+			}
+
 			if (!Entry.MapName.IsNone())
 			{
 				return Entry.MapName;
@@ -892,6 +975,10 @@ int32 UNightFlowSubsystem::ResolveNightNumberFromMap(const FString& MapName) con
 		{
 			return Entry.NightNumber;
 		}
+		if (Entry.NightNumber == 3 && (MapName == TEXT("Night3") || MapName == TEXT("Night3Map")))
+		{
+			return 3;
+		}
 	}
 	return 0;
 }
@@ -915,7 +1002,7 @@ void UNightFlowSubsystem::EnsureDefaultNightEntries()
 		FNightScenarioEntry Night3Entry;
 		Night3Entry.NightNumber = 3;
 		Night3Entry.ScenarioClass = UNight3Scenario::StaticClass();
-		Night3Entry.MapName = TEXT("Night3Map");
+		Night3Entry.MapName = TEXT("Night3");
 		ImplementedNights.Add(Night3Entry);
 		return;
 	}
@@ -944,7 +1031,7 @@ void UNightFlowSubsystem::EnsureDefaultNightEntries()
 		}
 		if (Entry.NightNumber == 3 && Entry.MapName.IsNone())
 		{
-			Entry.MapName = TEXT("Night3Map");
+			Entry.MapName = TEXT("Night3");
 		}
 	}
 }

@@ -18,7 +18,8 @@ enum class EInteractableZoneType : uint8
 	Computer UMETA(DisplayName="Computer"),
 	BedRest  UMETA(DisplayName="Bed Rest"),
 	Server   UMETA(DisplayName="Server"),
-	WindowBarricade UMETA(DisplayName="Window Barricade")
+	WindowBarricade UMETA(DisplayName="Window Barricade"),
+	Door UMETA(DisplayName="Door")
 };
 
 UCLASS()
@@ -78,6 +79,21 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Bed Rest", meta=(ClampMin="0.05"))
 	float BedRecoverTickIntervalSeconds = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Door")
+	FName DoorRequiredItemId = TEXT("bowl_of_rice");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Door")
+	FText DoorRequiredItemDisplayName = FText::FromString(TEXT("Bowl of Rice"));
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Door")
+	FName DoorDestinationMapName = TEXT("EndingScene");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Door", meta=(ClampMin="1"))
+	int32 DoorRequiredNightNumber = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Door")
+	bool bConsumeDoorRequiredItemOnUse = false;
 
 	UPROPERTY()
 	TObjectPtr<UComputerWidget> ActiveWidget = nullptr;

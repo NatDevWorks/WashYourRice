@@ -12,6 +12,7 @@
 #include "poc/GameFlow/NightFlowSubsystem.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
+#include "poc/EnemySpawnUtils.h"
 
 // ---------------------------------------------------------------------
 // Init & lifecycle
@@ -141,23 +142,35 @@ FVector UTutorialSequence::ResolveTutorialEnemySpawnLocation() const
 {
 	if (!Owner) return FVector::ZeroVector;
 
+	FVector SpawnLoc;
 	if (!Owner->TutorialEndPosition.IsNearlyZero())
 	{
-		FVector SpawnLoc = Owner->TutorialEndPosition;
-		SpawnLoc.Z = Owner->GetActorLocation().Z;
-		return SpawnLoc;
+		SpawnLoc = Owner->TutorialEndPosition;
 	}
-
-	FVector Forward = FRotationMatrix(Owner->GetControlRotation()).GetUnitAxis(EAxis::X);
-	Forward.Z = 0.f;
-	Forward = Forward.GetSafeNormal();
-	if (Forward.IsNearlyZero())
+	else
 	{
-		Forward = Owner->GetActorForwardVector().GetSafeNormal2D();
+		FVector Forward = FRotationMatrix(Owner->GetControlRotation()).GetUnitAxis(EAxis::X);
+		Forward.Z = 0.f;
+		Forward = Forward.GetSafeNormal();
+		if (Forward.IsNearlyZero())
+		{
+			Forward = Owner->GetActorForwardVector().GetSafeNormal2D();
+		}
+
+		SpawnLoc = Owner->GetActorLocation() + Forward * TutorialEnemySpawnDistance;
 	}
 
-	FVector SpawnLoc = Owner->GetActorLocation() + Forward * TutorialEnemySpawnDistance;
 	SpawnLoc.Z = Owner->GetActorLocation().Z;
+
+	if (UWorld* World = Owner->GetWorld())
+	{
+		FVector FloorPoint;
+		if (EnemySpawnUtils::ProjectPointToFloor(World, Owner, SpawnLoc, FloorPoint))
+		{
+			return FloorPoint;
+		}
+	}
+
 	return SpawnLoc;
 }
 
