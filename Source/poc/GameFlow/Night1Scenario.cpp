@@ -86,6 +86,7 @@ void UNight1Scenario::StartScenario()
 	BindComputerInterface();
 	bRiceSpillEventActive = false;
 	bRiceSpillEventCompleted = false;
+	RiceSpillPickupTargetCount = 0;
 	RiceSpillCountdownRemainingSeconds = 0;
 	RiceSpillPickupsRemaining = 0;
 	ActiveRiceSpillPickups.Reset();
@@ -355,11 +356,26 @@ void UNight1Scenario::SpawnRiceSpillPickups()
 
 	CleanupRiceSpillPickups();
 
-	TSubclassOf<AItemPickup> PickupClass = RiceSpillPickupClass;
+	TSubclassOf<AItemPickup> PickupClass = LocalPlayer->GetRiceSpillPickupClassOverride();
+	if (!PickupClass)
+	{
+		PickupClass = RiceSpillPickupClass;
+	}
 	if (!PickupClass)
 	{
 		PickupClass = AItemPickup::StaticClass();
 	}
+
+	TArray<AActor*> TaggedSpawnActors;
+	if (!RiceSpillSpawnPointTag.IsNone())
+	{
+		UGameplayStatics::GetAllActorsWithTag(LocalWorld, RiceSpillSpawnPointTag, TaggedSpawnActors);
+		TaggedSpawnActors.Sort([Origin = LocalPlayer->GetActorLocation()](const AActor& A, const AActor& B)
+		{
+			return FVector::DistSquared(Origin, A.GetActorLocation()) < FVector::DistSquared(Origin, B.GetActorLocation());
+		});
+	}
+
 	const FVector Origin = LocalPlayer->GetActorLocation();
 	const FVector Forward = LocalPlayer->GetActorForwardVector().GetSafeNormal2D();
 	const FVector Right = LocalPlayer->GetActorRightVector().GetSafeNormal2D();
@@ -369,14 +385,23 @@ void UNight1Scenario::SpawnRiceSpillPickups()
 		FVector(145.0f, -45.0f, 0.0f)
 	};
 
+	RiceSpillPickupTargetCount = 0;
 	RiceSpillPickupsRemaining = 0;
 	for (int32 Index = 0; Index < FMath::Max(1, RiceSpillPickupCount); ++Index)
 	{
-		const FVector LocalOffset = RiceSpillSpawnOffsets.IsValidIndex(Index)
-			? RiceSpillSpawnOffsets[Index]
-			: DefaultOffsets[Index % DefaultOffsets.Num()];
-		FVector SpawnLocation = Origin + (Forward * LocalOffset.X) + (Right * LocalOffset.Y);
-		SpawnLocation.Z = Origin.Z + 20.0f + LocalOffset.Z;
+		FVector SpawnLocation = FVector::ZeroVector;
+		if (TaggedSpawnActors.IsValidIndex(Index) && IsValid(TaggedSpawnActors[Index]))
+		{
+			SpawnLocation = TaggedSpawnActors[Index]->GetActorLocation();
+		}
+		else
+		{
+			const FVector LocalOffset = RiceSpillSpawnOffsets.IsValidIndex(Index)
+				? RiceSpillSpawnOffsets[Index]
+				: DefaultOffsets[Index % DefaultOffsets.Num()];
+			SpawnLocation = Origin + (Forward * LocalOffset.X) + (Right * LocalOffset.Y);
+			SpawnLocation.Z = Origin.Z + 20.0f + LocalOffset.Z;
+		}
 
 		FHitResult FloorHit;
 		FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(RiceSpillPickupFloorTrace), false, LocalPlayer);
@@ -400,6 +425,7 @@ void UNight1Scenario::SpawnRiceSpillPickups()
 		SpawnedPickup->bGrantInventoryItemOnPickup = false;
 		SpawnedPickup->OnCollected.AddDynamic(this, &UNight1Scenario::HandleRicePickupCollected);
 		ActiveRiceSpillPickups.Add(SpawnedPickup);
+		++RiceSpillPickupTargetCount;
 		++RiceSpillPickupsRemaining;
 	}
 }
@@ -416,6 +442,7 @@ void UNight1Scenario::CleanupRiceSpillPickups()
 	}
 
 	ActiveRiceSpillPickups.Reset();
+	RiceSpillPickupTargetCount = 0;
 	RiceSpillPickupsRemaining = 0;
 }
 
@@ -446,7 +473,10 @@ void UNight1Scenario::HandleRicePickupCollected(AItemPickup* Pickup)
 	if (RiceSpillPickupsRemaining <= 0)
 	{
 		CompleteRiceSpillEvent();
+		return;
 	}
+
+	ShowRiceSpillCountdownDialogue();
 }
 
 void UNight1Scenario::CompleteRiceSpillEvent()
@@ -492,8 +522,10 @@ void UNight1Scenario::ShowRiceSpillCountdownDialogue() const
 	{
 		LocalPlayer->ShowDialogue(
 			FText::FromString(FString::Printf(
-				TEXT("You have %d seconds to pick up the rice we spilled."),
-				FMath::Max(0, RiceSpillCountdownRemainingSeconds))),
+				TEXT("You have %d seconds to pick up the rice we spilled. %d/%d"),
+				FMath::Max(0, RiceSpillCountdownRemainingSeconds),
+				FMath::Max(0, RiceSpillPickupTargetCount - RiceSpillPickupsRemaining),
+				FMath::Max(0, RiceSpillPickupTargetCount))),
 			1.1f,
 			FLinearColor::Red
 		);

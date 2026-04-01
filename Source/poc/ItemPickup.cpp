@@ -17,6 +17,14 @@ AItemPickup::AItemPickup()
 	SetRootComponent(InteractBox);
 	InteractBox->SetBoxExtent(FVector(50.f));
 
+	HighlightBox = CreateDefaultSubobject<UBoxComponent>(TEXT("HighlightBox"));
+	HighlightBox->SetupAttachment(InteractBox);
+	HighlightBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HighlightBox->SetGenerateOverlapEvents(false);
+	HighlightBox->SetHiddenInGame(true);
+	HighlightBox->SetVisibility(false, true);
+	HighlightBox->SetBoxExtent(InteractBox->GetUnscaledBoxExtent());
+
 	InteractBox->SetGenerateOverlapEvents(true);
 	InteractBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	InteractBox->SetCollisionObjectType(ECC_WorldDynamic);
@@ -32,6 +40,17 @@ AItemPickup::AItemPickup()
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); // visuals only
 }
 
+void AItemPickup::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+
+	if (InteractBox && HighlightBox)
+	{
+		HighlightBox->SetBoxExtent(InteractBox->GetUnscaledBoxExtent());
+	}
+
+	ApplyHighlightVisuals(false, DefaultHighlightColor);
+}
 
 void AItemPickup::BeginPlay()
 {
@@ -70,6 +89,39 @@ bool AItemPickup::TryPickup(ABryceCharacter* Collector)
 	OnCollected.Broadcast(this);
 	Destroy();
 	return true;
+}
+
+void AItemPickup::ApplyHighlightVisuals(bool bHighlighted, const FLinearColor& Color)
+{
+	if (!HighlightBox)
+	{
+		return;
+	}
+
+	HighlightBox->SetHiddenInGame(!bHighlighted);
+	HighlightBox->SetVisibility(bHighlighted, true);
+	HighlightBox->ShapeColor = Color.ToFColor(true);
+	HighlightBox->MarkRenderStateDirty();
+}
+
+void AItemPickup::SetHighlighted(bool bHighlighted, const FLinearColor& OverrideColor, bool bUseOverrideColor)
+{
+	if (bIsHighlighted == bHighlighted)
+	{
+		if (bIsHighlighted)
+		{
+			ApplyHighlightVisuals(true, bUseOverrideColor ? OverrideColor : DefaultHighlightColor);
+		}
+		return;
+	}
+
+	bIsHighlighted = bHighlighted;
+	ApplyHighlightVisuals(bHighlighted, bUseOverrideColor ? OverrideColor : DefaultHighlightColor);
+}
+
+void AItemPickup::SetHighlightedSimple(bool bHighlighted)
+{
+	SetHighlighted(bHighlighted, DefaultHighlightColor, false);
 }
 
 void AItemPickup::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,

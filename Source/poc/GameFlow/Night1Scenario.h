@@ -113,6 +113,9 @@ private:
 	TSubclassOf<AItemPickup> RiceSpillPickupClass;
 
 	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
+	FName RiceSpillSpawnPointTag = TEXT("RiceSpillSpawn");
+
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
 	TArray<FVector> RiceSpillSpawnOffsets;
 
 	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
@@ -136,6 +139,7 @@ private:
 	FTimerHandle RiceSpillComputerUsageTimerHandle;
 	FTimerHandle RiceSpillCountdownTimerHandle;
 	TArray<TWeakObjectPtr<AItemPickup>> ActiveRiceSpillPickups;
+	int32 RiceSpillPickupTargetCount = 0;
 	int32 RiceSpillCountdownRemainingSeconds = 0;
 	int32 RiceSpillPickupsRemaining = 0;
 	bool bRiceSpillEventActive = false;

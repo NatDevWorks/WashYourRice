@@ -127,6 +127,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	bool DevTriggerRiceSpillEvent();
 
+	UFUNCTION(BlueprintPure, Category="Events|Rice Spill")
+	TSubclassOf<AItemPickup> GetRiceSpillPickupClassOverride() const { return RiceSpillPickupClassOverride; }
+
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	void DevTogglePauseGame();
 
@@ -460,6 +463,9 @@ protected:
     UPROPERTY()
     TWeakObjectPtr<AInteractableZone> FocusedHighlightZone;
 
+    UPROPERTY()
+    TWeakObjectPtr<AItemPickup> FocusedHighlightPickup;
+
     void UpdateInteractableZoneHighlight();
     void ClearInteractableZoneHighlight();
 
@@ -632,6 +638,9 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category="Inventory|Items")
 	FText BowlOfRiceDisplayName = FText::FromString(TEXT("Bowl of Rice"));
+
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
+	TSubclassOf<AItemPickup> RiceSpillPickupClassOverride;
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<UInventoryAppWidget> InventoryWidgetClass;
