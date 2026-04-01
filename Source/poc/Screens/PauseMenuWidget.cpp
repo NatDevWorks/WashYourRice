@@ -1,6 +1,10 @@
 ﻿#include "PauseMenuWidget.h"
 #include "Camera/CameraComponent.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/ComboBoxString.h"
+#include "Components/Slider.h"
 #include "Components/Overlay.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -182,7 +186,8 @@ void UPauseMenuWidget::OnResolutionChanged(FString Sel, ESelectInfo::Type Type)
 
 	Settings->SetScreenResolution(FIntPoint(Width, Height));
 	Settings->ApplySettings(false);
-
+	Settings->SaveSettings();
+	
 	PocUIResponsive::ApplyResponsiveWidget(
 		this,
 		FVector2D(1920.f, 1080.f),
@@ -215,6 +220,7 @@ void UPauseMenuWidget::OnWindowModeChanged(
 	}
 
 	Settings->ApplySettings(false);
+	Settings->SaveSettings();
 }
 
 void UPauseMenuWidget::OnQualityChanged(
@@ -249,6 +255,7 @@ void UPauseMenuWidget::OnQualityChanged(
 
 	Settings->SetOverallScalabilityLevel(QualityLevel);
 	Settings->ApplySettings(false);
+	Settings->SaveSettings();
 }
 
 void UPauseMenuWidget::OnBrightnessChanged(float V)
@@ -283,6 +290,7 @@ void UPauseMenuWidget::OnResetDefault()
 		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
 		Settings->SetOverallScalabilityLevel(2);
 		Settings->ApplySettings(false);
+		Settings->SaveSettings();
 	}
 
 	if (BrightnessSlider)

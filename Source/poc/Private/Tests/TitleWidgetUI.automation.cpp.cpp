@@ -294,15 +294,15 @@ bool FTitleWidget_SettingsInnerControlsTest::RunTest(const FString& Parameters)
 
 		TestNotNull(TEXT("SettingsOverlay bound"), Title->SettingsOverlay);
 		TestNotNull(TEXT("Btn_Exit bound"), Title->Btn_Exit);
-		TestNotNull(TEXT("ResolutionDropdown bound"), Title->ResolutionDropdown);
-		TestNotNull(TEXT("BrightnessSlider bound"), Title->BrightnessSlider);
-		TestNotNull(TEXT("VolumeSlider bound"), Title->VolumeSlider);
-		TestNotNull(TEXT("Btn_ResetDefault bound"), Title->Btn_ResetDefault);
+		TestNotNull(TEXT("ResolutionDropdown bound"), Title->getResolutionDropdown());
+		TestNotNull(TEXT("BrightnessSlider bound"), Title->getBrightnessSlider());
+		TestNotNull(TEXT("VolumeSlider bound"), Title->getVolumeSlider());
+		TestNotNull(TEXT("Btn_ResetDefault bound"), Title->getResetDefaultButton());
 
 		if (!Title->SettingsOverlay ||
-			!Title->ResolutionDropdown ||
-			!Title->BrightnessSlider ||
-			!Title->VolumeSlider)
+			!Title->getResolutionDropdown() ||
+			!Title->getBrightnessSlider() ||
+			!Title->getVolumeSlider())
 		{
 			return true;
 		}
@@ -318,19 +318,19 @@ bool FTitleWidget_SettingsInnerControlsTest::RunTest(const FString& Parameters)
 
 		TestEqual(
 			TEXT("Resolution reset to 1920x1080"),
-			Title->ResolutionDropdown->GetSelectedOption(),
+			Title->getResolutionDropdown()->GetSelectedOption(),
 			FString("1920x1080")
 		);
 
 		TestEqual(
 			TEXT("Brightness reset to 0.5"),
-			Title->BrightnessSlider->GetValue(),
+			Title->getBrightnessSlider()->GetValue(),
 			0.5f
 		);
 
 		TestEqual(
 			TEXT("Volume reset to 0.75"),
-			Title->VolumeSlider->GetValue(),
+			Title->getVolumeSlider()->GetValue(),
 			0.75f
 		);
 

@@ -16,7 +16,38 @@ UCLASS(Abstract)
 class POC_API USettingsPanelWidget : public UUserWidget
 {
 	GENERATED_BODY()
+	
+public:
+	UComboBoxString* getResolutionDropdown() const
+	{
+		return ResolutionDropdown;
+	}
 
+	UComboBoxString* getWindowModeDropdown() const
+	{
+		return WindowModeDropdown;
+	}
+
+	UComboBoxString* getQualityDrop() const
+	{
+		return QualityDropdown;
+	}
+
+	USlider* getBrightnessSlider() const
+	{
+		return BrightnessSlider;
+	}
+
+	USlider* getVolumeSlider() const
+	{
+		return VolumeSlider;
+	}
+
+	UButton* getResetDefaultButton() const
+	{
+		return Btn_ResetDefault;
+	}
+	
 protected:
 	UPROPERTY(meta = (BindWidget))
 	UVerticalBox* SettingsContentHost = nullptr;
@@ -38,6 +69,9 @@ protected:
 
 	UFUNCTION()
 	void OnSharedWindowModeChanged(FString Sel, ESelectInfo::Type Type);
+
+	UFUNCTION()
+	void OnSharedQualityChanged(FString Sel, ESelectInfo::Type Type);
 
 	UFUNCTION()
 	void OnSharedBrightnessChanged(float Value);
@@ -74,6 +108,9 @@ protected:
 
 	UPROPERTY(Transient)
 	UComboBoxString* WindowModeDropdown = nullptr;
+
+	UPROPERTY(Transient)
+	UComboBoxString* QualityDropdown = nullptr;
 
 	UPROPERTY(Transient)
 	USlider* BrightnessSlider = nullptr;

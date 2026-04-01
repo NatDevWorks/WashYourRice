@@ -13,6 +13,8 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/TextBlock.h"
+#include "Components/ComboBoxString.h"
+#include "Components/Slider.h"
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
 #include "poc/UI/UIResponsiveUtils.h"
@@ -363,29 +365,6 @@ void UTitleWidget::OnResolutionChanged(FString Sel, ESelectInfo::Type Type)
 	Settings->ApplySettings(false);
 	Settings->SaveSettings();
 }
-/*
-void UTitleWidget::OnResetDefault()
-{
-	PlayBtnClick();
-
-	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
-	if (Settings)
-	{
-		Settings->SetScreenResolution(FIntPoint(1920, 1080));
-		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
-		Settings->SetOverallScalabilityLevel(2);
-		Settings->ApplySettings(false);
-	}
-
-	if (BrightnessSlider) BrightnessSlider->SetValue(0.5f);
-	if (VolumeSlider) VolumeSlider->SetValue(0.75f);
-
-	UKismetSystemLibrary::ExecuteConsoleCommand(this, TEXT("r.gamma 1.0"));
-	UGameplayStatics::SetSoundMixClassOverride(this, nullptr, nullptr, 0.75f, 1.0f, 0.1f);
-
-	ApplySavedGraphicsValuesToUI();
-}
-*/
 
 void UTitleWidget::OnResetDefault()
 {
@@ -421,11 +400,6 @@ void UTitleWidget::OnBrightnessChanged(float V)
 void UTitleWidget::OnVolumeChanged(float V)
 {
 	UGameplayStatics::SetSoundMixClassOverride(this, nullptr, nullptr, V, 1.0f, 0.1f);
-}
-
-void UTitleWidget::OnResetDefault()
-{
-	OnSharedResetDefault();
 }
 
 void UTitleWidget::OnTutorialClicked()
@@ -513,13 +487,25 @@ void UTitleWidget::PlayBtnClick()
 	}
 }
 
+
 void UTitleWidget::PopulateGraphicsOptions()
 {
 	UE_LOG(LogTemp, Warning, TEXT("PopulateGraphicsOptions ran"));
+	
+	if (ResolutionDropdown)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("WindowModeDropdown found"));
+		ResolutionDropdown->ClearOptions();
+		ResolutionDropdown->AddOption(TEXT("1280x720"));
+		ResolutionDropdown->AddOption(TEXT("1600x900"));
+		ResolutionDropdown->AddOption(TEXT("1920x1080"));
+		ResolutionDropdown->AddOption(TEXT("2560x1440"));
+		ResolutionDropdown->AddOption(TEXT("3840x2160"));
+	}
 
 	if (WindowModeDropdown)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("WindowModeDropdown found"));
+		UE_LOG(LogTemp, Warning, TEXT("QualityDropdown found"));
 		WindowModeDropdown->ClearOptions();
 		WindowModeDropdown->AddOption(TEXT("Fullscreen"));
 		WindowModeDropdown->AddOption(TEXT("WindowedFullscreen"));
@@ -536,6 +522,7 @@ void UTitleWidget::PopulateGraphicsOptions()
 		QualityDropdown->AddOption(TEXT("Epic"));
 	}
 }
+
 
 void UTitleWidget::ApplySavedGraphicsValuesToUI()
 {
