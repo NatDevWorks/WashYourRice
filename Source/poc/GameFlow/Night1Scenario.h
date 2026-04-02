@@ -10,6 +10,7 @@ class AJumpscareEnemy;
 class AStalkerEnemy;
 class AStalkerSpawnPoint;
 class AInteractableZone;
+class AItemPickup;
 class UAudioComponent;
 
 UCLASS()
@@ -24,13 +25,23 @@ public:
 	virtual bool IsStalkerThreatActiveAtZone(const AInteractableZone* Zone) const override;
 	virtual bool IsStalkerWarningAtZone(const AInteractableZone* Zone) const override;
 	virtual bool TryBarricadeStalkerAtZone(AInteractableZone* Zone, ABryceCharacter* Player) override;
+	virtual bool DebugTriggerRiceSpillEvent() override;
 
 private:
 	void BindClock();
 	void UnbindClock();
 	void BindResting();
 	void UnbindResting();
+	void BindComputerInterface();
+	void UnbindComputerInterface();
+	void StartRiceSpillEvent(bool bResetForDebug);
 	void HandlePlayerRestingChanged(bool bIsResting);
+	void SpawnRiceSpillPickups();
+	void CleanupRiceSpillPickups();
+	void CompleteRiceSpillEvent();
+	void FailRiceSpillEvent();
+	void ShowRiceSpillCountdownDialogue() const;
+	FText BuildRiceSpillStatusText() const;
 
 	void HandleNightTimeUpdated(float ElapsedSeconds, float Progress, int32 HourIndex, int32 Hour24);
 
@@ -87,4 +98,49 @@ private:
 	TWeakObjectPtr<AInteractableZone> ActiveStalkerWindowZone;
 	TWeakObjectPtr<AStalkerEnemy> ActiveStalkerEnemy;
 	TWeakObjectPtr<UAudioComponent> ActiveStalkerWarningAudio;
+
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
+	bool bEnableRiceSpillEvent = true;
+
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill", meta=(ClampMin="0.0"))
+	float RiceSpillComputerUsageThresholdSeconds = 120.0f;
+
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill", meta=(ClampMin="1"))
+	int32 RiceSpillCountdownSeconds = 30;
+
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill", meta=(ClampMin="1"))
+	int32 RiceSpillPickupCount = 3;
+
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
+	TSubclassOf<AItemPickup> RiceSpillPickupClass;
+
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
+	FName RiceSpillSpawnPointTag = TEXT("RiceSpillSpawn");
+
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
+	TArray<FVector> RiceSpillLevelSpawnCenters;
+
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill", meta=(ClampMin="0.0"))
+	float RiceSpillSpawnJitterRadius = 35.0f;
+
+	UFUNCTION()
+	void HandleComputerInterfaceStateChanged(bool bIsOpen);
+
+	UFUNCTION()
+	void HandleRiceSpillComputerUsageExpired();
+
+	UFUNCTION()
+	void HandleRiceSpillCountdownTick();
+
+	UFUNCTION()
+	void HandleRicePickupCollected(AItemPickup* Pickup);
+
+	FTimerHandle RiceSpillComputerUsageTimerHandle;
+	FTimerHandle RiceSpillCountdownTimerHandle;
+	TArray<TWeakObjectPtr<AItemPickup>> ActiveRiceSpillPickups;
+	int32 RiceSpillPickupTargetCount = 0;
+	int32 RiceSpillCountdownRemainingSeconds = 0;
+	int32 RiceSpillPickupsRemaining = 0;
+	bool bRiceSpillEventActive = false;
+	bool bRiceSpillEventCompleted = false;
 };

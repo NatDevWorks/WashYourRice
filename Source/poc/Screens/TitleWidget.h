@@ -93,6 +93,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")
 	USoundBase* BtnClickSound = nullptr;
 
+	//Text blocks with new fonts
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional))
+	UTextBlock* LoadGameText = nullptr;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional))
+	UTextBlock* NewGameText = nullptr;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional))
+	UTextBlock* SettingGameText = nullptr;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional))
+	UTextBlock* ExitGameText = nullptr;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional))
+	UTextBlock* Exit = nullptr;
+
 private:
 	void EnsureNoticeUI();
 	void ShowNotice(const FString& Message);

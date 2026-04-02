@@ -40,6 +40,26 @@ void UTitleWidget::NativeConstruct()
 	Super::NativeConstruct();
 	UE_LOG(LogTemp, Log, TEXT("[TitleWidget] NativeConstruct ran"));
 
+	//font changes
+	{
+		UObject* FontAsset = LoadObject<UObject>(nullptr, TEXT("/Game/Fonts/SpecialElite-Regular_Font"));
+
+		auto ApplyFont = [&](UTextBlock* TB, int32 Size)
+		{
+			if (!TB) return;
+			FSlateFontInfo FontInfo = TB->GetFont();
+			if (FontAsset) FontInfo.FontObject = FontAsset;
+			FontInfo.Size = Size;
+			TB->SetFont(FontInfo);
+		};
+
+		ApplyFont(LoadGameText, 28);
+		ApplyFont(NewGameText, 28);
+		ApplyFont(SettingGameText, 28);
+		ApplyFont(ExitGameText, 28);
+		ApplyFont(Exit, 28);
+	}
+
 	if (NewGameButton)
 	{
 		NewGameButton->OnClicked.AddDynamic(this, &UTitleWidget::OnNewGameClicked);

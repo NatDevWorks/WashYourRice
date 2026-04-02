@@ -1,4 +1,4 @@
-﻿#include "DevMenuWidget.h"
+#include "DevMenuWidget.h"
 
 #include "poc/BryceCharacter.h"
 #include "Components/Button.h"
@@ -105,6 +105,11 @@ bool UDevMenuWidget::Initialize()
 	if (Btn_SpawnStalkerEnemy)
 	{
 		Btn_SpawnStalkerEnemy->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleSpawnStalkerEnemyClicked);
+	}
+
+	if (Btn_TriggerRiceSpill)
+	{
+		Btn_TriggerRiceSpill->OnClicked.AddDynamic(this, &UDevMenuWidget::HandleTriggerRiceSpillClicked);
 	}
 
 	if (Btn_GamePaused)
@@ -359,6 +364,16 @@ void UDevMenuWidget::HandleSpawnStalkerEnemyClicked()
 		SetStatusText(Bryce->DevSpawnStalkerEnemy()
 			? FText::FromString(TEXT("Spawned Stalker enemy"))
 			: FText::FromString(TEXT("Failed to spawn Stalker enemy")));
+	}
+}
+
+void UDevMenuWidget::HandleTriggerRiceSpillClicked()
+{
+	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		SetStatusText(Bryce->DevTriggerRiceSpillEvent()
+			? FText::FromString(TEXT("Triggered rice spill event"))
+			: FText::FromString(TEXT("Rice spill event unavailable")));
 	}
 }
 /*

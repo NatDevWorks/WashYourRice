@@ -258,6 +258,7 @@ void ABryceCharacter::BeginPlay()
         Inventory->RegisterDisplayName(FlashlightItemId, FlashlightDisplayName);
         Inventory->RegisterDisplayName(WoodenBoardsItemId, WoodenBoardsDisplayName);
         Inventory->RegisterDisplayName(BowlOfRiceItemId, BowlOfRiceDisplayName);
+        Inventory->RegisterDisplayName(RiceSpillItemId, RiceSpillDisplayName);
 
         if (bAutoRegisterFlashlightRecipe)
         {
@@ -424,6 +425,8 @@ void ABryceCharacter::CrosshairOn()
 
 void ABryceCharacter::SetComputerUIOpen(bool bOpen)
 {
+	const bool bWasOpen = ComputerUI.IsOpen();
+
 	if (GameNotificationInstance)
 	{
 		GameNotificationInstance->SetBottomCenterUsesBlackBackground(bOpen);
@@ -432,8 +435,11 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     if (bOpen)
     {
         ComputerUI.Open();
-        ComputerUI.IncrementCounter();
-        OnPlayerOpenedComputer.Broadcast();
+        if (!bWasOpen)
+        {
+        	ComputerUI.IncrementCounter();
+        	OnPlayerOpenedComputer.Broadcast();
+        }
     }
     else
     {
@@ -441,6 +447,11 @@ void ABryceCharacter::SetComputerUIOpen(bool bOpen)
     }
 
     RefreshCrosshairVisibility();
+
+	if (bWasOpen != ComputerUI.IsOpen())
+	{
+		OnComputerInterfaceStateChanged.Broadcast(ComputerUI.IsOpen());
+	}
 }
 
 
@@ -595,7 +606,12 @@ void ABryceCharacter::ClearInteractableZoneHighlight()
     {
         FocusedHighlightZone->SetHighlightedSimple(false);
     }
+    if (FocusedHighlightPickup.IsValid())
+    {
+        FocusedHighlightPickup->SetHighlightedSimple(false);
+    }
     FocusedHighlightZone = nullptr;
+    FocusedHighlightPickup = nullptr;
 }
 
 void ABryceCharacter::UpdateInteractableZoneHighlight()
@@ -639,12 +655,18 @@ void ABryceCharacter::UpdateInteractableZoneHighlight()
     }
 
     AInteractableZone* HitZone = nullptr;
+    AItemPickup* HitPickup = nullptr;
     if (AActor* HitActor = Hit.GetActor())
     {
         HitZone = Cast<AInteractableZone>(HitActor);
+        HitPickup = Cast<AItemPickup>(HitActor);
         if (!HitZone && Hit.GetComponent())
         {
             HitZone = Cast<AInteractableZone>(Hit.GetComponent()->GetOwner());
+        }
+        if (!HitPickup && Hit.GetComponent())
+        {
+            HitPickup = Cast<AItemPickup>(Hit.GetComponent()->GetOwner());
         }
     }
 
@@ -652,9 +674,14 @@ void ABryceCharacter::UpdateInteractableZoneHighlight()
     {
         HitZone = nullptr;
     }
+    if (HitPickup && InteractableZoneHighlightMaxDistance > 0.f && Hit.Distance > InteractableZoneHighlightMaxDistance)
+    {
+        HitPickup = nullptr;
+    }
 
     AInteractableZone* Prev = FocusedHighlightZone.Get();
-    if (Prev == HitZone)
+    AItemPickup* PrevPickup = FocusedHighlightPickup.Get();
+    if (Prev == HitZone && PrevPickup == HitPickup)
     {
         if (Prev)
         {
@@ -667,6 +694,17 @@ void ABryceCharacter::UpdateInteractableZoneHighlight()
                 Prev->SetHighlighted(true, InteractableZoneHighlightColor, true);
             }
         }
+        if (PrevPickup)
+        {
+            if (bUseZoneDefaultHighlightColor)
+            {
+                PrevPickup->SetHighlighted(true, FLinearColor::White, false);
+            }
+            else
+            {
+                PrevPickup->SetHighlighted(true, InteractableZoneHighlightColor, true);
+            }
+        }
         return;
     }
 
@@ -674,8 +712,13 @@ void ABryceCharacter::UpdateInteractableZoneHighlight()
     {
         Prev->SetHighlightedSimple(false);
     }
+    if (PrevPickup)
+    {
+        PrevPickup->SetHighlightedSimple(false);
+    }
 
     FocusedHighlightZone = HitZone;
+    FocusedHighlightPickup = HitPickup;
     if (HitZone)
     {
         if (bUseZoneDefaultHighlightColor)
@@ -685,6 +728,17 @@ void ABryceCharacter::UpdateInteractableZoneHighlight()
         else
         {
             HitZone->SetHighlighted(true, InteractableZoneHighlightColor, true);
+        }
+    }
+    if (HitPickup)
+    {
+        if (bUseZoneDefaultHighlightColor)
+        {
+            HitPickup->SetHighlighted(true, FLinearColor::White, false);
+        }
+        else
+        {
+            HitPickup->SetHighlighted(true, InteractableZoneHighlightColor, true);
         }
     }
 }
@@ -963,21 +1017,11 @@ void ABryceCharacter::InteractPressed()
             {
                 if (AItemPickup* Pickup = Cast<AItemPickup>(A))
                 {
-                    if (Inventory)
+                    if (Pickup->TryPickup(this))
                     {
-                        Inventory->RegisterDisplayName(Pickup->ItemId, Pickup->DisplayName);
-                        if (Inventory->Add(Pickup->ItemId, 1))
-                        {
-                            SCREEN("Picked up item", FColor::Cyan);
-                            Pickup->Destroy();
-                            return;
-                        }
-                        else
-                        {
-                            SCREEN("Inventory full", FColor::Red);
-                            return;
-                        }
+                    	return;
                     }
+                    return;
                 }
             }
         }
@@ -2642,6 +2686,19 @@ bool ABryceCharacter::DevSpawnStalkerEnemy()
 	return true;
 }
 
+bool ABryceCharacter::DevTriggerRiceSpillEvent()
+{
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			return Flow->DevTriggerRiceSpillEvent();
+		}
+	}
+
+	return false;
+}
+
 void ABryceCharacter::HandleInventoryChanged()
 {
 	OnPlayerInventoryChanged.Broadcast();
@@ -2908,6 +2965,10 @@ void ABryceCharacter::BuildGameOverDisplayTexts(EGameOverReason Reason, FText& O
 	{
 	case EGameOverReason::TimeRanOut:
 		OutMessage = FText::FromString(FString::Printf(TEXT("You failed Night %d. You ran out of time!"), FMath::Max(1, CurrentNightNumber)));
+		break;
+
+	case EGameOverReason::RiceSpill:
+		OutMessage = FText::FromString(TEXT("You left the spilled rice on the floor for too long."));
 		break;
 
 	case EGameOverReason::StalkerCaught:
