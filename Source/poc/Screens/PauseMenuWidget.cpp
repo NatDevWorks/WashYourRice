@@ -1,6 +1,7 @@
 ﻿#include "PauseMenuWidget.h"
 #include "Camera/CameraComponent.h"
 #include "Components/Button.h"
+#include "Components/TextBlock.h"
 #include "Components/Overlay.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -16,6 +17,23 @@ void UPauseMenuWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] NativeConstruct ran"));
+
+	{
+    UObject* FontAsset = LoadObject<UObject>(nullptr, TEXT("/Game/Fonts/SpecialElite-Regular_Font"));
+
+    auto ApplyFont = [&](UTextBlock* TB, int32 Size)
+    {
+        if (!TB) return;
+        FSlateFontInfo FontInfo = TB->GetFont();
+        if (FontAsset) FontInfo.FontObject = FontAsset;
+        FontInfo.Size = Size;
+        TB->SetFont(FontInfo);
+    };
+
+    ApplyFont(Text, 28);
+    ApplyFont(TextBlock, 28);
+    ApplyFont(Exit, 28);
+}
 
 	if (Btn_Resume)
 	{
