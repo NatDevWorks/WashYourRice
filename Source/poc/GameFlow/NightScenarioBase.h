@@ -37,6 +37,7 @@ public:
 	virtual bool IsStalkerThreatActiveAtZone(const AInteractableZone* Zone) const { return false; }
 	virtual bool IsStalkerWarningAtZone(const AInteractableZone* Zone) const { return false; }
 	virtual bool TryBarricadeStalkerAtZone(AInteractableZone* Zone, ABryceCharacter* PlayerCharacter) { return false; }
+	virtual bool DebugTriggerRiceSpillEvent() { return false; }
 
 protected:
 	TWeakObjectPtr<UWorld> World;

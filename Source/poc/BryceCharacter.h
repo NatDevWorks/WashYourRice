@@ -13,6 +13,7 @@ enum class EGameOverReason : uint8
 {
 	Generic UMETA(DisplayName="Generic"),
 	TimeRanOut UMETA(DisplayName="Time Ran Out"),
+	RiceSpill UMETA(DisplayName="Rice Spill"),
 	StalkerCaught UMETA(DisplayName="Stalker Caught")
 };
 
@@ -40,6 +41,7 @@ class UDevMenuWidget;
 
 DECLARE_MULTICAST_DELEGATE(FOnPlayerAction);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnPlayerPuzzleResult, bool /*bCorrect*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnComputerInterfaceStateChanged, bool /*bIsOpen*/);
 
 UCLASS()
 class POC_API ABryceCharacter : public APlayerCharacter
@@ -123,6 +125,12 @@ public:
 	bool DevSpawnStalkerEnemy();
 
 	UFUNCTION(BlueprintCallable, Category="Dev")
+	bool DevTriggerRiceSpillEvent();
+
+	UFUNCTION(BlueprintPure, Category="Events|Rice Spill")
+	TSubclassOf<AItemPickup> GetRiceSpillPickupClassOverride() const { return RiceSpillPickupClassOverride; }
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
 	void DevTogglePauseGame();
 
 	UFUNCTION(BlueprintCallable, Category="Dev")
@@ -180,6 +188,12 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Inventory|Items")
 	FText GetBowlOfRiceDisplayName() const { return BowlOfRiceDisplayName; }
+
+	UFUNCTION(BlueprintCallable, Category="Inventory|Items")
+	FName GetRiceSpillItemId() const { return RiceSpillItemId; }
+
+	UFUNCTION(BlueprintCallable, Category="Inventory|Items")
+	FText GetRiceSpillDisplayName() const { return RiceSpillDisplayName; }
 
 	UFUNCTION(BlueprintCallable, Category="GameOver")
 	void TriggerGameOver();
@@ -264,6 +278,7 @@ public:
 	FOnPlayerAction OnPlayerOpenedInventory;
 	FOnPlayerAction OnPlayerClosedInventory;
 	FOnPlayerAction OnPlayerOpenedComputer;
+	FOnComputerInterfaceStateChanged OnComputerInterfaceStateChanged;
 	FOnPlayerAction OnPlayerInventoryChanged;
 	FOnPlayerPuzzleResult OnPlayerPuzzleResult;
 
@@ -454,6 +469,9 @@ protected:
     UPROPERTY()
     TWeakObjectPtr<AInteractableZone> FocusedHighlightZone;
 
+    UPROPERTY()
+    TWeakObjectPtr<AItemPickup> FocusedHighlightPickup;
+
     void UpdateInteractableZoneHighlight();
     void ClearInteractableZoneHighlight();
 
@@ -626,6 +644,15 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category="Inventory|Items")
 	FText BowlOfRiceDisplayName = FText::FromString(TEXT("Bowl of Rice"));
+
+	UPROPERTY(EditAnywhere, Category="Inventory|Items")
+	FName RiceSpillItemId = TEXT("rice_spill");
+
+	UPROPERTY(EditAnywhere, Category="Inventory|Items")
+	FText RiceSpillDisplayName = FText::FromString(TEXT("Rice Pile"));
+
+	UPROPERTY(EditAnywhere, Category="Events|Rice Spill")
+	TSubclassOf<AItemPickup> RiceSpillPickupClassOverride;
 
     UPROPERTY(EditDefaultsOnly, Category="UI")
     TSubclassOf<UInventoryAppWidget> InventoryWidgetClass;

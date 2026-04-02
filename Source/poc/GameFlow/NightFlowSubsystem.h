@@ -113,6 +113,7 @@ public:
 	bool IsStalkerThreatActiveAtZone(const AInteractableZone* Zone) const;
 	bool IsStalkerWarningAtZone(const AInteractableZone* Zone) const;
 	bool TryBarricadeActiveStalkerAtZone(AInteractableZone* Zone, ABryceCharacter* Player);
+	bool DevTriggerRiceSpillEvent();
 
 private:
 	UPROPERTY(EditDefaultsOnly, Category="Flow|Maps")
