@@ -1,15 +1,16 @@
 #pragma once
 
-#include "Sound/SoundBase.h"
 #include "CoreMinimal.h"
 #include "SettingsPanelWidget.h"
-#include "Components/Widget.h"
+#include "Sound/SoundBase.h"
 #include "TitleWidget.generated.h"
 
 class UButton;
 class UWidget;
 class UCanvasPanel;
 class UTextBlock;
+class UComboBoxString;
+class USlider;
 
 UCLASS()
 class POC_API UTitleWidget : public USettingsPanelWidget
@@ -18,20 +19,30 @@ class POC_API UTitleWidget : public USettingsPanelWidget
 
 public:
 	virtual void NativeConstruct() override;
-	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual void NativeTick(const FGeometry& MyGeometry,
+		float InDeltaTime) override;
 
-	using USettingsPanelWidget::ResolutionDropdown;
-	using USettingsPanelWidget::WindowModeDropdown;
-	using USettingsPanelWidget::BrightnessSlider;
-	using USettingsPanelWidget::VolumeSlider;
-	using USettingsPanelWidget::Btn_ResetDefault;
-	
-	UFUNCTION() void OnResetDefault();
 	UFUNCTION() void OnExitClicked();
 	UFUNCTION() void OnExitSettingsClicked();
 	UFUNCTION() void OnNewGameClicked();
 	UFUNCTION() void OnLoadGameClicked();
 	UFUNCTION() void OnSettingsClicked();
+
+	UFUNCTION() void OnResolutionChanged(
+		FString SelectedItem,
+		ESelectInfo::Type SelectionType);
+
+	UFUNCTION() void OnWindowModeChanged(
+		FString Sel,
+		ESelectInfo::Type Type);
+
+	UFUNCTION() void OnQualityChanged(
+		FString Sel,
+		ESelectInfo::Type Type);
+
+	UFUNCTION() void OnBrightnessChanged(float Value);
+	UFUNCTION() void OnVolumeChanged(float Value);
+	UFUNCTION() void OnResetDefault();
 
 	UFUNCTION() void OnDifficultyBack();
 	UFUNCTION() void OnTutorialClicked();
@@ -40,22 +51,14 @@ public:
 	UFUNCTION() void OnDifficultyHard();
 
 	void PlayBtnClick();
-	
+	void PopulateGraphicsOptions();
+	void ApplySavedGraphicsValuesToUI();
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+	UWidget* SettingsOverlay = nullptr;
+
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	UWidget* DifficultyOverlay = nullptr;
-
-	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
-	UButton* Btn_Easy = nullptr;
-	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
-	UButton* Btn_Normal = nullptr;
-	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
-	UButton* Btn_Hard = nullptr;
-
-	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
-	UButton* Btn_DifficultyBack = nullptr;
-
-	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
-	UButton* Btn_Tutorial = nullptr;
 
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	UButton* NewGameButton = nullptr;
@@ -73,9 +76,21 @@ public:
 	UButton* Btn_Exit = nullptr;
 
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
-	UWidget* SettingsOverlay = nullptr;
+	UButton* Btn_Easy = nullptr;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Audio")
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+	UButton* Btn_Normal = nullptr;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+	UButton* Btn_Hard = nullptr;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+	UButton* Btn_DifficultyBack = nullptr;
+
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+	UButton* Btn_Tutorial = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Audio")
 	USoundBase* BtnClickSound = nullptr;
 
 	//Text blocks with new fonts

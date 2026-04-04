@@ -2,10 +2,10 @@
 
 #pragma once
 
-#include "CoreMinimal.h"
-#include "SettingsPanelWidget.h"
 #include "Sound/SoundBase.h"
 #include "Kismet/GameplayStatics.h"
+#include "CoreMinimal.h"
+#include "SettingsPanelWidget.h"
 #include "PauseMenuWidget.generated.h"
 
 class UButton;
@@ -24,6 +24,27 @@ public:
 
 	UPROPERTY(BlueprintAssignable)
 	FPauseMenuEvent OnResumeRequested;
+
+	UFUNCTION()
+	void OnWindowModeChanged(FString Sel, ESelectInfo::Type Type);
+
+	UFUNCTION()
+	void OnQualityChanged(FString Sel, ESelectInfo::Type Type);
+	
+	UFUNCTION()
+	void OnResolutionChanged(FString Sel, ESelectInfo::Type Type);
+	
+	UFUNCTION()
+	void OnBrightnessChanged(float Value);
+
+	UFUNCTION()
+	void OnVolumeChanged(float Value);
+
+	UFUNCTION()
+	void OnResetDefault();
+	
+	void PopulateGraphicsOptions();
+	void ApplySavedGraphicsValuesToUI();
 
 protected:
 	virtual void NativeConstruct() override;

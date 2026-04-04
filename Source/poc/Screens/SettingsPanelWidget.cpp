@@ -11,6 +11,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Components/RichTextBlock.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/InputSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -90,6 +91,13 @@ namespace
 	}
 }
 
+void USettingsPanelWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	BuildSharedSettingsPanel();
+}
+
 void USettingsPanelWidget::BuildSharedSettingsPanel()
 {
 	if (!SettingsContentHost || !SettingsFooterHost || !WidgetTree)
@@ -97,6 +105,11 @@ void USettingsPanelWidget::BuildSharedSettingsPanel()
 		return;
 	}
 
+	if (SettingsTitle)
+	{
+		SettingsTitle->SetText(FText::FromString(TEXT("Settings")));
+	}
+	
 	SettingsContentHost->ClearChildren();
 	SettingsFooterHost->ClearChildren();
 	ResolutionDropdown = nullptr;
@@ -241,6 +254,7 @@ void USettingsPanelWidget::BuildSharedSettingsPanel()
 
 	ResolutionDropdown = AddComboRow(TEXT("Resolution"), TEXT("ResolutionRow_Runtime"), TEXT("ResolutionDropdown_Runtime"), 300.f);
 	WindowModeDropdown = AddComboRow(TEXT("Window Mode"), TEXT("WindowModeRow_Runtime"), TEXT("WindowModeDropdown_Runtime"), 300.f);
+	QualityDropdown = AddComboRow(TEXT("Graphics Quality"), TEXT("QualityRow_Runtime"), TEXT("QualityDropdown_Runtime"), 300.f);
 	BrightnessSlider = AddSliderRow(TEXT("Brightness"), TEXT("BrightnessRow_Runtime"), TEXT("BrightnessSlider_Runtime"), 220.f);
 	VolumeSlider = AddSliderRow(TEXT("Master Volume"), TEXT("VolumeRow_Runtime"), TEXT("VolumeSlider_Runtime"), 220.f, 18.f);
 
@@ -253,6 +267,11 @@ void USettingsPanelWidget::BuildSharedSettingsPanel()
 	WindowModeDropdown->AddOption(TEXT("Fullscreen"));
 	WindowModeDropdown->AddOption(TEXT("Windowed Fullscreen"));
 	WindowModeDropdown->AddOption(TEXT("Windowed"));
+
+	QualityDropdown->AddOption(TEXT("Low"));
+	QualityDropdown->AddOption(TEXT("Medium"));
+	QualityDropdown->AddOption(TEXT("High"));
+	QualityDropdown->AddOption(TEXT("Epic"));
 
 	UTextBlock* ControlsHeader = MakeText(TEXT("Key Bindings"), 24, FLinearColor::White);
 	if (UVerticalBoxSlot* VBoxSlot = SettingsContentHost->AddChildToVerticalBox(ControlsHeader))
@@ -320,6 +339,7 @@ void USettingsPanelWidget::BuildSharedSettingsPanel()
 	BrightnessSlider->SetValue(LoadSharedFloat(TEXT("Brightness"), 0.5f));
 	VolumeSlider->SetValue(LoadSharedFloat(TEXT("Volume"), 0.75f));
 	WindowModeDropdown->SetSelectedOption(TEXT("Fullscreen"));
+	QualityDropdown->SetSelectedOption(TEXT("High"));
 
 	if (GEngine)
 	{
@@ -338,6 +358,8 @@ void USettingsPanelWidget::BuildSharedSettingsPanel()
 	ResolutionDropdown->OnSelectionChanged.AddDynamic(this, &USettingsPanelWidget::OnSharedResolutionChanged);
 	WindowModeDropdown->OnSelectionChanged.Clear();
 	WindowModeDropdown->OnSelectionChanged.AddDynamic(this, &USettingsPanelWidget::OnSharedWindowModeChanged);
+	QualityDropdown->OnSelectionChanged.Clear();
+	QualityDropdown->OnSelectionChanged.AddDynamic(this, &USettingsPanelWidget::OnSharedQualityChanged);
 	BrightnessSlider->OnValueChanged.Clear();
 	BrightnessSlider->OnValueChanged.AddDynamic(this, &USettingsPanelWidget::OnSharedBrightnessChanged);
 	VolumeSlider->OnValueChanged.Clear();
@@ -474,6 +496,45 @@ void USettingsPanelWidget::OnSharedWindowModeChanged(FString Sel, ESelectInfo::T
 	}
 }
 
+void USettingsPanelWidget::OnSharedQualityChanged(FString Sel, ESelectInfo::Type Type)
+{
+	if (bSyncingSharedSettings)
+	{
+		return;
+	}
+
+	if (!GEngine)
+	{
+		return;
+	}
+
+	if (UGameUserSettings* UserSettings = GEngine->GetGameUserSettings())
+	{
+		int32 Level = 2;
+
+		if (Sel == TEXT("Low"))
+		{
+			Level = 0;
+		}
+		else if (Sel == TEXT("Medium"))
+		{
+			Level = 1;
+		}
+		else if (Sel == TEXT("High"))
+		{
+			Level = 2;
+		}
+		else if (Sel == TEXT("Epic"))
+		{
+			Level = 3;
+		}
+
+		UserSettings->SetOverallScalabilityLevel(Level);
+		UserSettings->ApplySettings(false);
+		UserSettings->SaveSettings();
+	}
+}
+
 void USettingsPanelWidget::OnSharedBrightnessChanged(float Value)
 {
 	if (bSyncingSharedSettings)
@@ -503,10 +564,12 @@ void USettingsPanelWidget::OnSharedResetDefault()
 	if (ResolutionDropdown) ResolutionDropdown->SetSelectedOption(TEXT("1920x1080"));
 	if (BrightnessSlider) BrightnessSlider->SetValue(0.5f);
 	if (VolumeSlider) VolumeSlider->SetValue(0.75f);
+	if (QualityDropdown) QualityDropdown->SetSelectedOption(TEXT("High"));
 	bSyncingSharedSettings = false;
 
 	OnSharedWindowModeChanged(TEXT("Windowed"), ESelectInfo::Direct);
 	OnSharedResolutionChanged(TEXT("1920x1080"), ESelectInfo::Direct);
+	OnSharedQualityChanged(TEXT("High"), ESelectInfo::Direct);
 	OnSharedBrightnessChanged(0.5f);
 	OnSharedVolumeChanged(0.75f);
 	ResetKeybindsToDefault();

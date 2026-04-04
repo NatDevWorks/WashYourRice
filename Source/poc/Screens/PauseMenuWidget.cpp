@@ -1,10 +1,16 @@
 ﻿#include "PauseMenuWidget.h"
 #include "Camera/CameraComponent.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/ComboBoxString.h"
+#include "Components/Slider.h"
 #include "Components/TextBlock.h"
 #include "Components/Overlay.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Engine/Engine.h"
+#include "GameFramework/GameUserSettings.h"
 #include "poc/BryceCharacter.h"
 #include "poc/UI/UIResponsiveUtils.h"
 
@@ -75,6 +81,23 @@ void UPauseMenuWidget::NativeConstruct()
 	BuildSharedSettingsPanel();
 
 	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.40f, 220.f, 680.f, 18, true);
+
+	PopulateGraphicsOptions();
+	ApplySavedGraphicsValuesToUI();
+
+	if (WindowModeDropdown)
+	{
+		WindowModeDropdown->OnSelectionChanged.Clear();
+		WindowModeDropdown->OnSelectionChanged.AddDynamic(
+			this, &UPauseMenuWidget::OnWindowModeChanged);
+	}
+
+	if (QualityDropdown)
+	{
+		QualityDropdown->OnSelectionChanged.Clear();
+		QualityDropdown->OnSelectionChanged.AddDynamic(
+			this, &UPauseMenuWidget::OnQualityChanged);
+	}
 }
 
 void UPauseMenuWidget::ApplyBrightnessSetting(float Value)
@@ -157,6 +180,258 @@ void UPauseMenuWidget::OnQuitClicked()
 	UGameplayStatics::SetGamePaused(World, false);
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Opening level: %s"), *MainMenuLevelName.ToString());
 	UGameplayStatics::OpenLevel(World, MainMenuLevelName);
+}
+
+void UPauseMenuWidget::OnResolutionChanged(FString Sel, ESelectInfo::Type Type)
+{
+	UGameUserSettings* Settings = GEngine
+		? GEngine->GetGameUserSettings()
+		: nullptr;
+	if (!Settings)
+	{
+		return;
+	}
+
+	FString Left;
+	FString Right;
+	if (!Sel.Split(TEXT("x"), &Left, &Right))
+	{
+		return;
+	}
+
+	const int32 Width = FCString::Atoi(*Left);
+	const int32 Height = FCString::Atoi(*Right);
+
+	Settings->SetScreenResolution(FIntPoint(Width, Height));
+	Settings->ApplySettings(false);
+	Settings->SaveSettings();
+	
+	PocUIResponsive::ApplyResponsiveWidget(
+		this,
+		FVector2D(1920.f, 1080.f),
+		0.35f, 1.0f, 0.40f, 220.f, 680.f, 18, true);
+}
+
+void UPauseMenuWidget::OnWindowModeChanged(
+	FString Sel, ESelectInfo::Type Type)
+{
+	UGameUserSettings* Settings = GEngine
+		? GEngine->GetGameUserSettings()
+		: nullptr;
+	if (!Settings)
+	{
+		return;
+	}
+
+	if (Sel == TEXT("Windowed"))
+	{
+		Settings->SetFullscreenMode(EWindowMode::Windowed);
+	}
+	else if (Sel == TEXT("WindowedFullscreen"))
+	{
+		Settings->SetFullscreenMode(
+			EWindowMode::WindowedFullscreen);
+	}
+	else
+	{
+		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
+	}
+
+	Settings->ApplySettings(false);
+	Settings->SaveSettings();
+}
+
+void UPauseMenuWidget::OnQualityChanged(
+	FString Sel, ESelectInfo::Type Type)
+{
+	UGameUserSettings* Settings = GEngine
+		? GEngine->GetGameUserSettings()
+		: nullptr;
+	if (!Settings)
+	{
+		return;
+	}
+
+	int32 QualityLevel = 2;
+
+	if (Sel == TEXT("Low"))
+	{
+		QualityLevel = 0;
+	}
+	else if (Sel == TEXT("Medium"))
+	{
+		QualityLevel = 1;
+	}
+	else if (Sel == TEXT("High"))
+	{
+		QualityLevel = 2;
+	}
+	else if (Sel == TEXT("Epic"))
+	{
+		QualityLevel = 3;
+	}
+
+	Settings->SetOverallScalabilityLevel(QualityLevel);
+	Settings->ApplySettings(false);
+	Settings->SaveSettings();
+}
+
+void UPauseMenuWidget::OnBrightnessChanged(float V)
+{
+	float Gamma = FMath::Lerp(0.5f, 3.0f, V);
+	FString Cmd = "r.gamma " + FString::SanitizeFloat(Gamma);
+	UKismetSystemLibrary::ExecuteConsoleCommand(this, Cmd);
+}
+
+void UPauseMenuWidget::OnVolumeChanged(float V)
+{
+	UGameplayStatics::SetSoundMixClassOverride(
+		this,
+		nullptr,
+		nullptr,
+		V,
+		1.0f,
+		0.1f
+	);
+}
+
+void UPauseMenuWidget::OnResetDefault()
+{
+	PlayBtnClick();
+
+	UGameUserSettings* Settings = GEngine
+		? GEngine->GetGameUserSettings()
+		: nullptr;
+	if (Settings)
+	{
+		Settings->SetScreenResolution(FIntPoint(1920, 1080));
+		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
+		Settings->SetOverallScalabilityLevel(2);
+		Settings->ApplySettings(false);
+		Settings->SaveSettings();
+	}
+
+	if (BrightnessSlider)
+	{
+		BrightnessSlider->SetValue(0.5f);
+	}
+	if (VolumeSlider)
+	{
+		VolumeSlider->SetValue(0.75f);
+	}
+
+	UKismetSystemLibrary::ExecuteConsoleCommand(
+		this, TEXT("r.gamma 1.0"));
+
+	UGameplayStatics::SetSoundMixClassOverride(
+		this,
+		nullptr,
+		nullptr,
+		0.75f,
+		1.0f,
+		0.1f
+	);
+
+	ApplySavedGraphicsValuesToUI();
+
+	PocUIResponsive::ApplyResponsiveWidget(
+		this,
+		FVector2D(1920.f, 1080.f),
+		0.35f, 1.0f, 0.40f, 220.f, 680.f, 18, true);
+}
+
+void UPauseMenuWidget::PopulateGraphicsOptions()
+{
+	if (ResolutionDropdown)
+	{
+		ResolutionDropdown->ClearOptions();
+		ResolutionDropdown->AddOption(TEXT("1280x720"));
+		ResolutionDropdown->AddOption(TEXT("1600x900"));
+		ResolutionDropdown->AddOption(TEXT("1920x1080"));
+		ResolutionDropdown->AddOption(TEXT("2560x1440"));
+		ResolutionDropdown->AddOption(TEXT("3840x2160"));
+	}
+
+	if (WindowModeDropdown)
+	{
+		WindowModeDropdown->ClearOptions();
+		WindowModeDropdown->AddOption(TEXT("Fullscreen"));
+		WindowModeDropdown->AddOption(TEXT("WindowedFullscreen"));
+		WindowModeDropdown->AddOption(TEXT("Windowed"));
+	}
+
+	if (QualityDropdown)
+	{
+		QualityDropdown->ClearOptions();
+		QualityDropdown->AddOption(TEXT("Low"));
+		QualityDropdown->AddOption(TEXT("Medium"));
+		QualityDropdown->AddOption(TEXT("High"));
+		QualityDropdown->AddOption(TEXT("Epic"));
+	}
+}
+
+void UPauseMenuWidget::ApplySavedGraphicsValuesToUI()
+{
+	UGameUserSettings* Settings = GEngine
+		? GEngine->GetGameUserSettings()
+		: nullptr;
+	if (!Settings)
+	{
+		return;
+	}
+
+	if (ResolutionDropdown)
+	{
+		const FIntPoint Res = Settings->GetScreenResolution();
+		const FString ResText = FString::Printf(
+			TEXT("%dx%d"), Res.X, Res.Y);
+		ResolutionDropdown->SetSelectedOption(ResText);
+	}
+
+	if (WindowModeDropdown)
+	{
+		FString ModeText = TEXT("Fullscreen");
+
+		switch (Settings->GetFullscreenMode())
+		{
+		case EWindowMode::WindowedFullscreen:
+			ModeText = TEXT("WindowedFullscreen");
+			break;
+		case EWindowMode::Windowed:
+			ModeText = TEXT("Windowed");
+			break;
+		default:
+			ModeText = TEXT("Fullscreen");
+			break;
+		}
+
+		WindowModeDropdown->SetSelectedOption(ModeText);
+	}
+
+	if (QualityDropdown)
+	{
+		const int32 Quality = Settings->GetOverallScalabilityLevel();
+		FString QualityText = TEXT("High");
+
+		switch (Quality)
+		{
+		case 0:
+			QualityText = TEXT("Low");
+			break;
+		case 1:
+			QualityText = TEXT("Medium");
+			break;
+		case 2:
+			QualityText = TEXT("High");
+			break;
+		case 3:
+		default:
+			QualityText = TEXT("Epic");
+			break;
+		}
+
+		QualityDropdown->SetSelectedOption(QualityText);
+	}
 }
 
 void UPauseMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)

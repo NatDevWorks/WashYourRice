@@ -11,12 +11,44 @@ class UHorizontalBox;
 class UInputKeySelector;
 class USlider;
 class UVerticalBox;
+class URichTextBlock;
 
 UCLASS(Abstract)
 class POC_API USettingsPanelWidget : public UUserWidget
 {
 	GENERATED_BODY()
+	
+public:
+	UComboBoxString* getResolutionDropdown() const
+	{
+		return ResolutionDropdown;
+	}
 
+	UComboBoxString* getWindowModeDropdown() const
+	{
+		return WindowModeDropdown;
+	}
+
+	UComboBoxString* getQualityDrop() const
+	{
+		return QualityDropdown;
+	}
+
+	USlider* getBrightnessSlider() const
+	{
+		return BrightnessSlider;
+	}
+
+	USlider* getVolumeSlider() const
+	{
+		return VolumeSlider;
+	}
+
+	UButton* getResetDefaultButton() const
+	{
+		return Btn_ResetDefault;
+	}
+	
 protected:
 	UPROPERTY(meta = (BindWidget))
 	UVerticalBox* SettingsContentHost = nullptr;
@@ -24,6 +56,7 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	UHorizontalBox* SettingsFooterHost = nullptr;
 
+	virtual void NativeConstruct() override;
 	virtual void BuildSharedSettingsPanel();
 
 	virtual void ApplyBrightnessSetting(float Value);
@@ -38,6 +71,9 @@ protected:
 
 	UFUNCTION()
 	void OnSharedWindowModeChanged(FString Sel, ESelectInfo::Type Type);
+
+	UFUNCTION()
+	void OnSharedQualityChanged(FString Sel, ESelectInfo::Type Type);
 
 	UFUNCTION()
 	void OnSharedBrightnessChanged(float Value);
@@ -69,11 +105,17 @@ protected:
 	UFUNCTION()
 	void OnMoveRightKeySelected(FInputChord SelectedKey);
 
+	UPROPERTY(meta = (BindWidget))
+	URichTextBlock* SettingsTitle = nullptr;
+	
 	UPROPERTY(Transient)
 	UComboBoxString* ResolutionDropdown = nullptr;
 
 	UPROPERTY(Transient)
 	UComboBoxString* WindowModeDropdown = nullptr;
+
+	UPROPERTY(Transient)
+	UComboBoxString* QualityDropdown = nullptr;
 
 	UPROPERTY(Transient)
 	USlider* BrightnessSlider = nullptr;
