@@ -25,7 +25,7 @@ void UPauseMenuWidget::NativeConstruct()
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] NativeConstruct ran"));
 
 	{
-    UObject* FontAsset = LoadObject<UObject>(nullptr, TEXT("/Game/Fonts/SpecialElite-Regular_Font"));
+    UObject* FontAsset = LoadObject<UObject>(nullptr, TEXT("/Script/Engine.Font'/Game/Assets/Fonts/SpecialElite-Regular_Font.SpecialElite-Regular_Font'"));
 
     auto ApplyFont = [&](UTextBlock* TB, int32 Size)
     {

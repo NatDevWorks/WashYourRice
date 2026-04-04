@@ -11,7 +11,7 @@ class UHorizontalBox;
 class UInputKeySelector;
 class USlider;
 class UVerticalBox;
-class URichTextBlock;
+class UTextBlock;
 
 UCLASS(Abstract)
 class POC_API USettingsPanelWidget : public UUserWidget
@@ -105,8 +105,10 @@ protected:
 	UFUNCTION()
 	void OnMoveRightKeySelected(FInputChord SelectedKey);
 
+	/*
 	UPROPERTY(meta = (BindWidget))
-	URichTextBlock* SettingsTitle = nullptr;
+	UTextBlock* SettingsTitle = nullptr;
+	*/
 	
 	UPROPERTY(Transient)
 	UComboBoxString* ResolutionDropdown = nullptr;

@@ -104,11 +104,16 @@ void USettingsPanelWidget::BuildSharedSettingsPanel()
 	{
 		return;
 	}
-
+	/*
 	if (SettingsTitle)
 	{
 		SettingsTitle->SetText(FText::FromString(TEXT("Settings")));
+
+		FSlateFontInfo Font = SettingsTitle->GetFont();
+		Font.Size = 32;
+		SettingsTitle->SetFont(Font);
 	}
+	*/
 	
 	SettingsContentHost->ClearChildren();
 	SettingsFooterHost->ClearChildren();

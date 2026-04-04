@@ -265,11 +265,10 @@ void ABryceCharacter::BeginPlay()
             Inventory->RegisterRecipe(BatteryItemId, BrokenFlashlightItemId, FlashlightItemId);
         }
 
-        if (!bTutorialRequested && bStartWithBrokenFlashlight
-            && !Inventory->Has(BrokenFlashlightItemId, 1) && !Inventory->Has(FlashlightItemId, 1))
-        {
-            Inventory->Add(BrokenFlashlightItemId, 1);
-        }
+    	if (!bTutorialRequested && !Inventory->Has(FlashlightItemId, 1))
+    	{
+    		Inventory->Add(FlashlightItemId, 1);
+    	}
 
         bHadFlashlightItem = Inventory->Has(FlashlightItemId, 1);
         Inventory->OnInventoryChanged.AddDynamic(this, &ABryceCharacter::HandleInventoryChanged);
@@ -3410,6 +3409,41 @@ bool ABryceCharacter::IsGamePausedForDev() const
 	}
 
 	return UGameplayStatics::IsGamePaused(GetWorld());
+}
+
+void ABryceCharacter::DevTogglePhone()
+{
+	if (bIsDevMenuOpen)
+	{
+		CloseDevMenu();
+	}
+
+	TogglePhone();
+}
+
+void ABryceCharacter::DevToggleInventory()
+{
+	if (bIsDevMenuOpen)
+	{
+		CloseDevMenu();
+	}
+
+	ToggleInventory();
+}
+
+void ABryceCharacter::DevGiveFlashlight()
+{
+	GiveItemById(FlashlightItemId, 1, FlashlightDisplayName);
+}
+
+void ABryceCharacter::DevToggleFlashlight()
+{
+	if (!HasItem(FlashlightItemId, 1))
+	{
+		GiveItemById(FlashlightItemId, 1, FlashlightDisplayName);
+	}
+
+	ToggleFlashlight();
 }
 // NIGHT 1 STUFF
 
