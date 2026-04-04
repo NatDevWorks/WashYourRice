@@ -686,15 +686,43 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Sanity|PassiveDrain", meta=(ClampMin="0.0"))	float NaturalSanityDrainJitterPerSecond = 0.02f;
 	UPROPERTY(EditAnywhere, Category="Sanity|PassiveDrain", meta=(ClampMin="0.1"))	float NaturalSanityDrainUpdateIntervalSeconds = 4.0f;
 
+	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake")
+	bool bEnableLowSanityHallucinationShake = true;
+
+	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float LowSanityHallucinationShakeStartFraction = 0.10f;
+
+	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake", meta=(ClampMin="0.0"))
+	float LowSanityHallucinationMaxYawDegrees = 0.40f;
+
+	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake", meta=(ClampMin="0.0"))
+	float LowSanityHallucinationMaxPitchDegrees = 0.30f;
+
+	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake", meta=(ClampMin="0.0"))
+	float LowSanityHallucinationMaxCameraOffset = 1.75f;
+
+	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake", meta=(ClampMin="0.1"))
+	float LowSanityHallucinationNoiseSpeed = 8.0f;
+
+	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake", meta=(ClampMin="0.1"))
+	float LowSanityHallucinationInterpSpeed = 10.0f;
 
 	// runtime state for natural drain
 	bool bSanityNightActive = false;
 	float NaturalDrainUpdateAccumSeconds = 0.f;
+	float LowSanityHallucinationTime = 0.f;
+	float CurrentHallucinationShakeYaw = 0.f;
+	float CurrentHallucinationShakePitch = 0.f;
+	FVector CurrentHallucinationCameraOffset = FVector::ZeroVector;
+	FVector DefaultCameraRelativeLocation = FVector::ZeroVector;
+	FRotator DefaultCameraRelativeRotation = FRotator::ZeroRotator;
 
 	// bed resting state
 	bool bIsResting = false;
 
 	void UpdateNaturalSanityDrain(float DeltaSeconds);
+	void UpdateLowSanityHallucinationShake(float DeltaSeconds);
+	float GetLowSanityHallucinationShakeStrength() const;
 	FString GetInteractKeyName() const;
 	bool HasAnyActiveEnemyActors() const;
 	bool TryFindManualRadarSpawnLocation(FVector& OutLocation) const;
