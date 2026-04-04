@@ -127,6 +127,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	bool DevTriggerRiceSpillEvent();
 
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevTogglePhone();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevToggleInventory();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevToggleFlashlight();
+
+	UFUNCTION(BlueprintCallable, Category="Dev")
+	void DevGiveFlashlight();
+
 	UFUNCTION(BlueprintPure, Category="Events|Rice Spill")
 	TSubclassOf<AItemPickup> GetRiceSpillPickupClassOverride() const { return RiceSpillPickupClassOverride; }
 
@@ -616,7 +628,7 @@ protected:
 	FName FlashlightItemId = TEXT("flashlight");
 
 	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
-	bool bStartWithBrokenFlashlight = true;
+	bool bStartWithBrokenFlashlight = false;
 
 	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
 	bool bAutoRegisterFlashlightRecipe = true;
