@@ -1,7 +1,6 @@
 # WashYourRice
 This is a horror game made in Unreal Engine 5 that incorporates elements from games such as Welcome to the Game 2, Five Nights at Freddy's 4, as well as taking some inspiration in setting from games from the Silent Hill franchise.
-You are a student who is stuck under a contract signed with your life by an evil entity and are being scrutinized in your home as you study by this entity and its companions. In the midst of struggling to study, you are also being thrown challenges by the entity as you try to fight to maintain your sanity. As you progress through the night, the world seems to start spinning around you and hallucinations become common-place. 
-
+You are a student who forgot to wash your rice when making a meal for an all nighter. Out of nowhere, creepy enemies subject you to a nightmare because they had been watching you for a while and were upset at how negligent you were for your own health. You have to solve countless puzzles at your computer and in your room to progress and escape the nightmare.
 Try to survive the night!
 
 Initial Concepts: https://github.com/SCCapstone/WashYourRice/wiki/Design
@@ -57,16 +56,19 @@ git add .gitattributes
 - Player Movement: Click on an interactable zone to run to it. These zones are highlighted with green wireframe cubes. Click inside that cube to move to it.
 - Inventory: Press I -- you can combine items from a list to craft other ones.
 - Pause: Press ESC
-- Debug: TBD
+- Debug: N -- various options are available. God mode will prevent enemies from attacking, they can only spawn. Sanity will not drain either.
 - Flashlight: Press F -- you can only use this once you have combined a Broken Flashlight and a Battery (which is obtained from the first puzzle of Night 1)
 
 ### Game Loop
-On the title screen, press New Game to then be prompted to select either the Tutorial, or a difficulty. Difficulties will affect enemy spawn rates and how harshly they punish you. Each night is roughly 6 minutes long, and you must figure out how to survive the night. Upon loading in, you will notice a timer counting the time from 12 AM to 6 AM. You have a sanity bar which will drain slowly over time. If it reaches 0, you must rest at the bed in order to regain sanity. You need sanity to avoid hallucinations as well as to have the ability to interact with the computer, which is where you will solve puzzles to pass the night. Each puzzle on the computer will give you a 4 bit binary string once you complete it. Incorrect answers will drain your sanity. Combine all the strings in order on the homescreen of the computer to complete the night. If you hit 6 AM without solving the code, you fail.
+On the title screen, press New Game to then be prompted to select either the Tutorial, or a difficulty. Difficulties will affect enemy spawn rates and how harshly they punish you. Each night is roughly 6 minutes long, and you must figure out how to survive the night. Upon loading in, you will notice a timer counting the time from 12 AM to 6 AM. You have a sanity bar which will drain slowly over time. If it reaches 0, you must rest at the bed in order to regain sanity. You need sanity to avoid hallucinations as well as to have the ability to interact with the computer, which is where you will solve puzzles to pass the night. Each puzzle on the computer will give you a 4 bit binary string once you complete it. Incorrect answers will drain your sanity. Combine all the strings in order on the homescreen of the computer to complete the night. If you hit 6 AM without solving the code, you fail. On Night 3, the combined code will give you a rice bowl in which you can use on the door in your room to escape and win the game.
+
+To skip puzzles and nights, simply press the BYPASS button.
 
 ### Puzzles and Enemies
 - Computer: Once you are at the computer, press E to open it and you can navigate the files to get to puzzle files which have different solutions. You can press the BYPASS button to auto complete the puzzle if you are a tester.
 - RADAR (Enemy 1): This enemy will spawn at different times depending on the night. It spawns earlier than the Jumpscare enemy. It'll play a sound when it spawns, which sounds like a robotic crackle. To avoid this enemy's attack, you must shine your flashlight at it for 2-3 seconds and it will run away. If you do not do this within 10 seconds of it spawning, it will attack you and will showcase randomly generated / garbling binary strings and you must adjust the frequency by pulling the slider left and right to slow down the garbling string until it's frozen, where you will then see a short binary string in red that you must enter. To skip, enter BYPASS
 - JUMPSCARE (Enemy 2): This enemy spawns later than the RADAR enemy. Similarly, it will play a sound when it spawns to notify you of its arrival. It is also despawned the same way, by holding the flashlight over it for 2-3 seconds. After a few seconds of spawning, it will slowly move towards you. If this enemy reaches you before you despawn it, it will play a jumpscare and drain 20% sanity.
+- STALKER (Enemy 3): This enemy will spawn on Night 2 and beyond. After a certain time, you will hear glass breaking. By this point, you will likely have gotten the "Boards" item from Puzzle 1 of Night 2. Use this item to board up the window! You have 15 seconds after the glass breaks to repair the window or else this enemy will enter the room and kill you instantly.
 - Bed: Once at the bed, simply press E and you will regenerate sanity. Enemies cannot attack you when you are sleeping but if they randomly try to spawn during your rest, they will queue to spawn immediately after you wake up.
 
 # Authors
