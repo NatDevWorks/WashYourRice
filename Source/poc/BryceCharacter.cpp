@@ -289,6 +289,8 @@ void ABryceCharacter::BeginPlay()
 	if (Camera)
 	{
 		Camera->SetFieldOfView(CameraFieldOfView);
+		DefaultCameraRelativeLocation = Camera->GetRelativeLocation();
+		DefaultCameraRelativeRotation = Camera->GetRelativeRotation();
 	}
 
     if (AController* C = GetController())
@@ -1086,6 +1088,9 @@ void ABryceCharacter::UpdateRotations(float DT)
         }
     }
 
+    DesiredYaw += CurrentHallucinationShakeYaw;
+    TargetPitch += CurrentHallucinationShakePitch;
+
     FRotator Target(TargetPitch, DesiredYaw, 0.f);
     FRotator NewRot = FMath::RInterpTo(Current, Target, DT, YawInterpSpeed);
     NewRot.Pitch    = FMath::FInterpTo(Current.Pitch, TargetPitch, DT, PitchInterpSpeed);
@@ -1863,6 +1868,7 @@ void ABryceCharacter::Tick(float DT)
     UpdateFlashlightEnemyCheck(DT);
 
 	UpdateNaturalSanityDrain(DT);
+	UpdateLowSanityHallucinationShake(DT);
 	if (bIsResting)
 	{
 		// prevent click-move drift while resting
@@ -2115,6 +2121,15 @@ void ABryceCharacter::DevMode()
         {
             CrosshairInstance->SetCrosshairVisible(false);
         }
+
+		CurrentHallucinationShakeYaw = 0.f;
+		CurrentHallucinationShakePitch = 0.f;
+		CurrentHallucinationCameraOffset = FVector::ZeroVector;
+		if (Camera)
+		{
+			Camera->SetRelativeLocation(DefaultCameraRelativeLocation);
+			Camera->SetRelativeRotation(DefaultCameraRelativeRotation);
+		}
         
         UE_LOG(LogTemp, Log, TEXT("[DevMode] ENABLED"));
     }
@@ -2141,6 +2156,15 @@ void ABryceCharacter::DevMode()
     	}
         
         RefreshCrosshairVisibility();
+
+		CurrentHallucinationShakeYaw = 0.f;
+		CurrentHallucinationShakePitch = 0.f;
+		CurrentHallucinationCameraOffset = FVector::ZeroVector;
+		if (Camera)
+		{
+			Camera->SetRelativeLocation(DefaultCameraRelativeLocation);
+			Camera->SetRelativeRotation(DefaultCameraRelativeRotation);
+		}
 
         UE_LOG(LogTemp, Log, TEXT("[DevMode] DISABLED"));
     }
@@ -2363,6 +2387,65 @@ void ABryceCharacter::EndResting()
 	}
 
 	OnRestingStateChanged.Broadcast(false);
+}
+
+float ABryceCharacter::GetLowSanityHallucinationShakeStrength() const
+{
+	if (!bEnableLowSanityHallucinationShake || !SanityComponent)
+	{
+		return 0.f;
+	}
+
+	const float StartFraction = FMath::Clamp(LowSanityHallucinationShakeStartFraction, 0.f, 1.f);
+	if (StartFraction <= 0.f)
+	{
+		return 0.f;
+	}
+
+	const float SanityFraction = SanityComponent->GetSanityFraction();
+	if (SanityFraction >= StartFraction)
+	{
+		return 0.f;
+	}
+
+	return FMath::Clamp((StartFraction - SanityFraction) / StartFraction, 0.f, 1.f);
+}
+
+void ABryceCharacter::UpdateLowSanityHallucinationShake(float DeltaSeconds)
+{
+	const float Strength = GetLowSanityHallucinationShakeStrength();
+	const float InterpSpeed = FMath::Max(0.1f, LowSanityHallucinationInterpSpeed);
+
+	float TargetYaw = 0.f;
+	float TargetPitch = 0.f;
+	FVector TargetCameraOffset = FVector::ZeroVector;
+
+	if (Strength > 0.f)
+	{
+		LowSanityHallucinationTime += DeltaSeconds * FMath::Max(0.1f, LowSanityHallucinationNoiseSpeed);
+
+		TargetYaw = FMath::PerlinNoise1D(LowSanityHallucinationTime * 0.97f + 13.7f)
+			* LowSanityHallucinationMaxYawDegrees * Strength;
+		TargetPitch = FMath::PerlinNoise1D(LowSanityHallucinationTime * 1.13f + 31.2f)
+			* LowSanityHallucinationMaxPitchDegrees * Strength;
+
+		const float SideOffset = FMath::PerlinNoise1D(LowSanityHallucinationTime * 1.21f + 57.4f)
+			* LowSanityHallucinationMaxCameraOffset * Strength;
+		const float VerticalOffset = FMath::PerlinNoise1D(LowSanityHallucinationTime * 1.36f + 89.1f)
+			* LowSanityHallucinationMaxCameraOffset * Strength;
+
+		TargetCameraOffset = FVector(0.f, SideOffset, VerticalOffset);
+	}
+
+	CurrentHallucinationShakeYaw = FMath::FInterpTo(CurrentHallucinationShakeYaw, TargetYaw, DeltaSeconds, InterpSpeed);
+	CurrentHallucinationShakePitch = FMath::FInterpTo(CurrentHallucinationShakePitch, TargetPitch, DeltaSeconds, InterpSpeed);
+	CurrentHallucinationCameraOffset = FMath::VInterpTo(CurrentHallucinationCameraOffset, TargetCameraOffset, DeltaSeconds, InterpSpeed);
+
+	if (Camera)
+	{
+		Camera->SetRelativeLocation(DefaultCameraRelativeLocation + CurrentHallucinationCameraOffset);
+		Camera->SetRelativeRotation(DefaultCameraRelativeRotation);
+	}
 }
 
 void ABryceCharacter::UpdateNaturalSanityDrain(float DeltaSeconds)
