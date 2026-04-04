@@ -70,6 +70,7 @@ To skip puzzles and nights, simply press the BYPASS button.
 - JUMPSCARE (Enemy 2): This enemy spawns later than the RADAR enemy. Similarly, it will play a sound when it spawns to notify you of its arrival. It is also despawned the same way, by holding the flashlight over it for 2-3 seconds. After a few seconds of spawning, it will slowly move towards you. If this enemy reaches you before you despawn it, it will play a jumpscare and drain 20% sanity.
 - STALKER (Enemy 3): This enemy will spawn on Night 2 and beyond. After a certain time, you will hear glass breaking. By this point, you will likely have gotten the "Boards" item from Puzzle 1 of Night 2. Use this item to board up the window! You have 15 seconds after the glass breaks to repair the window or else this enemy will enter the room and kill you instantly.
 - Bed: Once at the bed, simply press E and you will regenerate sanity. Enemies cannot attack you when you are sleeping but if they randomly try to spawn during your rest, they will queue to spawn immediately after you wake up.
+- If you stay at the computer for 2 minutes or more, you have to pick up 3 bowls of rice around the room or you lose.
 
 # Authors
 - Bryce Klein: biklein@email.sc.edu
