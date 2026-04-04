@@ -705,19 +705,19 @@ protected:
 	float LowSanityHallucinationShakeStartFraction = 0.10f;
 
 	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake", meta=(ClampMin="0.0"))
-	float LowSanityHallucinationMaxYawDegrees = 0.40f;
+	float LowSanityHallucinationMaxYawDegrees = 1.0f;
 
 	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake", meta=(ClampMin="0.0"))
-	float LowSanityHallucinationMaxPitchDegrees = 0.30f;
+	float LowSanityHallucinationMaxPitchDegrees = 0.75f;
 
 	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake", meta=(ClampMin="0.0"))
-	float LowSanityHallucinationMaxCameraOffset = 1.75f;
+	float LowSanityHallucinationMaxCameraOffset = 4.0f;
 
 	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake", meta=(ClampMin="0.1"))
-	float LowSanityHallucinationNoiseSpeed = 8.0f;
+	float LowSanityHallucinationNoiseSpeed = 10.0f;
 
 	UPROPERTY(EditAnywhere, Category="Sanity|HallucinationShake", meta=(ClampMin="0.1"))
-	float LowSanityHallucinationInterpSpeed = 10.0f;
+	float LowSanityHallucinationInterpSpeed = 12.0f;
 
 	// runtime state for natural drain
 	bool bSanityNightActive = false;
