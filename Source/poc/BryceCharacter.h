@@ -115,6 +115,9 @@ public:
 	UFUNCTION(BlueprintPure, Category="Dev")
 	bool IsGodModeEnabled() const { return bGodModeEnabled; }
 
+	UFUNCTION(BlueprintPure, Category="Dev")
+	bool IsSanityDrainSuppressed() const { return bSanityDrainSuppressed; }
+
 	UFUNCTION(BlueprintCallable, Category="Dev")
 	bool DevSpawnRadarEnemy();
 
@@ -628,7 +631,7 @@ protected:
 	FName FlashlightItemId = TEXT("flashlight");
 
 	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
-	bool bStartWithBrokenFlashlight = false;
+	bool bStartWithBrokenFlashlight = true;
 
 	UPROPERTY(EditAnywhere, Category="Flashlight|Items")
 	bool bAutoRegisterFlashlightRecipe = true;
@@ -771,6 +774,7 @@ protected:
     float DevFlySpeed = 3000.f;   // high-speed fly while in dev mode
     bool bDevModeEnabled = false;
     bool bGodModeEnabled = false;
+    bool bSanityDrainSuppressed = false;
     bool bGodModePausedTimer = false;
 
     EMovementMode PrevMoveMode;

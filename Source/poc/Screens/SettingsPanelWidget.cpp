@@ -1,4 +1,4 @@
-#include "SettingsPanelWidget.h"
+﻿#include "SettingsPanelWidget.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -18,6 +18,7 @@
 #include "Misc/App.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Styling/SlateTypes.h"
+#include "GenericPlatform/GenericApplication.h"
 
 namespace
 {
@@ -51,6 +52,20 @@ namespace
 		}
 	}
 
+
+	FIntPoint GetDefaultDesktopResolution()
+	{
+		FDisplayMetrics DisplayMetrics;
+		FDisplayMetrics::RebuildDisplayMetrics(DisplayMetrics);
+
+		const FIntPoint Primary(DisplayMetrics.PrimaryDisplayWidth, DisplayMetrics.PrimaryDisplayHeight);
+		if (Primary.X > 0 && Primary.Y > 0)
+		{
+			return Primary;
+		}
+
+		return FIntPoint(1920, 1080);
+	}
 	bool ParseWindowModeLabel(const FString& InText, EWindowMode::Type& OutMode)
 	{
 		if (InText.Equals(TEXT("Fullscreen"), ESearchCase::IgnoreCase))
@@ -87,6 +102,41 @@ namespace
 		{
 			GConfig->SetFloat(SharedSettingsSection, Key, FMath::Clamp(Value, 0.0f, 1.0f), GGameUserSettingsIni);
 			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	int32 LoadSharedInt(const TCHAR* Key, int32 DefaultValue)
+	{
+		int32 Value = DefaultValue;
+		if (GConfig)
+		{
+			GConfig->GetInt(SharedSettingsSection, Key, Value, GGameUserSettingsIni);
+		}
+		return Value;
+	}
+
+	void SaveSharedInt(const TCHAR* Key, int32 Value)
+	{
+		if (GConfig)
+		{
+			GConfig->SetInt(SharedSettingsSection, Key, Value, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
+	FString GetQualityLabel(int32 Level)
+	{
+		switch (Level)
+		{
+		case 0:
+			return TEXT("Low");
+		case 1:
+			return TEXT("Medium");
+		case 3:
+			return TEXT("Epic");
+		case 2:
+		default:
+			return TEXT("High");
 		}
 	}
 }
@@ -343,16 +393,23 @@ void USettingsPanelWidget::BuildSharedSettingsPanel()
 	ResolutionDropdown->SetSelectedOption(SelectedResolution);
 	BrightnessSlider->SetValue(LoadSharedFloat(TEXT("Brightness"), 0.5f));
 	VolumeSlider->SetValue(LoadSharedFloat(TEXT("Volume"), 0.75f));
-	WindowModeDropdown->SetSelectedOption(TEXT("Fullscreen"));
-	QualityDropdown->SetSelectedOption(TEXT("High"));
+
+	FString SelectedWindowMode = TEXT("Fullscreen");
+	int32 SelectedQualityLevel = 2;
 
 	if (GEngine)
 	{
 		if (UGameUserSettings* UserSettings = GEngine->GetGameUserSettings())
 		{
-			WindowModeDropdown->SetSelectedOption(GetWindowModeLabel(UserSettings->GetFullscreenMode()));
+			UserSettings->LoadSettings(false);
+			SelectedWindowMode = GetWindowModeLabel(UserSettings->GetFullscreenMode());
+			SelectedQualityLevel = UserSettings->GetOverallScalabilityLevel();
 		}
 	}
+
+	SelectedQualityLevel = FMath::Clamp(LoadSharedInt(TEXT("GraphicsQuality"), SelectedQualityLevel), 0, 3);
+	WindowModeDropdown->SetSelectedOption(SelectedWindowMode);
+	QualityDropdown->SetSelectedOption(GetQualityLabel(SelectedQualityLevel));
 
 	bSyncingSharedSettings = false;
 
@@ -537,6 +594,7 @@ void USettingsPanelWidget::OnSharedQualityChanged(FString Sel, ESelectInfo::Type
 		UserSettings->SetOverallScalabilityLevel(Level);
 		UserSettings->ApplySettings(false);
 		UserSettings->SaveSettings();
+		SaveSharedInt(TEXT("GraphicsQuality"), Level);
 	}
 }
 
@@ -564,16 +622,27 @@ void USettingsPanelWidget::OnSharedVolumeChanged(float Value)
 
 void USettingsPanelWidget::OnSharedResetDefault()
 {
+	const FIntPoint DefaultResolution = GetDefaultDesktopResolution();
+	const FString DefaultResolutionText = FString::Printf(TEXT("%dx%d"), DefaultResolution.X, DefaultResolution.Y);
+	const FString DefaultWindowModeText = TEXT("Fullscreen");
+
 	bSyncingSharedSettings = true;
-	if (WindowModeDropdown) WindowModeDropdown->SetSelectedOption(TEXT("Windowed"));
-	if (ResolutionDropdown) ResolutionDropdown->SetSelectedOption(TEXT("1920x1080"));
+	if (WindowModeDropdown) WindowModeDropdown->SetSelectedOption(DefaultWindowModeText);
+	if (ResolutionDropdown)
+	{
+		if (ResolutionDropdown->FindOptionIndex(DefaultResolutionText) == INDEX_NONE)
+		{
+			ResolutionDropdown->AddOption(DefaultResolutionText);
+		}
+		ResolutionDropdown->SetSelectedOption(DefaultResolutionText);
+	}
 	if (BrightnessSlider) BrightnessSlider->SetValue(0.5f);
 	if (VolumeSlider) VolumeSlider->SetValue(0.75f);
 	if (QualityDropdown) QualityDropdown->SetSelectedOption(TEXT("High"));
 	bSyncingSharedSettings = false;
 
-	OnSharedWindowModeChanged(TEXT("Windowed"), ESelectInfo::Direct);
-	OnSharedResolutionChanged(TEXT("1920x1080"), ESelectInfo::Direct);
+	OnSharedWindowModeChanged(DefaultWindowModeText, ESelectInfo::Direct);
+	OnSharedResolutionChanged(DefaultResolutionText, ESelectInfo::Direct);
 	OnSharedQualityChanged(TEXT("High"), ESelectInfo::Direct);
 	OnSharedBrightnessChanged(0.5f);
 	OnSharedVolumeChanged(0.75f);

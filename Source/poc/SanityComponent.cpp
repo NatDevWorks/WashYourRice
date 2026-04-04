@@ -94,7 +94,7 @@ void USanityComponent::ApplySanityDelta(float Delta)
 	{
 		if (const ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwner()))
 		{
-			if (Bryce->IsGodModeEnabled())
+			if (Bryce->IsGodModeEnabled() || Bryce->IsSanityDrainSuppressed())
 			{
 				return;
 			}
@@ -128,10 +128,14 @@ void USanityComponent::ApplySanityDelta(float Delta)
 void USanityComponent::SetPersistentDrainActive(bool bActive, float DrainPerSecond)
 {
 	bPersistentDrainActive = bActive;
-	if (DrainPerSecond > 0.f)
+
+	if (!bActive)
 	{
-		ActiveDrainPerSecond = DrainPerSecond;
+		ActiveDrainPerSecond = 0.f;
+		return;
 	}
+
+	ActiveDrainPerSecond = FMath::Max(0.f, DrainPerSecond);
 }
 
 void USanityComponent::SetRestingActive(bool bActive, float MinRecoverPerSecond, float MaxRecoverPerSecond, float TickIntervalSeconds)

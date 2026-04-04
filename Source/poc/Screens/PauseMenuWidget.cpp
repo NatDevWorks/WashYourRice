@@ -10,7 +10,10 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/Engine.h"
+#include "Input/Reply.h"
+#include "InputCoreTypes.h"
 #include "GameFramework/GameUserSettings.h"
+#include "Misc/ConfigCacheIni.h"
 #include "poc/BryceCharacter.h"
 #include "poc/UI/UIResponsiveUtils.h"
 
@@ -100,6 +103,24 @@ void UPauseMenuWidget::NativeConstruct()
 	}
 }
 
+
+FReply UPauseMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		if (APlayerController* PC = GetOwningPlayer())
+		{
+			if (ABryceCharacter* Bryce = PC ? Cast<ABryceCharacter>(PC->GetPawn()) : nullptr)
+			{
+				Bryce->ClosePauseMenu();
+				return FReply::Handled();
+			}
+		}
+	}
+
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
 void UPauseMenuWidget::ApplyBrightnessSetting(float Value)
 {
 	APlayerController* PC = GetOwningPlayer();
@@ -155,6 +176,8 @@ void UPauseMenuWidget::OnSettingsClicked()
 {
 	PlayBtnClick();
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Settings clicked"));
+
+	ApplySavedGraphicsValuesToUI();
 
 	if (SettingsOverlay){SettingsOverlay->SetVisibility(ESlateVisibility::Visible);}
 	if (PauseOverlay){PauseOverlay->SetVisibility(ESlateVisibility::Collapsed);}
@@ -227,10 +250,9 @@ void UPauseMenuWidget::OnWindowModeChanged(
 	{
 		Settings->SetFullscreenMode(EWindowMode::Windowed);
 	}
-	else if (Sel == TEXT("WindowedFullscreen"))
+	else if (Sel == TEXT("WindowedFullscreen") || Sel == TEXT("Windowed Fullscreen"))
 	{
-		Settings->SetFullscreenMode(
-			EWindowMode::WindowedFullscreen);
+		Settings->SetFullscreenMode(EWindowMode::WindowedFullscreen);
 	}
 	else
 	{
@@ -274,6 +296,12 @@ void UPauseMenuWidget::OnQualityChanged(
 	Settings->SetOverallScalabilityLevel(QualityLevel);
 	Settings->ApplySettings(false);
 	Settings->SaveSettings();
+
+	if (GConfig)
+	{
+		GConfig->SetInt(TEXT("WashYourRice.Settings"), TEXT("GraphicsQuality"), QualityLevel, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
 }
 
 void UPauseMenuWidget::OnBrightnessChanged(float V)
@@ -356,7 +384,7 @@ void UPauseMenuWidget::PopulateGraphicsOptions()
 	{
 		WindowModeDropdown->ClearOptions();
 		WindowModeDropdown->AddOption(TEXT("Fullscreen"));
-		WindowModeDropdown->AddOption(TEXT("WindowedFullscreen"));
+		WindowModeDropdown->AddOption(TEXT("Windowed Fullscreen"));
 		WindowModeDropdown->AddOption(TEXT("Windowed"));
 	}
 
@@ -380,6 +408,8 @@ void UPauseMenuWidget::ApplySavedGraphicsValuesToUI()
 		return;
 	}
 
+	Settings->LoadSettings(false);
+
 	if (ResolutionDropdown)
 	{
 		const FIntPoint Res = Settings->GetScreenResolution();
@@ -395,7 +425,7 @@ void UPauseMenuWidget::ApplySavedGraphicsValuesToUI()
 		switch (Settings->GetFullscreenMode())
 		{
 		case EWindowMode::WindowedFullscreen:
-			ModeText = TEXT("WindowedFullscreen");
+			ModeText = TEXT("Windowed Fullscreen");
 			break;
 		case EWindowMode::Windowed:
 			ModeText = TEXT("Windowed");
@@ -410,9 +440,14 @@ void UPauseMenuWidget::ApplySavedGraphicsValuesToUI()
 
 	if (QualityDropdown)
 	{
-		const int32 Quality = Settings->GetOverallScalabilityLevel();
-		FString QualityText = TEXT("High");
+		int32 Quality = Settings->GetOverallScalabilityLevel();
+		if (GConfig)
+		{
+			GConfig->GetInt(TEXT("WashYourRice.Settings"), TEXT("GraphicsQuality"), Quality, GGameUserSettingsIni);
+		}
+		Quality = FMath::Clamp(Quality, 0, 3);
 
+		FString QualityText = TEXT("High");
 		switch (Quality)
 		{
 		case 0:
@@ -421,12 +456,12 @@ void UPauseMenuWidget::ApplySavedGraphicsValuesToUI()
 		case 1:
 			QualityText = TEXT("Medium");
 			break;
-		case 2:
-			QualityText = TEXT("High");
-			break;
 		case 3:
-		default:
 			QualityText = TEXT("Epic");
+			break;
+		case 2:
+		default:
+			QualityText = TEXT("High");
 			break;
 		}
 

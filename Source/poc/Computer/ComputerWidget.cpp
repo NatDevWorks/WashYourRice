@@ -581,12 +581,14 @@ void UComputerWidget::BuildNotepadPanel()
 
 	NotepadBodyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("NotepadBody"));
 	NotepadBodyText->SetText(FText::FromString(
-		TEXT("If you're seeing this, that means you were caught up in these stupid tests too... "
-			"You have to be careful if you want to get through the night. "
-			"Enemies will start to come after you eventually. "
-			"I heard they're scared of having lights held at them... "
-			"Maybe one of these puzzles will give you something for a flashlight? "
-			"If you get a working one, try pressing F to toggle it.")));
+		TEXT("If you're seeing this, that means you were caught up in these stupid tests too...\n\n"
+			"You have to be careful if you want to get through the night. Enemies will start to come after you eventually.\n\n"
+			"I heard they're scared of having lights held at them... Maybe one of these puzzles will give you something for a flashlight? If you get a working one, try pressing F to toggle it.\n\n"
+			"DEBUG\n"
+			"- Fix the flashlight with the battery from sum.cpp.\n"
+			"- Radar Enemy: spawns with radio static noise. Shine the flashlight at it for 3 seconds to despawn it. If you fail to do so within 10 seconds, you enter a puzzle where you must tune the radio to freeze the garbled string and type the red binary string to escape.\n"
+			"- Jumpscare Enemy: spawns with a laugh noise. Shine the flashlight at it for 3 seconds to despawn it. If you do not, it will approach you and jumpscare you when it reaches you, draining 20% sanity.\n"
+			"- Stalker Enemy: spawns with glass breaking on Night 2 / 3. Use the Boards from the Melody puzzle to patch the nearby window when this happens. If you neglect this, he will enter and slowly walk toward you, killing you instantly on contact. The boards are infinite.")));
 	NotepadBodyText->SetAutoWrapText(true);
 	NotepadBodyText->SetWrapTextAt(380.f);
 	{
