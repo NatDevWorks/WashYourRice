@@ -136,7 +136,7 @@ FReply UDevMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEv
 {
 	const FKey PressedKey = InKeyEvent.GetKey();
 
-	if (PressedKey == EKeys::Escape)
+	if (PressedKey == EKeys::Escape || PressedKey == EKeys::N)
 	{
 		HandleCloseClicked();
 		return FReply::Handled();
@@ -289,7 +289,7 @@ void UDevMenuWidget::HandleToggleFlashlightClicked()
 {
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
-		Bryce->ToggleFlashlight();
+		Bryce->DevToggleFlashlight();
 	}
 }
 

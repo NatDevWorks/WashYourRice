@@ -1,4 +1,4 @@
-// BryceCharacter.cpp
+﻿// BryceCharacter.cpp
 
 #include "BryceCharacter.h"
 
@@ -265,10 +265,12 @@ void ABryceCharacter::BeginPlay()
             Inventory->RegisterRecipe(BatteryItemId, BrokenFlashlightItemId, FlashlightItemId);
         }
 
-    	if (!bTutorialRequested && !Inventory->Has(FlashlightItemId, 1))
-    	{
-    		Inventory->Add(FlashlightItemId, 1);
-    	}
+        if (bStartWithBrokenFlashlight
+            && !Inventory->Has(BrokenFlashlightItemId, 1)
+            && !Inventory->Has(FlashlightItemId, 1))
+        {
+            Inventory->Add(BrokenFlashlightItemId, 1);
+        }
 
         bHadFlashlightItem = Inventory->Has(FlashlightItemId, 1);
         Inventory->OnInventoryChanged.AddDynamic(this, &ABryceCharacter::HandleInventoryChanged);
@@ -508,9 +510,6 @@ void ABryceCharacter::SetupPlayerInputComponent(UInputComponent* IC)
 
 	FInputKeyBinding& DevMenuBind = IC->BindKey(EKeys::N, IE_Pressed, this, &ABryceCharacter::ToggleDevMenu);
 	DevMenuBind.bExecuteWhenPaused = true;
-
-    IC->BindKey(EKeys::K, IE_Pressed, this, &ABryceCharacter::TestSanityDamage);
-    IC->BindKey(EKeys::L, IE_Pressed, this, &ABryceCharacter::TestSanityHeal);
 
     IC->BindKey(EKeys::O, IE_Pressed, this, &ABryceCharacter::TestStartDrain);
     IC->BindKey(EKeys::P, IE_Pressed, this, &ABryceCharacter::TestStopDrain);
@@ -1651,6 +1650,11 @@ void ABryceCharacter::OnNightStarted(int32 NightNumber)
         ClosePauseMenu();
     }
 
+    if (bIsDevMenuOpen)
+    {
+        CloseDevMenu();
+    }
+
     APlayerController* PC = Cast<APlayerController>(GetController());
     
     if (bIsInventoryOpen)
@@ -2192,6 +2196,8 @@ void ABryceCharacter::TestSanityHeal()
 
 void ABryceCharacter::TestStartDrain()
 {
+    bSanityDrainSuppressed = false;
+
     if (SanityComponent)
     {
         SanityComponent->SetPersistentDrainActive(true, 5.0f);
@@ -2201,10 +2207,13 @@ void ABryceCharacter::TestStartDrain()
 
 void ABryceCharacter::TestStopDrain()
 {
+    bSanityDrainSuppressed = true;
+
     if (SanityComponent)
     {
-        SanityComponent->SetPersistentDrainActive(false);
-        UE_LOG(LogTemp, Log, TEXT("Stopped sanity drain"));
+        SanityComponent->PassiveDrainPerSecond = 0.0f;
+        SanityComponent->SetPersistentDrainActive(false, 0.0f);
+        UE_LOG(LogTemp, Log, TEXT("Suppressed sanity drain"));
     }
 }
 
@@ -2454,6 +2463,14 @@ void ABryceCharacter::UpdateNaturalSanityDrain(float DeltaSeconds)
 	{
 		return;
 	}
+
+	if (bSanityDrainSuppressed)
+	{
+		SanityComponent->PassiveDrainPerSecond = 0.0f;
+		SanityComponent->SetPersistentDrainActive(false, 0.0f);
+		return;
+	}
+
 	if (bIsResting)
 	{
 		SanityComponent->PassiveDrainPerSecond = 0.f;
@@ -2827,45 +2844,15 @@ void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
     const float ConeHalfAngleRad = FMath::DegreesToRadians(FlashlightLight->OuterConeAngle);
 
     // find enemies near the flashlight (Radar + Jumpscare)
-    TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes;
-    ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_WorldDynamic));
-    ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_WorldStatic));
-
-    TArray<AActor*> Ignore;
-    Ignore.Add(this);
-
     TArray<AActor*> Hits;
-    TArray<AActor*> HitsRadar;
-    TArray<AActor*> HitsJump;
+    TArray<AActor*> RadarActors;
+    TArray<AActor*> JumpscareActors;
 
-    const bool bAnyRadar = UKismetSystemLibrary::SphereOverlapActors(
-        World,
-        Start,
-        Range,
-        ObjectTypes,
-        ARadarEnemy::StaticClass(),
-        Ignore,
-        HitsRadar
-    );
+    UGameplayStatics::GetAllActorsOfClass(World, ARadarEnemy::StaticClass(), RadarActors);
+    UGameplayStatics::GetAllActorsOfClass(World, AJumpscareEnemy::StaticClass(), JumpscareActors);
 
-    const bool bAnyJump = UKismetSystemLibrary::SphereOverlapActors(
-        World,
-        Start,
-        Range,
-        ObjectTypes,
-        AJumpscareEnemy::StaticClass(),
-        Ignore,
-        HitsJump
-    );
-
-    if (bAnyRadar)
-    {
-        Hits.Append(HitsRadar);
-    }
-    if (bAnyJump)
-    {
-        Hits.Append(HitsJump);
-    }
+    Hits.Append(RadarActors);
+    Hits.Append(JumpscareActors);
 
     AActor* BestActor = nullptr;
     float BestRequiredSeconds = 0.f;
@@ -2895,7 +2882,11 @@ void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
                 continue;
             }
 
-            const FVector To = A->GetActorLocation() - Start;
+            FVector TargetOrigin = A->GetActorLocation();
+            FVector TargetExtent = FVector::ZeroVector;
+            A->GetActorBounds(true, TargetOrigin, TargetExtent);
+
+            const FVector To = TargetOrigin - Start;
             const float Dist = To.Size();
             if (Dist <= KINDA_SMALL_NUMBER || Dist > Range) continue;
 
@@ -2911,7 +2902,7 @@ void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
             FCollisionQueryParams Params(SCENE_QUERY_STAT(FlashlightLOS), true, this);
             Params.AddIgnoredActor(this);
 
-            const FVector End = A->GetActorLocation();
+            const FVector End = TargetOrigin;
             const bool bHit = World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);
             if (bHit && Hit.GetActor() && Hit.GetActor() != A)
             {
@@ -3014,10 +3005,16 @@ void ABryceCharacter::OpenPauseMenu()
     UGameplayStatics::SetGamePaused(GetWorld(), true);
 
     PC->bShowMouseCursor = true;
+    PC->bEnableClickEvents = true;
+    PC->bEnableMouseOverEvents = true;
+
+    PauseMenuInstance->SetIsFocusable(true);
 
     FInputModeUIOnly Mode;
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    Mode.SetWidgetToFocus(PauseMenuInstance->TakeWidget());
     PC->SetInputMode(Mode);
+    PauseMenuInstance->SetKeyboardFocus();
 }
 
 void ABryceCharacter::ClosePauseMenu()
@@ -3087,13 +3084,8 @@ void ABryceCharacter::TriggerGameOverForReason(EGameOverReason Reason)
 
 void ABryceCharacter::DevTriggerGameOver()
 {
-#if UE_BUILD_SHIPPING
-	// do nothing in shipping builds
-	return;
-#else
 	UE_LOG(LogTemp, Warning, TEXT("DevTriggerGameOver: Calling Game Over"));
 	EndGameAndShowGameOver();
-#endif
 }
 
 void ABryceCharacter::SetGodModeEnabled(bool bEnabled)
@@ -3153,6 +3145,11 @@ void ABryceCharacter::EndGameAndShowGameOver()
     if (bIsPauseMenuOpen)
     {
         ClosePauseMenu();
+    }
+
+    if (bIsDevMenuOpen)
+    {
+        CloseDevMenu();
     }
 
     APlayerController* PC = Cast<APlayerController>(GetController());
@@ -3298,9 +3295,9 @@ void ABryceCharacter::ToggleDevMenu()
 
 	if (bIsGameOver)
 	{
-		if (!bIsDevMenuOpen)
+		if (bIsDevMenuOpen)
 		{
-			OpenDevMenu();
+			CloseDevMenu();
 		}
 		return;
 	}
@@ -3320,7 +3317,7 @@ void ABryceCharacter::OpenDevMenu()
 	UE_LOG(LogTemp, Warning, TEXT("OpenDevMenu called"));
 	UE_LOG(LogTemp, Warning, TEXT("DevMenuWidgetClass valid: %s"), DevMenuWidgetClass ? TEXT("Yes") : TEXT("No"));
 
-	if (bIsDevMenuOpen || bIsGameOver)
+	if (bIsDevMenuOpen)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("OpenDevMenu blocked"));
 		return;
@@ -3360,10 +3357,11 @@ void ABryceCharacter::OpenDevMenu()
 	DevMenuWidgetInstance->RefreshButtonStates();
 
 	PC->bShowMouseCursor = true;
+	PC->bEnableClickEvents = true;
+	PC->bEnableMouseOverEvents = true;
 
-	FInputModeGameAndUI InputMode;
+	FInputModeUIOnly InputMode;
 	InputMode.SetWidgetToFocus(DevMenuWidgetInstance->TakeWidget());
-	InputMode.SetHideCursorDuringCapture(false);
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	PC->SetInputMode(InputMode);
 
@@ -3405,11 +3403,43 @@ void ABryceCharacter::CloseDevMenu()
 
 	if (PC)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Restoring game input mode"));
-		PC->bShowMouseCursor = false;
 		PC->SetIgnoreLookInput(false);
 		PC->SetIgnoreMoveInput(false);
-		PC->SetInputMode(FInputModeGameOnly());
+
+		if (bIsGameOver && GameOverWidgetInstance && GameOverWidgetInstance->IsInViewport())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Restoring game over input mode"));
+			PC->bShowMouseCursor = true;
+			PC->bEnableClickEvents = true;
+			PC->bEnableMouseOverEvents = true;
+			GameOverWidgetInstance->SetIsFocusable(true);
+
+			FInputModeUIOnly GameOverInputMode;
+			GameOverInputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			GameOverInputMode.SetWidgetToFocus(GameOverWidgetInstance->TakeWidget());
+			PC->SetInputMode(GameOverInputMode);
+			GameOverWidgetInstance->SetKeyboardFocus();
+		}
+		else if (bIsPauseMenuOpen && PauseMenuInstance)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Restoring pause menu input mode"));
+			PC->bShowMouseCursor = true;
+			PC->bEnableClickEvents = true;
+			PC->bEnableMouseOverEvents = true;
+			PauseMenuInstance->SetIsFocusable(true);
+
+			FInputModeUIOnly PauseInputMode;
+			PauseInputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			PauseInputMode.SetWidgetToFocus(PauseMenuInstance->TakeWidget());
+			PC->SetInputMode(PauseInputMode);
+			PauseMenuInstance->SetKeyboardFocus();
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Restoring game input mode"));
+			PC->bShowMouseCursor = false;
+			PC->SetInputMode(FInputModeGameOnly());
+		}
 	}
 
 	RefreshCrosshairVisibility();
@@ -3516,17 +3546,46 @@ void ABryceCharacter::DevToggleInventory()
 
 void ABryceCharacter::DevGiveFlashlight()
 {
-	GiveItemById(FlashlightItemId, 1, FlashlightDisplayName);
+	if (!Inventory)
+	{
+		return;
+	}
+
+	Inventory->RegisterDisplayName(BrokenFlashlightItemId, BrokenFlashlightDisplayName);
+	Inventory->RegisterDisplayName(FlashlightItemId, FlashlightDisplayName);
+
+	if (Inventory->Has(BrokenFlashlightItemId, 1))
+	{
+		Inventory->Remove(BrokenFlashlightItemId, 1);
+	}
+
+	if (!Inventory->Has(FlashlightItemId, 1))
+	{
+		Inventory->Add(FlashlightItemId, 1);
+	}
+
+	bHadFlashlightItem = true;
+
+	if (!bFlashlightOn)
+	{
+		bFlashlightOn = true;
+		if (FlashlightLight)
+		{
+			FlashlightLight->SetVisibility(true);
+			FlashlightLight->SetHiddenInGame(false);
+		}
+	}
 }
 
 void ABryceCharacter::DevToggleFlashlight()
 {
-	if (!HasItem(FlashlightItemId, 1))
-	{
-		GiveItemById(FlashlightItemId, 1, FlashlightDisplayName);
-	}
+	const bool bHadWorkingFlashlight = HasItem(FlashlightItemId, 1);
+	DevGiveFlashlight();
 
-	ToggleFlashlight();
+	if (bHadWorkingFlashlight)
+	{
+		ToggleFlashlight();
+	}
 }
 // NIGHT 1 STUFF
 
