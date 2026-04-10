@@ -539,6 +539,13 @@ protected:
     UPROPERTY(EditAnywhere, Category="Move|Tuning") float AcceptanceRadius = 60.f;
     UPROPERTY(EditAnywhere, Category="Move|Tuning") float ZoneOverlapDepth = 6.f;
 
+	// manual coords since math isnt working
+    UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector BedZoneTargetWorld = FVector(340.f, 170.f, 108.f);
+    UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector ComputerZoneTargetWorld = FVector(810.f, 170.f, 108.f);
+    UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector WindowZoneTargetWorld = FVector(680.f, 720.f, 108.f);
+    UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector ServerZoneTargetWorld = FVector(750.f, -330.f, 108.f);
+    UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector DoorZoneTargetWorld = FVector(460.f, -340.f, 108.f);
+
     bool    bMoving       = false;
     FVector MoveTarget    = FVector::ZeroVector;
     float   TravelYawDeg  = 0.f;
@@ -586,6 +593,7 @@ protected:
     UPROPERTY() AInteractableZone* ActiveMoveZone = nullptr;
     FVector ApproachDirWorld = FVector::ZeroVector;
     float ComputeFaceYawFromApproach(AInteractableZone* Zone, const FVector& ApproachDir) const;
+    bool GetFixedZoneTarget(const class AInteractableZone* Zone, FVector& OutPos, float& OutYaw) const;
 
     float ArrivalYawDeg = 0.f;
     

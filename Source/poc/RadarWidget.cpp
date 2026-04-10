@@ -3,9 +3,6 @@
 #include "Components/Slider.h"
 #include "Components/EditableTextBox.h"
 #include "Components/Button.h"
-#include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
-#include "Components/PanelWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
@@ -26,36 +23,13 @@ void URadarWidget::NativeConstruct()
 	}
 	if (SubmitButton)
 	{
+		SubmitButton->OnClicked.RemoveDynamic(this, &URadarWidget::OnSubmit);
 		SubmitButton->OnClicked.AddDynamic(this, &URadarWidget::OnSubmit);
-
-		if (!BypassButton)
-		{
-			BypassButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("RadarBypassButton"));
-			BypassButton->SetBackgroundColor(FLinearColor(0.92f, 0.62f, 0.18f, 1.f));
-			BypassButton->OnClicked.AddDynamic(this, &URadarWidget::OnBypassClicked);
-
-			UTextBlock* BypassLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RadarBypassLabel"));
-			BypassLabel->SetText(FText::FromString(TEXT("Bypass")));
-			FSlateFontInfo Font = BypassLabel->GetFont();
-			Font.Size = 20;
-			BypassLabel->SetFont(Font);
-			BypassLabel->SetJustification(ETextJustify::Center);
-			BypassLabel->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 1.f));
-			BypassButton->AddChild(BypassLabel);
-
-			if (UHorizontalBox* SubmitParent = Cast<UHorizontalBox>(SubmitButton->GetParent()))
-			{
-				if (UHorizontalBoxSlot* BypassSlot = SubmitParent->AddChildToHorizontalBox(BypassButton))
-				{
-					BypassSlot->SetPadding(FMargin(10.f, 0.f, 0.f, 0.f));
-					BypassSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
-				}
-			}
-			else if (UPanelWidget* ParentPanel = SubmitButton->GetParent())
-			{
-				ParentPanel->AddChild(BypassButton);
-			}
-		}
+	}
+	if (BypassButton)
+	{
+		BypassButton->OnClicked.RemoveDynamic(this, &URadarWidget::OnBypassClicked);
+		BypassButton->OnClicked.AddDynamic(this, &URadarWidget::OnBypassClicked);
 	}
 	if (AnswerBox)
 	{
@@ -115,10 +89,28 @@ void URadarWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 void URadarWidget::SetFreqLabel()
 {
-	if (FreqText)
+	if (!FreqText) return;
+
+	FString Label = FString::Printf(TEXT("freq: %.2f"), CurrentFreq);
+
+	if (bLocked)
 	{
-		FreqText->SetText(FText::FromString(FString::Printf(TEXT("freq: %.2f"), CurrentFreq)));
+		Label += TEXT("   [LOCKED]");
 	}
+	else
+	{
+		const float SignedDiff = TargetFreq - CurrentFreq;
+		if (SignedDiff > LockThresh)
+		{
+			Label += TEXT("   >>> slide right >>>");
+		}
+		else if (SignedDiff < -LockThresh)
+		{
+			Label += TEXT("   <<< slide left <<<");
+		}
+	}
+
+	FreqText->SetText(FText::FromString(Label));
 }
 
 FString URadarWidget::RandBits(int32 Count) const

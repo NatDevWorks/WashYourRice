@@ -24,18 +24,19 @@ void UComputerWidget::BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted)
 {
     if (FileTitleText) FileTitleText->SetText(FText::FromString(TEXT("sum.cpp")));
 
-    AddCodeLine(CodeVBox, TEXT("#include <bits/stdc++.h>"));
+    AddCodeLine(CodeVBox, TEXT("#include <iostream>"));
     AddCodeLine(CodeVBox, TEXT("using namespace std;\n"));
-    AddCodeLine(CodeVBox, TEXT("int main() {"));
+
+    AddCodeLine(CodeVBox, TEXT("int getSum() {"));
     AddCodeLine(CodeVBox, TEXT("\tint x = 3;"));
-    AddCodeLine(CodeVBox, TEXT("\tint y = 7;\n"));
+    AddCodeLine(CodeVBox, TEXT("\tint y = 7;"));
 
     UHorizontalBox* AnswerLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
     CodeVBox->AddChildToVerticalBox(AnswerLine);
     AddCodeSegment(AnswerLine, TEXT("\tint answer = "));
     if (bCompleted)
     {
-        AddCorrectAnswerSegment(AnswerLine, TEXT("x+y"));
+        AddCorrectAnswerSegment(AnswerLine, TEXT("x + y"));
     }
     else
     {
@@ -44,7 +45,12 @@ void UComputerWidget::BuildSumCpp(UVerticalBox* CodeVBox, bool bCompleted)
     }
     AddCodeSegment(AnswerLine, TEXT(";"));
 
-    AddCodeLine(CodeVBox, TEXT("\n\treturn 0;"));
+    AddCodeLine(CodeVBox, TEXT("\treturn answer;"));
+    AddCodeLine(CodeVBox, TEXT("}\n"));
+
+    AddCodeLine(CodeVBox, TEXT("int main() {"));
+    AddCodeLine(CodeVBox, TEXT("\tcout << getSum() << endl;"));
+    AddCodeLine(CodeVBox, TEXT("\treturn 0;"));
     AddCodeLine(CodeVBox, TEXT("}"));
 }
 

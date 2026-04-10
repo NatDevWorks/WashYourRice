@@ -48,6 +48,9 @@ public:
 	UFUNCTION(BlueprintPure, Category="Window")
 	bool IsWindowBarricadeActive() const { return bWindowBarricadeActive; }
 
+	UFUNCTION(BlueprintPure, Category="Zone")
+	EInteractableZoneType GetZoneType() const { return ZoneType; }
+
 protected:
 	UPROPERTY(VisibleAnywhere) UBoxComponent*        TriggerBox;
 	UPROPERTY(VisibleAnywhere, Category="Highlight")
