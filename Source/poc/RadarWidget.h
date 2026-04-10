@@ -38,6 +38,9 @@ public:
 	
 	UPROPERTY(meta=(BindWidget))
 	UButton* SubmitButton;
+
+	UPROPERTY(meta=(BindWidgetOptional))
+	UButton* BypassButton;
 	
 	UPROPERTY(BlueprintAssignable)
 	FOnRadarClosed OnClosed;
@@ -79,9 +82,6 @@ private:
 	void OnBypassClicked();
 	
 	void ResetPuzzle();
-
-	UPROPERTY(Transient)
-	UButton* BypassButton = nullptr;
 	
 	static FORCEINLINE float Round2(float X)
 	{

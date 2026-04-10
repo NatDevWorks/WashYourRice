@@ -2754,7 +2754,32 @@ bool ABryceCharacter::DevSpawnRadarEnemy()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	return World->SpawnActor<ARadarEnemy>(EnemyClass, SpawnLocation, FRotator::ZeroRotator, Params) != nullptr;
+	ARadarEnemy* SpawnedEnemy = World->SpawnActor<ARadarEnemy>(EnemyClass, SpawnLocation, FRotator::ZeroRotator, Params);
+	if (!SpawnedEnemy)
+	{
+		return false;
+	}
+
+	const float ForceDelaySeconds = FMath::Max(0.f, GetRadarForcePuzzleAfterSecondsForNight(CurrentNightNumber));
+	FTimerHandle DevRadarForcePuzzleTimerHandle;
+	TWeakObjectPtr<ABryceCharacter> WeakBryce(this);
+	TWeakObjectPtr<ARadarEnemy> WeakEnemy(SpawnedEnemy);
+	World->GetTimerManager().SetTimer(
+		DevRadarForcePuzzleTimerHandle,
+		FTimerDelegate::CreateWeakLambda(this, [WeakBryce, WeakEnemy]()
+		{
+			if (!WeakBryce.IsValid() || !WeakEnemy.IsValid())
+			{
+				return;
+			}
+
+			WeakBryce->ForceOpenRadarPuzzle(WeakEnemy.Get());
+		}),
+		ForceDelaySeconds,
+		false);
+
+	UE_LOG(LogTemp, Log, TEXT("[Dev] Spawned Radar enemy and armed attack in %.2f seconds."), ForceDelaySeconds);
+	return true;
 }
 
 bool ABryceCharacter::DevSpawnJumpscareEnemy()
