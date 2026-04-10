@@ -540,7 +540,7 @@ protected:
     UPROPERTY(EditAnywhere, Category="Move|Tuning") float ZoneOverlapDepth = 6.f;
 
 	// manual coords since math isnt working
-    UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector BedZoneTargetWorld = FVector(330.f, 170.f, 108.f);
+    UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector BedZoneTargetWorld = FVector(340.f, 170.f, 108.f);
     UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector ComputerZoneTargetWorld = FVector(810.f, 170.f, 108.f);
     UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector WindowZoneTargetWorld = FVector(680.f, 720.f, 108.f);
     UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector ServerZoneTargetWorld = FVector(750.f, -330.f, 108.f);
