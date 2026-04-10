@@ -779,9 +779,74 @@ float ABryceCharacter::ComputeFaceYawFromApproach(AInteractableZone* Zone, const
     return (-WorldTowardFace).Rotation().Yaw;
 }
 
+// manual coordinates
+bool ABryceCharacter::GetFixedZoneTarget(const AInteractableZone* Zone, FVector& OutPos, float& OutYaw) const
+{
+    if (!Zone)
+    {
+        return false;
+    }
+
+    FVector FixedTarget = FVector::ZeroVector;
+    switch (Zone->GetZoneType())
+    {
+    case EInteractableZoneType::BedRest:
+        FixedTarget = BedZoneTargetWorld;
+        break;
+    case EInteractableZoneType::Computer:
+        FixedTarget = ComputerZoneTargetWorld;
+        break;
+    case EInteractableZoneType::WindowBarricade:
+        FixedTarget = WindowZoneTargetWorld;
+        break;
+    case EInteractableZoneType::Server:
+        FixedTarget = ServerZoneTargetWorld;
+        break;
+    case EInteractableZoneType::Door:
+        FixedTarget = DoorZoneTargetWorld;
+        break;
+    default:
+        return false;
+    }
+
+    const UBoxComponent* Box = Zone->FindComponentByClass<UBoxComponent>();
+    if (!Box)
+    {
+        OutPos = FixedTarget;
+
+        FVector ToZone = Zone->GetActorLocation() - FixedTarget;
+        ToZone.Z = 0.f;
+        OutYaw = ToZone.IsNearlyZero() ? GetControlRotation().Yaw : ToZone.Rotation().Yaw;
+        return true;
+    }
+
+    const FTransform T = Box->GetComponentTransform();
+    const FVector TargetLocal = T.InverseTransformPositionNoScale(FixedTarget);
+
+    const float AbsX = FMath::Abs(TargetLocal.X);
+    const float AbsY = FMath::Abs(TargetLocal.Y);
+    const int32 Axis = (AbsX >= AbsY) ? 0 : 1;
+    const float Sign = (Axis == 0)
+        ? (TargetLocal.X >= 0.f ? 1.f : -1.f)
+        : (TargetLocal.Y >= 0.f ? 1.f : -1.f);
+
+    FVector FaceNormalLocal(0.f, 0.f, 0.f);
+    FaceNormalLocal[Axis] = Sign;
+    const FVector FaceNormalWorld = T.TransformVectorNoScale(FaceNormalLocal).GetSafeNormal();
+
+    OutPos = FixedTarget;
+    OutYaw = (-FaceNormalWorld).Rotation().Yaw;
+    return true;
+}
+
 bool ABryceCharacter::GetZoneDockFromPlayerSide(const AInteractableZone* Zone, FVector& OutPos, float& OutYaw) const
 {
     if (!Zone) return false;
+
+    if (GetFixedZoneTarget(Zone, OutPos, OutYaw))
+    {
+        return true;
+    }
 
     const UBoxComponent* Box = Zone->FindComponentByClass<UBoxComponent>();
     if (!Box) return false;
@@ -1976,6 +2041,7 @@ void ABryceCharacter::Tick(float DT)
         if (Flat.Size() <= AcceptanceRadius)
         {
             bMoving = false;
+            SetActorLocation(MoveTarget);
 
             if (ActiveMoveZone)
             {
