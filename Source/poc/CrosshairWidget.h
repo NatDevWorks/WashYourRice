@@ -33,6 +33,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Enemy Indicator")
 	float EnemyIndicatorAngleOffsetDegrees = 0.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Performance", meta=(ClampMin="0.01"))
+	float EnemyIndicatorUpdateIntervalSeconds = 0.05f;
+
+	float EnemyIndicatorAccumSeconds = 0.f;
+
 protected:
 	UPROPERTY(meta=(BindWidget))
 	UImage* CrosshairImage = nullptr;

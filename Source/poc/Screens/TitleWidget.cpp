@@ -33,6 +33,24 @@ namespace
 		}
 		return nullptr;
 	}
+
+	static void ApplyPerformanceBudget(UGameUserSettings* Settings, int32 OverallQualityLevel)
+	{
+		if (!Settings)
+		{
+			return;
+		}
+
+		const int32 ClampedLevel = FMath::Clamp(OverallQualityLevel, 0, 3);
+		const float ScreenPercentage = (ClampedLevel <= 0) ? 70.f : (ClampedLevel == 1 ? 85.f : 100.f);
+		const float FrameRateLimit = (ClampedLevel <= 1) ? 60.f : (ClampedLevel == 2 ? 90.f : 120.f);
+
+		Settings->SetOverallScalabilityLevel(ClampedLevel);
+		Settings->SetResolutionScaleValueEx(ScreenPercentage);
+		Settings->SetFrameRateLimit(FrameRateLimit);
+		Settings->SetVSyncEnabled(true);
+		Settings->SetDynamicResolutionEnabled(false);
+	}
 }
 
 void UTitleWidget::NativeConstruct()
@@ -375,6 +393,9 @@ void UTitleWidget::OnResolutionChanged(FString Sel, ESelectInfo::Type Type)
 	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (!Settings) return;
 
+	Settings->LoadSettings(false);
+	ApplyPerformanceBudget(Settings, Settings->GetOverallScalabilityLevel());
+
 	FString L, R;
 	if (!Sel.Split(TEXT("x"), &L, &R)) return;
 
@@ -395,7 +416,7 @@ void UTitleWidget::OnResetDefault()
 	{
 		Settings->SetScreenResolution(FIntPoint(1920, 1080));
 		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
-		Settings->SetOverallScalabilityLevel(2);
+		ApplyPerformanceBudget(Settings, 2);
 
 		Settings->ApplySettings(false);
 		Settings->SaveSettings();
@@ -549,6 +570,10 @@ void UTitleWidget::ApplySavedGraphicsValuesToUI()
 	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (!Settings) return;
 
+	Settings->LoadSettings(false);
+	ApplyPerformanceBudget(Settings, Settings->GetOverallScalabilityLevel());
+	Settings->ApplySettings(false);
+
 	if (ResolutionDropdown)
 	{
 		FIntPoint Res = Settings->GetScreenResolution();
@@ -607,7 +632,7 @@ void UTitleWidget::OnQualityChanged(FString Sel, ESelectInfo::Type Type)
 	else if (Sel == TEXT("High")) Level = 2;
 	else if (Sel == TEXT("Epic")) Level = 3;
 
-	Settings->SetOverallScalabilityLevel(Level);
+	ApplyPerformanceBudget(Settings, Level);
 	Settings->ApplySettings(false);
 	Settings->SaveSettings();
 }

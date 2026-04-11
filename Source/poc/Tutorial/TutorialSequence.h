@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "poc/InteractableZone.h"
 #include "TutorialSequence.generated.h"
 
 class ABryceCharacter;
@@ -27,6 +28,7 @@ enum class ETutorialStep : uint8
 	BedRestPrompt,
 	BedRestPlaceholder,
 	BedRecoveryTip,
+	PostTutorialWorldHint,
 	Night1Notification,
 	Completed
 };
@@ -46,6 +48,11 @@ public:
 	bool IsFullyLocked() const;
 	bool IsComputerLocked() const;
 	bool HasCompleted() const;
+	bool ShouldShowInteractionPromptForZone(EInteractableZoneType ZoneType) const;
+	bool HandleZoneInteractionAttempt(class AInteractableZone* Zone);
+	bool HandleInteractableZoneAttempt(EInteractableZoneType ZoneType, const FText& ZoneName);
+	FText GetExpectedZoneDisplayName() const;
+	FText GetCurrentObjectivePrompt() const;
 
 	ETutorialStep GetCurrentStep() const { return CurrentStep; }
 
@@ -78,10 +85,14 @@ private:
 	void BeginBedRestPrompt();
 	void HandleRestingStateChanged(bool bIsResting);
 	void ShowBedRecoveryTip();
+	void ShowPostTutorialWorldHint();
 	void ShowNight1Notification();
 	void ReturnToMainMenu();
 
 	void ShowTutorialPrompt(const FText& Text, float DisplayDuration = 5.f) const;
+	void RestoreCurrentObjectivePrompt();
+	void RefreshAllZoneTutorialDisplays() const;
+	TOptional<EInteractableZoneType> GetExpectedZoneType() const;
 	FVector ResolveTutorialEnemySpawnLocation() const;
 	void FaceOwnerTowardTutorialEnemy() const;
 	void SpawnTutorialRadarEnemy(bool bUseBinaryEncounterLocation = false);
@@ -108,4 +119,5 @@ private:
 	FText HardDriveDisplayName = FText::FromString(TEXT("Hard-drive"));
 	FText CabledHardDriveDisplayName = FText::FromString(TEXT("Cabled hard-drive"));
 	FTimerHandle StepTimerHandle;
+	FTimerHandle RestorePromptTimerHandle;
 };

@@ -51,12 +51,16 @@ public:
 	UFUNCTION(BlueprintPure, Category="Zone")
 	EInteractableZoneType GetZoneType() const { return ZoneType; }
 
+	UFUNCTION(BlueprintCallable, Category="Tutorial")
+	void RefreshTutorialPresentation();
+
 protected:
 	UPROPERTY(VisibleAnywhere) UBoxComponent*        TriggerBox;
 	UPROPERTY(VisibleAnywhere, Category="Highlight")
 	UBoxComponent* HighlightBox;
 
 	UPROPERTY(VisibleAnywhere) UTextRenderComponent* PromptText;
+	UPROPERTY(VisibleAnywhere) UTextRenderComponent* TutorialLabelText;
 	// default
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Highlight")
 	FLinearColor DefaultHighlightColor = FLinearColor(0.f, 1.f, 0.f, 1.f);
@@ -73,6 +77,9 @@ protected:
 	// zone
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Zone")
 	EInteractableZoneType ZoneType = EInteractableZoneType::Computer;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Tutorial")
+	FText TutorialZoneLabel;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Bed Rest", meta=(ClampMin="0.0"))
 	float BedRecoverMinPerSecond = 2.0f;
@@ -127,7 +134,9 @@ private:
 	void HandleServerClosed();
 	void HandleAnswerValidated(bool bCorrect);
 	void HandleForceCloseComputer();
-	void RefreshPromptText();
+	void RefreshPromptText(const class ABryceCharacter* Bryce = nullptr);
+	bool ShouldShowPromptForPlayer(const class ABryceCharacter* Bryce) const;
+	FText GetTutorialZoneLabelText() const;
 
 	bool bIsHighlighted = false;
 	bool bWindowBarricadeActive = false;

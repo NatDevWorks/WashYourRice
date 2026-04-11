@@ -15,6 +15,7 @@ namespace
 AStalkerEnemy::AStalkerEnemy()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
@@ -118,6 +119,7 @@ void AStalkerEnemy::BeginApproach()
 
 	bApproaching = true;
 	ApproachElapsedSeconds = 0.0f;
+	SetActorTickEnabled(true);
 }
 
 void AStalkerEnemy::FacePlayerNow()
@@ -166,6 +168,7 @@ void AStalkerEnemy::TriggerGameOver()
 	}
 
 	bTriggered = true;
+	SetActorTickEnabled(false);
 
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{

@@ -17,6 +17,27 @@
 #include "poc/BryceCharacter.h"
 #include "poc/UI/UIResponsiveUtils.h"
 
+namespace
+{
+	static void ApplyPerformanceBudget(UGameUserSettings* Settings, int32 OverallQualityLevel)
+	{
+		if (!Settings)
+		{
+			return;
+		}
+
+		const int32 ClampedLevel = FMath::Clamp(OverallQualityLevel, 0, 3);
+		const float ScreenPercentage = (ClampedLevel <= 0) ? 70.f : (ClampedLevel == 1 ? 85.f : 100.f);
+		const float FrameRateLimit = (ClampedLevel <= 1) ? 60.f : (ClampedLevel == 2 ? 90.f : 120.f);
+
+		Settings->SetOverallScalabilityLevel(ClampedLevel);
+		Settings->SetResolutionScaleValueEx(ScreenPercentage);
+		Settings->SetFrameRateLimit(FrameRateLimit);
+		Settings->SetVSyncEnabled(true);
+		Settings->SetDynamicResolutionEnabled(false);
+	}
+}
+
 void UPauseMenuWidget::Init(FName InMainMenuLevel)
 {
 	MainMenuLevelName = InMainMenuLevel;
@@ -293,7 +314,7 @@ void UPauseMenuWidget::OnQualityChanged(
 		QualityLevel = 3;
 	}
 
-	Settings->SetOverallScalabilityLevel(QualityLevel);
+	ApplyPerformanceBudget(Settings, QualityLevel);
 	Settings->ApplySettings(false);
 	Settings->SaveSettings();
 
@@ -334,7 +355,7 @@ void UPauseMenuWidget::OnResetDefault()
 	{
 		Settings->SetScreenResolution(FIntPoint(1920, 1080));
 		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
-		Settings->SetOverallScalabilityLevel(2);
+		ApplyPerformanceBudget(Settings, 2);
 		Settings->ApplySettings(false);
 		Settings->SaveSettings();
 	}
@@ -409,6 +430,8 @@ void UPauseMenuWidget::ApplySavedGraphicsValuesToUI()
 	}
 
 	Settings->LoadSettings(false);
+	ApplyPerformanceBudget(Settings, Settings->GetOverallScalabilityLevel());
+	Settings->ApplySettings(false);
 
 	if (ResolutionDropdown)
 	{

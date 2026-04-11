@@ -19,6 +19,7 @@ namespace
 AJumpscareEnemy::AJumpscareEnemy()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
@@ -166,6 +167,7 @@ void AJumpscareEnemy::BeginApproach()
 	// reset approach state so repeated calls behave consistently
 	bApproaching = true;
 	ApproachElapsedSeconds = 0.0f;
+	SetActorTickEnabled(true);
 }
 
 void AJumpscareEnemy::FacePlayerNow()
@@ -211,6 +213,7 @@ void AJumpscareEnemy::TriggerJumpscare()
 		return;
 	}
 	bTriggered = true;
+	SetActorTickEnabled(false);
 
 	if (ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
@@ -231,5 +234,6 @@ void AJumpscareEnemy::TriggerJumpscare()
 
 void AJumpscareEnemy::ClearByFlashlight()
 {
+	SetActorTickEnabled(false);
 	Destroy();
 }

@@ -15,6 +15,8 @@ enum class EGameNotificationLayout : uint8
 {
 	/** Bottom center of screen, no background. Default for most notifications. */
 	BottomCenter,
+	/** Bottom center of screen with slightly larger text, used for tutorial prompts. */
+	BottomCenterLarge,
 	/** Left aligned, vertically centered, black background. Only for "Tutorial" and "Night 1" titles. */
 	LeftCenter
 };
@@ -40,7 +42,13 @@ public:
 	void ShowTutorialTitle(const FText& InText, float DisplayDuration = 5.f);
 
 	UFUNCTION(BlueprintCallable, Category = "Notification")
+	void ShowTutorialPrompt(const FText& InText, float DisplayDuration = 5.f);
+
+	UFUNCTION(BlueprintCallable, Category = "Notification")
 	void Hide();
+
+	UFUNCTION(BlueprintCallable, Category = "Notification")
+	void ClearQueueAndHide();
 	
 	UPROPERTY(EditDefaultsOnly, Category="Fonts", meta=(AllowedClasses="Font,FontFace"))
 	TObjectPtr<UObject> NotificationFontObject = nullptr;
@@ -74,6 +82,7 @@ protected:
 	FTimerHandle DisplayTimerHandle;
 
 	int32 NormalFontSize = 24;
+	int32 TutorialPromptFontSize = 30;
 	int32 CenteredFontSize = 48;
 
 private:
