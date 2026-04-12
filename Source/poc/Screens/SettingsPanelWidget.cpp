@@ -66,7 +66,7 @@ namespace
 
 		return FIntPoint(1920, 1080);
 	}
-	static void ApplyPerformanceBudget(UGameUserSettings* Settings, int32 OverallQualityLevel)
+	static void ApplyPerformanceBudgetSettings(UGameUserSettings* Settings, int32 OverallQualityLevel)
 	{
 		if (!Settings)
 		{
@@ -420,7 +420,7 @@ void USettingsPanelWidget::BuildSharedSettingsPanel()
 		if (UGameUserSettings* UserSettings = GEngine->GetGameUserSettings())
 		{
 			UserSettings->LoadSettings(false);
-			ApplyPerformanceBudget(UserSettings, UserSettings->GetOverallScalabilityLevel());
+			ApplyPerformanceBudgetSettings(UserSettings, UserSettings->GetOverallScalabilityLevel());
 			UserSettings->ApplySettings(false);
 			SelectedWindowMode = GetWindowModeLabel(UserSettings->GetFullscreenMode());
 			SelectedQualityLevel = UserSettings->GetOverallScalabilityLevel();

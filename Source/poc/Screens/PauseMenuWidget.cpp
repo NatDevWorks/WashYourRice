@@ -19,7 +19,7 @@
 
 namespace
 {
-	static void ApplyPerformanceBudget(UGameUserSettings* Settings, int32 OverallQualityLevel)
+	static void ApplyPerformanceBudgetPauseMenu(UGameUserSettings* Settings, int32 OverallQualityLevel)
 	{
 		if (!Settings)
 		{
@@ -314,7 +314,7 @@ void UPauseMenuWidget::OnQualityChanged(
 		QualityLevel = 3;
 	}
 
-	ApplyPerformanceBudget(Settings, QualityLevel);
+	ApplyPerformanceBudgetPauseMenu(Settings, QualityLevel);
 	Settings->ApplySettings(false);
 	Settings->SaveSettings();
 
@@ -355,7 +355,7 @@ void UPauseMenuWidget::OnResetDefault()
 	{
 		Settings->SetScreenResolution(FIntPoint(1920, 1080));
 		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
-		ApplyPerformanceBudget(Settings, 2);
+		ApplyPerformanceBudgetPauseMenu(Settings, 2);
 		Settings->ApplySettings(false);
 		Settings->SaveSettings();
 	}
@@ -430,7 +430,7 @@ void UPauseMenuWidget::ApplySavedGraphicsValuesToUI()
 	}
 
 	Settings->LoadSettings(false);
-	ApplyPerformanceBudget(Settings, Settings->GetOverallScalabilityLevel());
+	ApplyPerformanceBudgetPauseMenu(Settings, Settings->GetOverallScalabilityLevel());
 	Settings->ApplySettings(false);
 
 	if (ResolutionDropdown)

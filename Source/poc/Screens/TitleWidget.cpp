@@ -1,4 +1,4 @@
-#include "TitleWidget.h"
+﻿#include "TitleWidget.h"
 
 #include "poc/GameFlow/NightFlowSubsystem.h"
 
@@ -34,7 +34,7 @@ namespace
 		return nullptr;
 	}
 
-	static void ApplyPerformanceBudget(UGameUserSettings* Settings, int32 OverallQualityLevel)
+	static void ApplyPerformanceBudgetTitle(UGameUserSettings* Settings, int32 OverallQualityLevel)
 	{
 		if (!Settings)
 		{
@@ -394,7 +394,7 @@ void UTitleWidget::OnResolutionChanged(FString Sel, ESelectInfo::Type Type)
 	if (!Settings) return;
 
 	Settings->LoadSettings(false);
-	ApplyPerformanceBudget(Settings, Settings->GetOverallScalabilityLevel());
+	ApplyPerformanceBudgetTitle(Settings, Settings->GetOverallScalabilityLevel());
 
 	FString L, R;
 	if (!Sel.Split(TEXT("x"), &L, &R)) return;
@@ -416,7 +416,7 @@ void UTitleWidget::OnResetDefault()
 	{
 		Settings->SetScreenResolution(FIntPoint(1920, 1080));
 		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
-		ApplyPerformanceBudget(Settings, 2);
+		ApplyPerformanceBudgetTitle(Settings, 2);
 
 		Settings->ApplySettings(false);
 		Settings->SaveSettings();
@@ -571,7 +571,7 @@ void UTitleWidget::ApplySavedGraphicsValuesToUI()
 	if (!Settings) return;
 
 	Settings->LoadSettings(false);
-	ApplyPerformanceBudget(Settings, Settings->GetOverallScalabilityLevel());
+	ApplyPerformanceBudgetTitle(Settings, Settings->GetOverallScalabilityLevel());
 	Settings->ApplySettings(false);
 
 	if (ResolutionDropdown)
@@ -632,7 +632,7 @@ void UTitleWidget::OnQualityChanged(FString Sel, ESelectInfo::Type Type)
 	else if (Sel == TEXT("High")) Level = 2;
 	else if (Sel == TEXT("Epic")) Level = 3;
 
-	ApplyPerformanceBudget(Settings, Level);
+	ApplyPerformanceBudgetTitle(Settings, Level);
 	Settings->ApplySettings(false);
 	Settings->SaveSettings();
 }
