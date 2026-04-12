@@ -15,6 +15,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "Misc/ConfigCacheIni.h"
 #include "poc/BryceCharacter.h"
+#include "poc/GameFlow/NightFlowSubsystem.h"
 #include "poc/UI/UIResponsiveUtils.h"
 
 namespace
@@ -142,31 +143,36 @@ FReply UPauseMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
+void UPauseMenuWidget::NativeDestruct()
+{
+	ClearPauseVisualOverrides();
+	Super::NativeDestruct();
+}
+
 void UPauseMenuWidget::ApplyBrightnessSetting(float Value)
+{
+	ClearPauseVisualOverrides();
+	Super::ApplyBrightnessSetting(Value);
+}
+
+void UPauseMenuWidget::ClearPauseVisualOverrides() const
 {
 	APlayerController* PC = GetOwningPlayer();
 	ABryceCharacter* Bryce = PC ? Cast<ABryceCharacter>(PC->GetPawn()) : nullptr;
 	if (!Bryce || !Bryce->Camera)
 	{
-		Super::ApplyBrightnessSetting(Value);
 		return;
 	}
 
-	UCameraComponent* Camera = Bryce->Camera;
-	Camera->PostProcessBlendWeight = 1.0f;
-
-	FPostProcessSettings& PPS = Camera->PostProcessSettings;
-	PPS.bOverride_AutoExposureBias = true;
-	PPS.AutoExposureBias = FMath::Lerp(-1.5f, 1.5f, Value);
-
-	PPS.bOverride_ColorGamma = true;
-	const float GammaScale = FMath::Lerp(0.8f, 1.2f, Value);
-	PPS.ColorGamma = FVector4(GammaScale, GammaScale, GammaScale, 1.0f);
+	FPostProcessSettings& PPS = Bryce->Camera->PostProcessSettings;
+	PPS.bOverride_AutoExposureBias = false;
+	PPS.bOverride_ColorGamma = false;
 }
 
 void UPauseMenuWidget::OnResumeClicked()
 {
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Resume clicked"));
+	ClearPauseVisualOverrides();
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		if (ABryceCharacter* B = Cast<ABryceCharacter>(PC->GetPawn()))
@@ -187,7 +193,25 @@ void UPauseMenuWidget::OnRestartClicked()
 	UWorld* World = GetWorld();
 	if (!World){return;}
 
+	ClearPauseVisualOverrides();
 	UGameplayStatics::SetGamePaused(World, false);
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			bool bRestartTutorial = false;
+			if (APlayerController* PC = GetOwningPlayer())
+			{
+				if (const ABryceCharacter* Bryce = PC ? Cast<ABryceCharacter>(PC->GetPawn()) : nullptr)
+				{
+					bRestartTutorial = Bryce->IsTutorialActive();
+				}
+			}
+
+			Flow->bStartWithTutorial = bRestartTutorial;
+		}
+	}
 
 	const FName CurrentLevel = FName(*UGameplayStatics::GetCurrentLevelName(World, true));
 	UGameplayStatics::OpenLevel(World, CurrentLevel);
@@ -221,6 +245,7 @@ void UPauseMenuWidget::OnQuitClicked()
 	UWorld* World = GetWorld();
 	if (!World){return;}
 
+	ClearPauseVisualOverrides();
 	UGameplayStatics::SetGamePaused(World, false);
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Opening level: %s"), *MainMenuLevelName.ToString());
 	UGameplayStatics::OpenLevel(World, MainMenuLevelName);
