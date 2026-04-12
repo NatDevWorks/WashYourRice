@@ -6,11 +6,13 @@
 #include "poc/RadarEnemy.h"
 #include "poc/SanityComponent.h"
 #include "poc/Notification/GameNotificationWidget.h"
+#include "poc/InteractableZone.h"
 
 #include "Kismet/GameplayStatics.h"
 
 #include "poc/GameFlow/NightFlowSubsystem.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "TimerManager.h"
 #include "poc/EnemySpawnUtils.h"
 
@@ -45,6 +47,7 @@ void UTutorialSequence::BeginDestroy()
 		if (UWorld* World = Owner->GetWorld())
 		{
 			World->GetTimerManager().ClearTimer(StepTimerHandle);
+			World->GetTimerManager().ClearTimer(RestorePromptTimerHandle);
 		}
 	}
 
@@ -88,6 +91,164 @@ bool UTutorialSequence::IsComputerLocked() const
 	return IsActive() && CurrentStep < ETutorialStep::WaitingForComputerPuzzle;
 }
 
+TOptional<EInteractableZoneType> UTutorialSequence::GetExpectedZoneType() const
+{
+	switch (CurrentStep)
+	{
+	case ETutorialStep::WaitingForComputerPuzzle:
+		return EInteractableZoneType::Computer;
+	case ETutorialStep::ServerRackPlaceholder:
+		return EInteractableZoneType::Server;
+	case ETutorialStep::BedRestPrompt:
+	case ETutorialStep::BedRestPlaceholder:
+	case ETutorialStep::BedRecoveryTip:
+		return EInteractableZoneType::BedRest;
+	default:
+		return {};
+	}
+}
+
+bool UTutorialSequence::ShouldShowInteractionPromptForZone(EInteractableZoneType ZoneType) const
+{
+	if (!IsActive())
+	{
+		return true;
+	}
+
+	if (ZoneType == EInteractableZoneType::Door || ZoneType == EInteractableZoneType::WindowBarricade)
+	{
+		return false;
+	}
+
+	const TOptional<EInteractableZoneType> ExpectedZone = GetExpectedZoneType();
+	return ExpectedZone.IsSet() && ExpectedZone.GetValue() == ZoneType;
+}
+
+FText UTutorialSequence::GetExpectedZoneDisplayName() const
+{
+	const TOptional<EInteractableZoneType> ExpectedZone = GetExpectedZoneType();
+	if (!ExpectedZone.IsSet())
+	{
+		return FText::GetEmpty();
+	}
+
+	switch (ExpectedZone.GetValue())
+	{
+	case EInteractableZoneType::Computer:
+		return FText::FromString(TEXT("computer"));
+	case EInteractableZoneType::Server:
+		return FText::FromString(TEXT("server rack"));
+	case EInteractableZoneType::BedRest:
+		return FText::FromString(TEXT("bed"));
+	case EInteractableZoneType::WindowBarricade:
+		return FText::FromString(TEXT("window"));
+	case EInteractableZoneType::Door:
+		return FText::FromString(TEXT("door"));
+	default:
+		return FText::GetEmpty();
+	}
+}
+
+FText UTutorialSequence::GetCurrentObjectivePrompt() const
+{
+	switch (CurrentStep)
+	{
+	case ETutorialStep::WaitingForWASD:
+		return FText::FromString(TEXT("To look around use WASD."));
+	case ETutorialStep::WaitingForClickToMove:
+		return FText::FromString(TEXT("To move around click on an interactable zone."));
+	case ETutorialStep::WaitingForInventoryOpen:
+		return FText::FromString(TEXT("To use your inventory press I."));
+	case ETutorialStep::WaitingForItemCombine:
+		return FText::FromString(TEXT("In your inventory, combine the circuit and plastic to create a hard-drive."));
+	case ETutorialStep::WaitingForComputerPuzzle:
+		return FText::FromString(TEXT("Go to the computer and press E."));
+	case ETutorialStep::WaitingForCabledDriveCraft:
+		return FText::FromString(TEXT("In your inventory combine the hard drive and cable. Then connect it to the server rack."));
+	case ETutorialStep::ServerRackPlaceholder:
+		return FText::FromString(TEXT("Go to the server rack and press Connect."));
+	case ETutorialStep::BedRestPrompt:
+		return FText::FromString(TEXT("Rest in bed to recover sanity."));
+	case ETutorialStep::BedRecoveryTip:
+	case ETutorialStep::BedRestPlaceholder:
+		return FText::FromString(TEXT("You can always recover your sanity by resting in bed, but that will cost you time. Goodluck"));
+	case ETutorialStep::PostTutorialWorldHint:
+		return FText::FromString(TEXT("There is also a door and a window you can move to and use, but their purpose will become clear in time."));
+	default:
+		return FText::GetEmpty();
+	}
+}
+
+void UTutorialSequence::RestoreCurrentObjectivePrompt()
+{
+	const FText Prompt = GetCurrentObjectivePrompt();
+	if (!Prompt.IsEmpty())
+	{
+		ShowTutorialPrompt(Prompt, 0.f);
+	}
+	RefreshAllZoneTutorialDisplays();
+}
+
+
+bool UTutorialSequence::HandleInteractableZoneAttempt(EInteractableZoneType ZoneType, const FText& ZoneName)
+{
+	if (!IsActive() || !Owner)
+	{
+		return false;
+	}
+
+	const TOptional<EInteractableZoneType> ExpectedZone = GetExpectedZoneType();
+	if (!ExpectedZone.IsSet())
+	{
+		return true;
+	}
+
+	if (ZoneType == ExpectedZone.GetValue())
+	{
+		return false;
+	}
+
+	if (UWorld* World = Owner->GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(RestorePromptTimerHandle);
+	}
+
+	const FText ExpectedName = GetExpectedZoneDisplayName();
+	const FString WrongText = FString::Printf(TEXT("This isn't the %s."), *ExpectedName.ToString());
+	if (UGameNotificationWidget* Notif = Owner->GetGameNotificationWidget())
+	{
+		Notif->ClearQueueAndHide();
+		Notif->ShowTutorialPrompt(FText::FromString(WrongText), 1.6f);
+	}
+	else
+	{
+		Owner->ShowGameNotification(FText::FromString(WrongText));
+	}
+
+	if (UWorld* World = Owner->GetWorld())
+	{
+		World->GetTimerManager().SetTimer(
+			RestorePromptTimerHandle,
+			FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				RestoreCurrentObjectivePrompt();
+			}),
+			1.65f,
+			false);
+	}
+	return true;
+}
+
+bool UTutorialSequence::HandleZoneInteractionAttempt(AInteractableZone* Zone)
+{
+	if (!Zone)
+	{
+		return false;
+	}
+
+	return HandleInteractableZoneAttempt(Zone->GetZoneType(), GetExpectedZoneDisplayName());
+}
+
 // ---------------------------------------------------------------------
 // Game system helpers
 // ---------------------------------------------------------------------
@@ -117,7 +278,7 @@ void UTutorialSequence::HideGameNotification()
 	if (!Owner) return;
 	if (UGameNotificationWidget* Notif = Owner->GetGameNotificationWidget())
 	{
-		Notif->Hide();
+		Notif->ClearQueueAndHide();
 	}
 }
 
@@ -127,11 +288,24 @@ void UTutorialSequence::ShowTutorialPrompt(const FText& Text, float DisplayDurat
 
 	if (UGameNotificationWidget* Notif = Owner->GetGameNotificationWidget())
 	{
-		Notif->ShowCenteredNormal(Text, DisplayDuration);
+		Notif->ClearQueueAndHide();
+		Notif->ShowTutorialPrompt(Text, DisplayDuration);
 		return;
 	}
 
 	Owner->ShowGameNotification(Text);
+}
+
+void UTutorialSequence::RefreshAllZoneTutorialDisplays() const
+{
+	if (!Owner) return;
+	if (UWorld* World = Owner->GetWorld())
+	{
+		for (TActorIterator<AInteractableZone> It(World); It; ++It)
+		{
+			It->RefreshTutorialPresentation();
+		}
+	}
 }
 
 // ---------------------------------------------------------------------
@@ -249,6 +423,7 @@ void UTutorialSequence::StartSequence()
 			StepTimerHandle, this,
 			&UTutorialSequence::StartStepWASDPrompt, 1.f, false);
 	}
+	RefreshAllZoneTutorialDisplays();
 }
 
 // ---------------------------------------------------------------------
@@ -259,6 +434,7 @@ void UTutorialSequence::StartStepWASDPrompt()
 {
 	HideGameNotification();
 	ShowTutorialPrompt(FText::FromString(TEXT("To look around use WASD.")), 0.f);
+	RefreshAllZoneTutorialDisplays();
 
 	UWorld* World = Owner ? Owner->GetWorld() : nullptr;
 	if (World)
@@ -286,6 +462,7 @@ void UTutorialSequence::StartStepUnlockClickMove()
 	CurrentStep = ETutorialStep::WaitingForClickToMove;
 	ShowTutorialPrompt(
 		FText::FromString(TEXT("To move, use your mouse to click a green movement box.")), 0.f);
+	RefreshAllZoneTutorialDisplays();
 }
 
 void UTutorialSequence::HandleClickToMove()
@@ -304,6 +481,7 @@ void UTutorialSequence::StartStepInventoryPrompt()
 {
 	CurrentStep = ETutorialStep::WaitingForInventoryOpen;
 	ShowTutorialPrompt(FText::FromString(TEXT("To use your inventory press I.")), 0.f);
+	RefreshAllZoneTutorialDisplays();
 }
 
 void UTutorialSequence::HandleInventoryOpened()
@@ -372,6 +550,7 @@ void UTutorialSequence::StartBinaryEncounter()
 	CurrentStep = ETutorialStep::BinaryEncounterIntro;
 	if (!Owner) return;
 
+	RefreshAllZoneTutorialDisplays();
 	Owner->DimWorldLights(0.05f);
 	SpawnTutorialRadarEnemy(true);
 
@@ -449,6 +628,7 @@ void UTutorialSequence::EndBinaryEncounterAndPromptComputer()
 	Owner->SetFacingYaw(Owner->TutorialEndYaw);
 	Owner->DimWorldLights(6.6666665f);
 	ShowTutorialPrompt(FText::FromString(TEXT("Go to the computer and press E.")), 0.f);
+	RefreshAllZoneTutorialDisplays();
 }
 
 void UTutorialSequence::HandleComputerUIOpened()
@@ -456,6 +636,7 @@ void UTutorialSequence::HandleComputerUIOpened()
 	if (CurrentStep != ETutorialStep::WaitingForComputerPuzzle) return;
 
 	HideGameNotification();
+	RefreshAllZoneTutorialDisplays();
 }
 
 void UTutorialSequence::HandlePuzzleAnswerValidated(bool bCorrect)
@@ -470,6 +651,7 @@ void UTutorialSequence::HandlePuzzleAnswerValidated(bool bCorrect)
 	HideGameNotification();
 	ShowTutorialPrompt(FText::FromString(
 		TEXT("In your inventory combine the hard drive and cable. Then connect it to the server rack.")), 0.f);
+	RefreshAllZoneTutorialDisplays();
 }
 
 // ---------------------------------------------------------------------
@@ -483,7 +665,8 @@ void UTutorialSequence::BeginServerRackPlaceholder()
 
 	HideGameNotification();
 	ShowTutorialPrompt(
-		FText::FromString(TEXT("Go to the server rack and press Connect.")), 0.f);
+		FText::FromString(TEXT("Go to the server rack, press E, and then press Connect. Make sure you craft the cabled hard drive.")), 0.f);
+	RefreshAllZoneTutorialDisplays();
 }
 
 void UTutorialSequence::CompleteServerRackPlaceholder()
@@ -497,6 +680,7 @@ void UTutorialSequence::ShowPostServerBinaryDialogue()
 	CurrentStep = ETutorialStep::PostServerDialogue;
 	if (!Owner || !Owner->GetWorld()) return;
 
+	RefreshAllZoneTutorialDisplays();
 	SpawnTutorialRadarEnemy(true);
 
 	Owner->ShowDialogue(
@@ -542,6 +726,7 @@ void UTutorialSequence::BeginBedRestPrompt()
 	TutorialRadarEnemy = nullptr;
 
 	ShowTutorialPrompt(FText::FromString(TEXT("Rest in bed to recover sanity.")), 0.f);
+	RefreshAllZoneTutorialDisplays();
 }
 
 void UTutorialSequence::HandleRestingStateChanged(bool bIsResting)
@@ -556,7 +741,7 @@ void UTutorialSequence::HandleRestingStateChanged(bool bIsResting)
 
 	if (CurrentStep == ETutorialStep::BedRestPlaceholder && !bIsResting)
 	{
-		ShowNight1Notification();
+		ShowPostTutorialWorldHint();
 	}
 }
 
@@ -567,7 +752,7 @@ void UTutorialSequence::ShowBedRecoveryTip()
 
 	ShowTutorialPrompt(FText::FromString(
 		TEXT("You can always recover your sanity by resting in bed, "
-			 "but that will cost you time. Goodluck")));
+			 "but that will cost you time. Good luck!")));
 
 	Owner->GetWorld()->GetTimerManager().SetTimer(
 		StepTimerHandle,
@@ -578,9 +763,28 @@ void UTutorialSequence::ShowBedRecoveryTip()
 				Owner->EndResting();
 			}
 			HideGameNotification();
-			ShowNight1Notification();
+			ShowPostTutorialWorldHint();
 		}),
 		4.5f, false);
+}
+
+void UTutorialSequence::ShowPostTutorialWorldHint()
+{
+	CurrentStep = ETutorialStep::PostTutorialWorldHint;
+	RestoreCurrentObjectivePrompt();
+
+	if (!Owner || !Owner->GetWorld())
+	{
+		ShowNight1Notification();
+		return;
+	}
+
+	Owner->GetWorld()->GetTimerManager().SetTimer(
+		StepTimerHandle,
+		this,
+		&UTutorialSequence::ShowNight1Notification,
+		4.8f,
+		false);
 }
 
 void UTutorialSequence::ShowNight1Notification()
@@ -588,6 +792,11 @@ void UTutorialSequence::ShowNight1Notification()
 	CurrentStep = ETutorialStep::Night1Notification;
 	if (!Owner) return;
 
+	if (UGameNotificationWidget* Notif = Owner->GetGameNotificationWidget())
+	{
+		Notif->ClearQueueAndHide();
+	}
+	RefreshAllZoneTutorialDisplays();
 	Owner->ShowGameNotificationTutorialTitle(FText::FromString(TEXT("End of Tutorial")));
 
 	UWorld* World = Owner->GetWorld();
@@ -604,6 +813,7 @@ void UTutorialSequence::ReturnToMainMenu()
 	CurrentStep = ETutorialStep::Completed;
 
 	if (!Owner) return;
+	RefreshAllZoneTutorialDisplays();
 
 	UWorld* World = Owner->GetWorld();
 	if (World)

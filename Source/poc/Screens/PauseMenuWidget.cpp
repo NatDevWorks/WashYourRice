@@ -15,7 +15,29 @@
 #include "GameFramework/GameUserSettings.h"
 #include "Misc/ConfigCacheIni.h"
 #include "poc/BryceCharacter.h"
+#include "poc/GameFlow/NightFlowSubsystem.h"
 #include "poc/UI/UIResponsiveUtils.h"
+
+namespace
+{
+	static void ApplyPerformanceBudgetPauseMenu(UGameUserSettings* Settings, int32 OverallQualityLevel)
+	{
+		if (!Settings)
+		{
+			return;
+		}
+
+		const int32 ClampedLevel = FMath::Clamp(OverallQualityLevel, 0, 3);
+		const float ScreenPercentage = (ClampedLevel <= 0) ? 70.f : (ClampedLevel == 1 ? 85.f : 100.f);
+		const float FrameRateLimit = (ClampedLevel <= 1) ? 60.f : (ClampedLevel == 2 ? 90.f : 120.f);
+
+		Settings->SetOverallScalabilityLevel(ClampedLevel);
+		Settings->SetResolutionScaleValueEx(ScreenPercentage);
+		Settings->SetFrameRateLimit(FrameRateLimit);
+		Settings->SetVSyncEnabled(true);
+		Settings->SetDynamicResolutionEnabled(false);
+	}
+}
 
 void UPauseMenuWidget::Init(FName InMainMenuLevel)
 {
@@ -121,31 +143,36 @@ FReply UPauseMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
+void UPauseMenuWidget::NativeDestruct()
+{
+	ClearPauseVisualOverrides();
+	Super::NativeDestruct();
+}
+
 void UPauseMenuWidget::ApplyBrightnessSetting(float Value)
+{
+	ClearPauseVisualOverrides();
+	Super::ApplyBrightnessSetting(Value);
+}
+
+void UPauseMenuWidget::ClearPauseVisualOverrides() const
 {
 	APlayerController* PC = GetOwningPlayer();
 	ABryceCharacter* Bryce = PC ? Cast<ABryceCharacter>(PC->GetPawn()) : nullptr;
 	if (!Bryce || !Bryce->Camera)
 	{
-		Super::ApplyBrightnessSetting(Value);
 		return;
 	}
 
-	UCameraComponent* Camera = Bryce->Camera;
-	Camera->PostProcessBlendWeight = 1.0f;
-
-	FPostProcessSettings& PPS = Camera->PostProcessSettings;
-	PPS.bOverride_AutoExposureBias = true;
-	PPS.AutoExposureBias = FMath::Lerp(-1.5f, 1.5f, Value);
-
-	PPS.bOverride_ColorGamma = true;
-	const float GammaScale = FMath::Lerp(0.8f, 1.2f, Value);
-	PPS.ColorGamma = FVector4(GammaScale, GammaScale, GammaScale, 1.0f);
+	FPostProcessSettings& PPS = Bryce->Camera->PostProcessSettings;
+	PPS.bOverride_AutoExposureBias = false;
+	PPS.bOverride_ColorGamma = false;
 }
 
 void UPauseMenuWidget::OnResumeClicked()
 {
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Resume clicked"));
+	ClearPauseVisualOverrides();
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		if (ABryceCharacter* B = Cast<ABryceCharacter>(PC->GetPawn()))
@@ -166,7 +193,25 @@ void UPauseMenuWidget::OnRestartClicked()
 	UWorld* World = GetWorld();
 	if (!World){return;}
 
+	ClearPauseVisualOverrides();
 	UGameplayStatics::SetGamePaused(World, false);
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			bool bRestartTutorial = false;
+			if (APlayerController* PC = GetOwningPlayer())
+			{
+				if (const ABryceCharacter* Bryce = PC ? Cast<ABryceCharacter>(PC->GetPawn()) : nullptr)
+				{
+					bRestartTutorial = Bryce->IsTutorialActive();
+				}
+			}
+
+			Flow->bStartWithTutorial = bRestartTutorial;
+		}
+	}
 
 	const FName CurrentLevel = FName(*UGameplayStatics::GetCurrentLevelName(World, true));
 	UGameplayStatics::OpenLevel(World, CurrentLevel);
@@ -200,6 +245,7 @@ void UPauseMenuWidget::OnQuitClicked()
 	UWorld* World = GetWorld();
 	if (!World){return;}
 
+	ClearPauseVisualOverrides();
 	UGameplayStatics::SetGamePaused(World, false);
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Opening level: %s"), *MainMenuLevelName.ToString());
 	UGameplayStatics::OpenLevel(World, MainMenuLevelName);
@@ -293,7 +339,7 @@ void UPauseMenuWidget::OnQualityChanged(
 		QualityLevel = 3;
 	}
 
-	Settings->SetOverallScalabilityLevel(QualityLevel);
+	ApplyPerformanceBudgetPauseMenu(Settings, QualityLevel);
 	Settings->ApplySettings(false);
 	Settings->SaveSettings();
 
@@ -334,7 +380,7 @@ void UPauseMenuWidget::OnResetDefault()
 	{
 		Settings->SetScreenResolution(FIntPoint(1920, 1080));
 		Settings->SetFullscreenMode(EWindowMode::Fullscreen);
-		Settings->SetOverallScalabilityLevel(2);
+		ApplyPerformanceBudgetPauseMenu(Settings, 2);
 		Settings->ApplySettings(false);
 		Settings->SaveSettings();
 	}
@@ -409,6 +455,8 @@ void UPauseMenuWidget::ApplySavedGraphicsValuesToUI()
 	}
 
 	Settings->LoadSettings(false);
+	ApplyPerformanceBudgetPauseMenu(Settings, Settings->GetOverallScalabilityLevel());
+	Settings->ApplySettings(false);
 
 	if (ResolutionDropdown)
 	{

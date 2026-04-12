@@ -383,6 +383,11 @@ bool ABryceCharacter::IsComputerLockedByTutorial() const
 	return TutorialSequence && TutorialSequence->IsComputerLocked();
 }
 
+bool ABryceCharacter::ShouldBlockTutorialInteractable(EInteractableZoneType ZoneType, const FText& ZoneName)
+{
+	return TutorialSequence && TutorialSequence->HandleInteractableZoneAttempt(ZoneType, ZoneName);
+}
+
 void ABryceCharacter::ShowGameNotification(const FText& Text)
 {
     if (!GameNotificationInstance) return;
@@ -1934,7 +1939,13 @@ void ABryceCharacter::Tick(float DT)
 		}
 	}
 #endif
-    UpdateFlashlightEnemyCheck(DT);
+	FlashlightEnemyCheckAccumSeconds += DT;
+	const float FlashlightCheckInterval = FMath::Max(0.01f, FlashlightEnemyCheckIntervalSeconds);
+	while (FlashlightEnemyCheckAccumSeconds >= FlashlightCheckInterval)
+	{
+		FlashlightEnemyCheckAccumSeconds -= FlashlightCheckInterval;
+		UpdateFlashlightEnemyCheck(FlashlightCheckInterval);
+	}
 
 	UpdateNaturalSanityDrain(DT);
 	UpdateLowSanityHallucinationShake(DT);
@@ -1961,7 +1972,13 @@ void ABryceCharacter::Tick(float DT)
 
     RefreshCrosshairVisibility();
 
-    UpdateInteractableZoneHighlight();
+	InteractableZoneHighlightAccumSeconds += DT;
+	const float HighlightUpdateInterval = FMath::Max(0.01f, InteractableZoneHighlightUpdateIntervalSeconds);
+	while (InteractableZoneHighlightAccumSeconds >= HighlightUpdateInterval)
+	{
+		InteractableZoneHighlightAccumSeconds -= HighlightUpdateInterval;
+		UpdateInteractableZoneHighlight();
+	}
 	
 	if (ComputerUI.IsOpen() && SanityComponent)
 	{
@@ -2934,80 +2951,80 @@ void ABryceCharacter::UpdateFlashlightEnemyCheck(float DeltaSeconds)
     const float Range = FlashlightLight->AttenuationRadius;
     const float ConeHalfAngleRad = FMath::DegreesToRadians(FlashlightLight->OuterConeAngle);
 
-    // find enemies near the flashlight (Radar + Jumpscare)
-    TArray<AActor*> Hits;
-    TArray<AActor*> RadarActors;
-    TArray<AActor*> JumpscareActors;
-
-    UGameplayStatics::GetAllActorsOfClass(World, ARadarEnemy::StaticClass(), RadarActors);
-    UGameplayStatics::GetAllActorsOfClass(World, AJumpscareEnemy::StaticClass(), JumpscareActors);
-
-    Hits.Append(RadarActors);
-    Hits.Append(JumpscareActors);
-
     AActor* BestActor = nullptr;
     float BestRequiredSeconds = 0.f;
     float BestDist = FLT_MAX;
 
-    if (Hits.Num() > 0)
-    {
-        for (AActor* A : Hits)
-        {
-            if (!A) continue;
+	auto EvaluateCandidate = [&](AActor* A, float RequiredSeconds)
+	{
+		if (!A)
+		{
+			return;
+		}
 
-            float RequiredSeconds = 0.f;
+		FVector TargetOrigin = A->GetActorLocation();
+		FVector TargetExtent = FVector::ZeroVector;
+		A->GetActorBounds(true, TargetOrigin, TargetExtent);
 
-			// support multiple enemy types that share the same flashlight fields
-			if (ARadarEnemy* Radar = Cast<ARadarEnemy>(A))
-			{
-				if (!Radar->bCanBeClearedByFlashlight) continue;
-				RequiredSeconds = Radar->FlashlightClearTimeSeconds;
-			}
-			else if (AJumpscareEnemy* Jump = Cast<AJumpscareEnemy>(A))
-			{
-				if (!Jump->bCanBeClearedByFlashlight) continue;
-				RequiredSeconds = Jump->FlashlightClearTimeSeconds;
-			}
-            else
-            {
-                continue;
-            }
+		const FVector To = TargetOrigin - Start;
+		const float Dist = To.Size();
+		if (Dist <= KINDA_SMALL_NUMBER || Dist > Range)
+		{
+			return;
+		}
 
-            FVector TargetOrigin = A->GetActorLocation();
-            FVector TargetExtent = FVector::ZeroVector;
-            A->GetActorBounds(true, TargetOrigin, TargetExtent);
+		const FVector Dir = To / Dist;
+		const float Dot = FVector::DotProduct(Forward, Dir);
+		if (Dot <= 0.f)
+		{
+			return;
+		}
 
-            const FVector To = TargetOrigin - Start;
-            const float Dist = To.Size();
-            if (Dist <= KINDA_SMALL_NUMBER || Dist > Range) continue;
+		const float Angle = FMath::Acos(FMath::Clamp(Dot, -1.f, 1.f));
+		if (Angle > ConeHalfAngleRad)
+		{
+			return;
+		}
 
-            const FVector Dir = To / Dist;
-            const float Dot = FVector::DotProduct(Forward, Dir);
-            if (Dot <= 0.f) continue;
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(FlashlightLOS), true, this);
+		Params.AddIgnoredActor(this);
 
-            const float Angle = FMath::Acos(FMath::Clamp(Dot, -1.f, 1.f));
-            if (Angle > ConeHalfAngleRad) continue;
+		const bool bHit = World->LineTraceSingleByChannel(Hit, Start, TargetOrigin, ECC_Visibility, Params);
+		if (bHit && Hit.GetActor() && Hit.GetActor() != A)
+		{
+			return;
+		}
 
-            // line of sight check
-            FHitResult Hit;
-            FCollisionQueryParams Params(SCENE_QUERY_STAT(FlashlightLOS), true, this);
-            Params.AddIgnoredActor(this);
+		if (Dist < BestDist)
+		{
+			BestDist = Dist;
+			BestActor = A;
+			BestRequiredSeconds = RequiredSeconds;
+		}
+	};
 
-            const FVector End = TargetOrigin;
-            const bool bHit = World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);
-            if (bHit && Hit.GetActor() && Hit.GetActor() != A)
-            {
-                continue;
-            }
+	for (TActorIterator<ARadarEnemy> It(World); It; ++It)
+	{
+		ARadarEnemy* Radar = *It;
+		if (!IsValid(Radar) || !Radar->bCanBeClearedByFlashlight)
+		{
+			continue;
+		}
 
-            if (Dist < BestDist)
-            {
-                BestDist = Dist;
-                BestActor = A;
-                BestRequiredSeconds = RequiredSeconds;
-            }
-        }
-    }
+		EvaluateCandidate(Radar, Radar->FlashlightClearTimeSeconds);
+	}
+
+	for (TActorIterator<AJumpscareEnemy> It(World); It; ++It)
+	{
+		AJumpscareEnemy* Jump = *It;
+		if (!IsValid(Jump) || !Jump->bCanBeClearedByFlashlight)
+		{
+			continue;
+		}
+
+		EvaluateCandidate(Jump, Jump->FlashlightClearTimeSeconds);
+	}
 
     if (!BestActor)
     {

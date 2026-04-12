@@ -39,6 +39,24 @@ void UCrosshairWidget::NativeConstruct()
 void UCrosshairWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	if (GetVisibility() == ESlateVisibility::Hidden || GetVisibility() == ESlateVisibility::Collapsed)
+	{
+		if (EnemyIndicatorImage)
+		{
+			EnemyIndicatorImage->SetVisibility(ESlateVisibility::Hidden);
+		}
+		EnemyIndicatorAccumSeconds = 0.f;
+		return;
+	}
+
+	EnemyIndicatorAccumSeconds += InDeltaTime;
+	if (EnemyIndicatorAccumSeconds < FMath::Max(0.01f, EnemyIndicatorUpdateIntervalSeconds))
+	{
+		return;
+	}
+
+	EnemyIndicatorAccumSeconds = 0.f;
 	UpdateDirectionalEnemyIndicator();
 }
 

@@ -66,6 +66,24 @@ namespace
 
 		return FIntPoint(1920, 1080);
 	}
+	static void ApplyPerformanceBudgetSettings(UGameUserSettings* Settings, int32 OverallQualityLevel)
+	{
+		if (!Settings)
+		{
+			return;
+		}
+
+		const int32 ClampedLevel = FMath::Clamp(OverallQualityLevel, 0, 3);
+		const float ScreenPercentage = (ClampedLevel <= 0) ? 70.f : (ClampedLevel == 1 ? 85.f : 100.f);
+		const float FrameRateLimit = (ClampedLevel <= 1) ? 60.f : (ClampedLevel == 2 ? 90.f : 120.f);
+
+		Settings->SetOverallScalabilityLevel(ClampedLevel);
+		Settings->SetResolutionScaleValueEx(ScreenPercentage);
+		Settings->SetFrameRateLimit(FrameRateLimit);
+		Settings->SetVSyncEnabled(true);
+		Settings->SetDynamicResolutionEnabled(false);
+	}
+
 	bool ParseWindowModeLabel(const FString& InText, EWindowMode::Type& OutMode)
 	{
 		if (InText.Equals(TEXT("Fullscreen"), ESearchCase::IgnoreCase))
@@ -402,6 +420,8 @@ void USettingsPanelWidget::BuildSharedSettingsPanel()
 		if (UGameUserSettings* UserSettings = GEngine->GetGameUserSettings())
 		{
 			UserSettings->LoadSettings(false);
+			ApplyPerformanceBudgetSettings(UserSettings, UserSettings->GetOverallScalabilityLevel());
+			UserSettings->ApplySettings(false);
 			SelectedWindowMode = GetWindowModeLabel(UserSettings->GetFullscreenMode());
 			SelectedQualityLevel = UserSettings->GetOverallScalabilityLevel();
 		}

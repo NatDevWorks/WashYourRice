@@ -38,6 +38,7 @@ class UElapsedTimeCounter;
 class UTutorialSequence;
 class UJumpscareWidget;
 class UDevMenuWidget;
+enum class EInteractableZoneType : uint8;
 
 DECLARE_MULTICAST_DELEGATE(FOnPlayerAction);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnPlayerPuzzleResult, bool /*bCorrect*/);
@@ -299,6 +300,9 @@ public:
 
 	bool IsTutorialActive() const;
 	bool IsComputerLockedByTutorial() const;
+	bool ShouldBlockTutorialInteractable(EInteractableZoneType ZoneType, const FText& ZoneName);
+	UTutorialSequence* GetTutorialSequence() { return TutorialSequence; }
+	const UTutorialSequence* GetTutorialSequence() const { return TutorialSequence; }
 
 	UPROPERTY(EditAnywhere, Category="Tutorial")
 	FVector TutorialEndPosition = FVector::ZeroVector;
@@ -487,6 +491,11 @@ protected:
     UPROPERTY()
     TWeakObjectPtr<AItemPickup> FocusedHighlightPickup;
 
+	UPROPERTY(EditAnywhere, Category="Performance|Interaction", meta=(ClampMin="0.01"))
+	float InteractableZoneHighlightUpdateIntervalSeconds = 0.05f;
+
+	float InteractableZoneHighlightAccumSeconds = 0.f;
+
     void UpdateInteractableZoneHighlight();
     void ClearInteractableZoneHighlight();
 
@@ -508,6 +517,11 @@ protected:
 	TWeakObjectPtr<AActor> FlashlightTrackedEnemy;
 
 	float FlashlightEnemyExposureSeconds = 0.f;
+
+	UPROPERTY(EditAnywhere, Category="Performance|Flashlight", meta=(ClampMin="0.01"))
+	float FlashlightEnemyCheckIntervalSeconds = 0.05f;
+
+	float FlashlightEnemyCheckAccumSeconds = 0.f;
 
 	UFUNCTION()
 	void HandleInventoryChanged();
@@ -540,7 +554,7 @@ protected:
     UPROPERTY(EditAnywhere, Category="Move|Tuning") float ZoneOverlapDepth = 6.f;
 
 	// manual coords since math isnt working
-    UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector BedZoneTargetWorld = FVector(340.f, 170.f, 108.f);
+    UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector BedZoneTargetWorld = FVector(330.f, 170.f, 108.f);
     UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector ComputerZoneTargetWorld = FVector(810.f, 170.f, 108.f);
     UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector WindowZoneTargetWorld = FVector(680.f, 720.f, 108.f);
     UPROPERTY(EditAnywhere, Category="Move|Fixed Zone Targets") FVector ServerZoneTargetWorld = FVector(750.f, -330.f, 108.f);

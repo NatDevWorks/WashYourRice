@@ -9,6 +9,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "BryceCharacter.h"
+#include "Tutorial/TutorialSequence.h"
 #include "InventoryComponent.h"
 #include "GameFlow/NightFlowSubsystem.h"
 #include "Computer/ComputerWidget.h"
@@ -47,11 +48,23 @@ AInteractableZone::AInteractableZone()
     PromptText->SetupAttachment(TriggerBox);
     PromptText->SetHorizontalAlignment(EHTA_Center);
     PromptText->SetText(FText::FromString(TEXT("Press E.")));
-    PromptText->SetTextRenderColor(FColor::Red);   
+    PromptText->SetTextRenderColor(FColor::Red);
+    PromptText->SetWorldSize(34.f);
+    PromptText->SetRelativeLocation(FVector(0.f, 0.f, 24.f));
     PromptText->SetHiddenInGame(true);
 
     PromptText->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     PromptText->SetGenerateOverlapEvents(false);
+
+    TutorialLabelText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("TutorialLabelText"));
+    TutorialLabelText->SetupAttachment(TriggerBox);
+    TutorialLabelText->SetHorizontalAlignment(EHTA_Center);
+    TutorialLabelText->SetTextRenderColor(FColor::White);
+    TutorialLabelText->SetWorldSize(30.f);
+    TutorialLabelText->SetRelativeLocation(FVector(0.f, 0.f, 68.f));
+    TutorialLabelText->SetHiddenInGame(true);
+    TutorialLabelText->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    TutorialLabelText->SetGenerateOverlapEvents(false);
 }
 
 void AInteractableZone::OnConstruction(const FTransform& Transform)
@@ -62,10 +75,54 @@ void AInteractableZone::OnConstruction(const FTransform& Transform)
         HighlightBox->SetBoxExtent(TriggerBox->GetUnscaledBoxExtent());
     }
     ApplyHighlightVisuals(false, DefaultHighlightColor);
-    RefreshPromptText();
+    RefreshTutorialPresentation();
 }
 
-void AInteractableZone::RefreshPromptText()
+FText AInteractableZone::GetTutorialZoneLabelText() const
+{
+    if (!TutorialZoneLabel.IsEmpty())
+    {
+        return TutorialZoneLabel;
+    }
+
+    switch (ZoneType)
+    {
+    case EInteractableZoneType::Computer:
+        return FText::FromString(TEXT("Computer"));
+    case EInteractableZoneType::BedRest:
+        return FText::FromString(TEXT("Bed"));
+    case EInteractableZoneType::Server:
+        return FText::FromString(TEXT("Server Rack"));
+    case EInteractableZoneType::WindowBarricade:
+        return FText::FromString(TEXT("Window"));
+    case EInteractableZoneType::Door:
+        return FText::FromString(TEXT("Door"));
+    default:
+        return FText::GetEmpty();
+    }
+}
+
+bool AInteractableZone::ShouldShowPromptForPlayer(const ABryceCharacter* Bryce) const
+{
+    if (!Bryce)
+    {
+        return true;
+    }
+
+    if (!Bryce->IsTutorialActive())
+    {
+        return true;
+    }
+
+    if (const UTutorialSequence* Tutorial = Bryce->GetTutorialSequence())
+    {
+        return Tutorial->ShouldShowInteractionPromptForZone(ZoneType);
+    }
+
+    return true;
+}
+
+void AInteractableZone::RefreshPromptText(const ABryceCharacter* Bryce)
 {
     if (!PromptText)
     {
@@ -75,7 +132,7 @@ void AInteractableZone::RefreshPromptText()
     switch (ZoneType)
     {
     case EInteractableZoneType::BedRest:
-        PromptText->SetText(FText::FromString(TEXT("Press E to Rest.")));
+        PromptText->SetText(FText::FromString((Bryce && Bryce->IsResting()) ? TEXT("Press E to Wake Up.") : TEXT("Press E to Rest.")));
         break;
     case EInteractableZoneType::WindowBarricade:
         PromptText->SetText(FText::FromString(bWindowBarricadeActive ? TEXT("Press E to Barricade Window.") : TEXT("Press E.")));
@@ -93,10 +150,30 @@ void AInteractableZone::RefreshPromptText()
     }
 }
 
+void AInteractableZone::RefreshTutorialPresentation()
+{
+    APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+    ABryceCharacter* Bryce = PC ? Cast<ABryceCharacter>(PC->GetPawn()) : nullptr;
+    const bool bTutorialActive = Bryce && Bryce->IsTutorialActive();
+    const bool bPlayerOverlapping = Bryce && TriggerBox && TriggerBox->IsOverlappingActor(Bryce);
+
+    if (TutorialLabelText)
+    {
+        TutorialLabelText->SetText(GetTutorialZoneLabelText());
+        TutorialLabelText->SetHiddenInGame(!bTutorialActive);
+    }
+
+    RefreshPromptText(Bryce);
+    if (PromptText)
+    {
+        PromptText->SetHiddenInGame(!(bPlayerOverlapping && ShouldShowPromptForPlayer(Bryce)));
+    }
+}
+
 void AInteractableZone::SetWindowBarricadeActive(bool bActive)
 {
     bWindowBarricadeActive = bActive;
-    RefreshPromptText();
+    RefreshTutorialPresentation();
 }
 
 void AInteractableZone::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* Other, UPrimitiveComponent* OtherComp,
@@ -106,10 +183,8 @@ void AInteractableZone::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* 
     {
         if (APlayerController* PC = Cast<APlayerController>(Char->GetController()))
         {
-            PromptText->SetHiddenInGame(false);
-            RefreshPromptText();
+            RefreshTutorialPresentation();
 
-            
             TriggerBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 
             EnableInput(PC);
@@ -150,7 +225,8 @@ void AInteractableZone::OnOverlapEnd(UPrimitiveComponent* Overlapped, AActor* Ot
                 CloseServerUI(PC);
             }
             DisableInput(PC);
-            
+
+            RefreshTutorialPresentation();
             TriggerBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 
             SCREEN("Zone: overlap end", FColor::Yellow);
@@ -203,6 +279,17 @@ void AInteractableZone::OnInteract()
     if (!PC) return;
 
     ABryceCharacter* BC = Cast<ABryceCharacter>(PC->GetPawn());
+    if (BC)
+    {
+        if (UTutorialSequence* Tutorial = BC->GetTutorialSequence())
+        {
+            if (Tutorial->HandleZoneInteractionAttempt(this))
+            {
+                RefreshTutorialPresentation();
+                return;
+            }
+        }
+    }
 
     // Bed zone
     if (ZoneType == EInteractableZoneType::BedRest)
@@ -216,6 +303,7 @@ void AInteractableZone::OnInteract()
         {
             BC->BeginResting(BedRecoverMinPerSecond, BedRecoverMaxPerSecond, BedRecoverTickIntervalSeconds);
         }
+        RefreshTutorialPresentation();
         return;
     }
 
@@ -565,6 +653,7 @@ void AInteractableZone::BeginPlay()
     Super::BeginPlay();
     
     ApplyHighlightVisuals(false, DefaultHighlightColor);
+    RefreshTutorialPresentation();
 
     if (!TriggerBox) return;
     
@@ -578,10 +667,8 @@ void AInteractableZone::BeginPlay()
         {
             if (APlayerController* PC = Cast<APlayerController>(Char->GetController()))
             {
-                PromptText->SetHiddenInGame(false);
+                RefreshTutorialPresentation();
                 TriggerBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
-
-					RefreshPromptText();
 
 
                 EnableInput(PC);

@@ -4,6 +4,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Engine/GameInstance.h"
 #include "Kismet/GameplayStatics.h"
+#include "poc/BryceCharacter.h"
 #include "poc/GameFlow/NightFlowSubsystem.h"
 #include "poc/UI/UIResponsiveUtils.h"
 
@@ -109,6 +110,15 @@ void UGameOverWidget::PlayBtnClick()
 void UGameOverWidget::OnRestartClicked()
 {
 	PlayBtnClick();
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			const ABryceCharacter* Bryce = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+			Flow->bStartWithTutorial = Bryce && Bryce->IsTutorialActive();
+		}
+	}
 
 	const FString CurrentLevel =
 		UGameplayStatics::GetCurrentLevelName(this, true);
