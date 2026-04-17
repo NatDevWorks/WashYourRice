@@ -34,6 +34,7 @@
 #include "Engine/EngineTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "InputCoreTypes.h"
+#include "Misc/ConfigCacheIni.h"
 #include "SanityComponent.h"
 #include "SanityWidget.h"
 #include "HallucinationWidget.h"
@@ -58,6 +59,19 @@
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
 #endif
+
+namespace
+{
+	float LoadSavedBrightnessValue()
+	{
+		float Value = 0.5f;
+		if (GConfig)
+		{
+			GConfig->GetFloat(TEXT("WashYourRice.Settings"), TEXT("Brightness"), Value, GGameUserSettingsIni);
+		}
+		return FMath::Clamp(Value, 0.0f, 1.0f);
+	}
+}
 
 ABryceCharacter::ABryceCharacter()
 {
@@ -293,6 +307,17 @@ void ABryceCharacter::BeginPlay()
 		Camera->SetFieldOfView(CameraFieldOfView);
 		DefaultCameraRelativeLocation = Camera->GetRelativeLocation();
 		DefaultCameraRelativeRotation = Camera->GetRelativeRotation();
+
+		const float BrightnessValue = LoadSavedBrightnessValue();
+		Camera->PostProcessBlendWeight = 1.0f;
+
+		FPostProcessSettings& PPS = Camera->PostProcessSettings;
+		PPS.bOverride_AutoExposureBias = true;
+		PPS.AutoExposureBias = FMath::Lerp(-1.5f, 1.5f, BrightnessValue);
+
+		PPS.bOverride_ColorGamma = true;
+		const float GammaScale = FMath::Lerp(0.8f, 1.2f, BrightnessValue);
+		PPS.ColorGamma = FVector4(GammaScale, GammaScale, GammaScale, 1.0f);
 	}
 
     if (AController* C = GetController())
@@ -3136,6 +3161,27 @@ void ABryceCharacter::ClosePauseMenu()
 
     bIsPauseMenuOpen = false;
     UGameplayStatics::SetGamePaused(GetWorld(), false);
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().SetTimerForNextTick([this]()
+        {
+            if (!Camera)
+            {
+                return;
+            }
+
+            const float BrightnessValue = LoadSavedBrightnessValue();
+            Camera->PostProcessBlendWeight = 1.0f;
+
+            FPostProcessSettings& PPS = Camera->PostProcessSettings;
+            PPS.bOverride_AutoExposureBias = true;
+            PPS.AutoExposureBias = FMath::Lerp(-1.5f, 1.5f, BrightnessValue);
+
+            PPS.bOverride_ColorGamma = true;
+            const float GammaScale = FMath::Lerp(0.8f, 1.2f, BrightnessValue);
+            PPS.ColorGamma = FVector4(GammaScale, GammaScale, GammaScale, 1.0f);
+        });
+    }
 
     if (PC)
     {

@@ -14,9 +14,18 @@ public:
 protected:
     virtual void BeginPlay() override;
 
+public:
+    void ApplyTitleBrightness(float Value);
+
 private:
+    void EnsureTitleBrightnessVolume();
+
     UPROPERTY()
     class UUserWidget* CreatedTitleWidget;
+
     UPROPERTY()
     TSubclassOf<class UUserWidget> TitleWidgetClass;
+
+    UPROPERTY(Transient)
+    class APostProcessVolume* TitleBrightnessVolume = nullptr;
 };

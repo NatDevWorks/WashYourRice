@@ -151,8 +151,24 @@ void UPauseMenuWidget::NativeDestruct()
 
 void UPauseMenuWidget::ApplyBrightnessSetting(float Value)
 {
-	ClearPauseVisualOverrides();
-	Super::ApplyBrightnessSetting(Value);
+	APlayerController* PC = GetOwningPlayer();
+	ABryceCharacter* Bryce = PC ? Cast<ABryceCharacter>(PC->GetPawn()) : nullptr;
+	if (!Bryce || !Bryce->Camera)
+	{
+		Super::ApplyBrightnessSetting(Value);
+		return;
+	}
+
+	UCameraComponent* Camera = Bryce->Camera;
+	Camera->PostProcessBlendWeight = 1.0f;
+
+	FPostProcessSettings& PPS = Camera->PostProcessSettings;
+	PPS.bOverride_AutoExposureBias = true;
+	PPS.AutoExposureBias = FMath::Lerp(-1.5f, 1.5f, Value);
+
+	PPS.bOverride_ColorGamma = true;
+	const float GammaScale = FMath::Lerp(0.8f, 1.2f, Value);
+	PPS.ColorGamma = FVector4(GammaScale, GammaScale, GammaScale, 1.0f);
 }
 
 void UPauseMenuWidget::ClearPauseVisualOverrides() const
@@ -172,7 +188,6 @@ void UPauseMenuWidget::ClearPauseVisualOverrides() const
 void UPauseMenuWidget::OnResumeClicked()
 {
 	UE_LOG(LogTemp, Log, TEXT("[PauseMenuWidget] Resume clicked"));
-	ClearPauseVisualOverrides();
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		if (ABryceCharacter* B = Cast<ABryceCharacter>(PC->GetPawn()))

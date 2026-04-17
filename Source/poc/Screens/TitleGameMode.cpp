@@ -3,6 +3,21 @@
 #include "Kismet/GameplayStatics.h"
 #include "TitleWidget.h"
 #include "poc/UI/UIResponsiveUtils.h"
+#include "Engine/PostProcessVolume.h"
+#include "Misc/ConfigCacheIni.h"
+
+namespace
+{
+    float LoadSavedBrightnessValueForTitle()
+    {
+        float Value = 0.5f;
+        if (GConfig)
+        {
+            GConfig->GetFloat(TEXT("WashYourRice.Settings"), TEXT("Brightness"), Value, GGameUserSettingsIni);
+        }
+        return FMath::Clamp(Value, 0.0f, 1.0f);
+    }
+}
 
 ATitleGameMode::ATitleGameMode()
 {
@@ -66,4 +81,48 @@ void ATitleGameMode::BeginPlay()
 
 
     PC->SetInputMode(FInputModeUIOnly());
+
+    EnsureTitleBrightnessVolume();
+    ApplyTitleBrightness(LoadSavedBrightnessValueForTitle());
+}
+
+void ATitleGameMode::EnsureTitleBrightnessVolume()
+{
+    if (TitleBrightnessVolume || !GetWorld())
+    {
+        return;
+    }
+
+    FActorSpawnParameters SpawnParams;
+    SpawnParams.Owner = this;
+    SpawnParams.ObjectFlags |= RF_Transient;
+
+    TitleBrightnessVolume = GetWorld()->SpawnActor<APostProcessVolume>(APostProcessVolume::StaticClass(), FTransform::Identity, SpawnParams);
+    if (!TitleBrightnessVolume)
+    {
+        return;
+    }
+
+    TitleBrightnessVolume->bUnbound = true;
+    TitleBrightnessVolume->Priority = 1000.f;
+    TitleBrightnessVolume->BlendWeight = 1.0f;
+}
+
+void ATitleGameMode::ApplyTitleBrightness(float Value)
+{
+    EnsureTitleBrightnessVolume();
+    if (!TitleBrightnessVolume)
+    {
+        return;
+    }
+
+    const float ClampedValue = FMath::Clamp(Value, 0.0f, 1.0f);
+
+    FPostProcessSettings& PPS = TitleBrightnessVolume->Settings;
+    PPS.bOverride_AutoExposureBias = true;
+    PPS.AutoExposureBias = FMath::Lerp(-1.5f, 1.5f, ClampedValue);
+
+    PPS.bOverride_ColorGamma = true;
+    const float GammaScale = FMath::Lerp(0.8f, 1.2f, ClampedValue);
+    PPS.ColorGamma = FVector4(GammaScale, GammaScale, GammaScale, 1.0f);
 }

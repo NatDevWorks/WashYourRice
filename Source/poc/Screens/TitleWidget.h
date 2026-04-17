@@ -21,6 +21,7 @@ public:
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry,
 		float InDeltaTime) override;
+	virtual void ApplyBrightnessSetting(float Value) override;
 
 	UFUNCTION() void OnExitClicked();
 	UFUNCTION() void OnExitSettingsClicked();

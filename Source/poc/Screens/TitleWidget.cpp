@@ -18,6 +18,7 @@
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
 #include "poc/UI/UIResponsiveUtils.h"
+#include "TitleGameMode.h"
 
 namespace
 {
@@ -172,27 +173,6 @@ void UTitleWidget::NativeConstruct()
 		QualityDropdown->OnSelectionChanged.Clear();
 		QualityDropdown->OnSelectionChanged.AddDynamic(
 			this, &UTitleWidget::OnQualityChanged);
-	}
-
-	if (BrightnessSlider)
-	{
-		BrightnessSlider->OnValueChanged.Clear();
-		BrightnessSlider->OnValueChanged.AddDynamic(
-			this, &UTitleWidget::OnBrightnessChanged);
-	}
-
-	if (VolumeSlider)
-	{
-		VolumeSlider->OnValueChanged.Clear();
-		VolumeSlider->OnValueChanged.AddDynamic(
-			this, &UTitleWidget::OnVolumeChanged);
-	}
-
-	if (Btn_ResetDefault)
-	{
-		Btn_ResetDefault->OnClicked.Clear();
-		Btn_ResetDefault->OnClicked.AddDynamic(
-			this, &UTitleWidget::OnResetDefault);
 	}
 }
 
@@ -431,6 +411,17 @@ void UTitleWidget::OnResetDefault()
 	ApplySavedGraphicsValuesToUI();
 }
 
+void UTitleWidget::ApplyBrightnessSetting(float Value)
+{
+	if (ATitleGameMode* TitleGM = GetWorld() ? GetWorld()->GetAuthGameMode<ATitleGameMode>() : nullptr)
+	{
+		TitleGM->ApplyTitleBrightness(Value);
+		return;
+	}
+
+	Super::ApplyBrightnessSetting(Value);
+}
+
 void UTitleWidget::OnBrightnessChanged(float V)
 {
 	float Gamma = FMath::Lerp(0.5f, 3.0f, V);
@@ -600,9 +591,6 @@ void UTitleWidget::ApplySavedGraphicsValuesToUI()
 		else if (Q == 3) Text = TEXT("Epic");
 		QualityDropdown->SetSelectedOption(Text);
 	}
-
-	if (BrightnessSlider) BrightnessSlider->SetValue(0.5f);
-	if (VolumeSlider) VolumeSlider->SetValue(0.75f);
 }
 
 void UTitleWidget::OnWindowModeChanged(FString Sel, ESelectInfo::Type Type)
