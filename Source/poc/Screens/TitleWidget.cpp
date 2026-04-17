@@ -18,6 +18,7 @@
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
 #include "poc/UI/UIResponsiveUtils.h"
+#include "TitleGameMode.h"
 
 namespace
 {
@@ -408,6 +409,17 @@ void UTitleWidget::OnResetDefault()
 	UGameplayStatics::SetSoundMixClassOverride(this, nullptr, nullptr, 0.75f, 1.0f, 0.1f);
 
 	ApplySavedGraphicsValuesToUI();
+}
+
+void UTitleWidget::ApplyBrightnessSetting(float Value)
+{
+	if (ATitleGameMode* TitleGM = GetWorld() ? GetWorld()->GetAuthGameMode<ATitleGameMode>() : nullptr)
+	{
+		TitleGM->ApplyTitleBrightness(Value);
+		return;
+	}
+
+	Super::ApplyBrightnessSetting(Value);
 }
 
 void UTitleWidget::OnBrightnessChanged(float V)
