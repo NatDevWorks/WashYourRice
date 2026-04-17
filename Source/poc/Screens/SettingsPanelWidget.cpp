@@ -494,6 +494,27 @@ void USettingsPanelWidget::ApplyActionRebind(FName ActionName, const FInputChord
 		return;
 	}
 
+	TArray<FInputActionKeyMapping> ConflictingMappings;
+	for (const FInputActionKeyMapping& Mapping : Settings->GetActionMappings())
+	{
+		const bool bMatchesSelectedChord =
+			Mapping.Key == SelectedKey.Key &&
+			Mapping.bShift == SelectedKey.bShift &&
+			Mapping.bCtrl == SelectedKey.bCtrl &&
+			Mapping.bAlt == SelectedKey.bAlt &&
+			Mapping.bCmd == SelectedKey.bCmd;
+
+		if (bMatchesSelectedChord && Mapping.ActionName != ActionName)
+		{
+			ConflictingMappings.Add(Mapping);
+		}
+	}
+
+	for (const FInputActionKeyMapping& Mapping : ConflictingMappings)
+	{
+		Settings->RemoveActionMapping(Mapping, false);
+	}
+
 	TArray<FInputActionKeyMapping> ExistingMappings;
 	Settings->GetActionMappingByName(ActionName, ExistingMappings);
 
@@ -513,6 +534,31 @@ void USettingsPanelWidget::ApplyActionRebind(FName ActionName, const FInputChord
 	Settings->AddActionMapping(NewMapping, false);
 	Settings->SaveKeyMappings();
 	Settings->ForceRebuildKeymaps();
+
+	if (UInputKeySelector* Selector = Cast<UInputKeySelector>(WidgetTree ? WidgetTree->FindWidget(TEXT("InteractSelector_Runtime")) : nullptr))
+	{
+		Selector->SetSelectedKey(GetCurrentActionChord(TEXT("Interact")));
+	}
+	if (UInputKeySelector* Selector = Cast<UInputKeySelector>(WidgetTree ? WidgetTree->FindWidget(TEXT("InventorySelector_Runtime")) : nullptr))
+	{
+		Selector->SetSelectedKey(GetCurrentActionChord(TEXT("ToggleInventory")));
+	}
+	if (UInputKeySelector* Selector = Cast<UInputKeySelector>(WidgetTree ? WidgetTree->FindWidget(TEXT("ForwardSelector_Runtime")) : nullptr))
+	{
+		Selector->SetSelectedKey(GetCurrentActionChord(TEXT("FaceForward")));
+	}
+	if (UInputKeySelector* Selector = Cast<UInputKeySelector>(WidgetTree ? WidgetTree->FindWidget(TEXT("BackSelector_Runtime")) : nullptr))
+	{
+		Selector->SetSelectedKey(GetCurrentActionChord(TEXT("FaceBack")));
+	}
+	if (UInputKeySelector* Selector = Cast<UInputKeySelector>(WidgetTree ? WidgetTree->FindWidget(TEXT("LeftSelector_Runtime")) : nullptr))
+	{
+		Selector->SetSelectedKey(GetCurrentActionChord(TEXT("FaceLeft")));
+	}
+	if (UInputKeySelector* Selector = Cast<UInputKeySelector>(WidgetTree ? WidgetTree->FindWidget(TEXT("RightSelector_Runtime")) : nullptr))
+	{
+		Selector->SetSelectedKey(GetCurrentActionChord(TEXT("FaceRight")));
+	}
 }
 
 void USettingsPanelWidget::ResetKeybindsToDefault()

@@ -173,27 +173,6 @@ void UTitleWidget::NativeConstruct()
 		QualityDropdown->OnSelectionChanged.AddDynamic(
 			this, &UTitleWidget::OnQualityChanged);
 	}
-
-	if (BrightnessSlider)
-	{
-		BrightnessSlider->OnValueChanged.Clear();
-		BrightnessSlider->OnValueChanged.AddDynamic(
-			this, &UTitleWidget::OnBrightnessChanged);
-	}
-
-	if (VolumeSlider)
-	{
-		VolumeSlider->OnValueChanged.Clear();
-		VolumeSlider->OnValueChanged.AddDynamic(
-			this, &UTitleWidget::OnVolumeChanged);
-	}
-
-	if (Btn_ResetDefault)
-	{
-		Btn_ResetDefault->OnClicked.Clear();
-		Btn_ResetDefault->OnClicked.AddDynamic(
-			this, &UTitleWidget::OnResetDefault);
-	}
 }
 
 void UTitleWidget::EnsureNoticeUI()
@@ -600,9 +579,6 @@ void UTitleWidget::ApplySavedGraphicsValuesToUI()
 		else if (Q == 3) Text = TEXT("Epic");
 		QualityDropdown->SetSelectedOption(Text);
 	}
-
-	if (BrightnessSlider) BrightnessSlider->SetValue(0.5f);
-	if (VolumeSlider) VolumeSlider->SetValue(0.75f);
 }
 
 void UTitleWidget::OnWindowModeChanged(FString Sel, ESelectInfo::Type Type)
