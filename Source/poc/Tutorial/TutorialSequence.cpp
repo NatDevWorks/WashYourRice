@@ -151,22 +151,29 @@ FText UTutorialSequence::GetExpectedZoneDisplayName() const
 
 FText UTutorialSequence::GetCurrentObjectivePrompt() const
 {
+	const FString InteractKey = Owner ? Owner->GetInteractKeyName() : TEXT("E");
+	const FString InventoryKey = Owner ? Owner->GetInventoryKeyName() : TEXT("I");
+	const FString ForwardKey = Owner ? Owner->GetBoundActionKeyName(TEXT("FaceForward"), TEXT("W")) : TEXT("W");
+	const FString LeftKey = Owner ? Owner->GetBoundActionKeyName(TEXT("FaceLeft"), TEXT("A")) : TEXT("A");
+	const FString BackKey = Owner ? Owner->GetBoundActionKeyName(TEXT("FaceBack"), TEXT("S")) : TEXT("S");
+	const FString RightKey = Owner ? Owner->GetBoundActionKeyName(TEXT("FaceRight"), TEXT("D")) : TEXT("D");
+
 	switch (CurrentStep)
 	{
 	case ETutorialStep::WaitingForWASD:
-		return FText::FromString(TEXT("To look around use WASD."));
+		return FText::FromString(FString::Printf(TEXT("To look around use %s, %s, %s, and %s."), *ForwardKey, *LeftKey, *BackKey, *RightKey));
 	case ETutorialStep::WaitingForClickToMove:
 		return FText::FromString(TEXT("To move around click on an interactable zone."));
 	case ETutorialStep::WaitingForInventoryOpen:
-		return FText::FromString(TEXT("To use your inventory press I."));
+		return FText::FromString(FString::Printf(TEXT("To use your inventory press %s."), *InventoryKey));
 	case ETutorialStep::WaitingForItemCombine:
 		return FText::FromString(TEXT("In your inventory, combine the circuit and plastic to create a hard-drive."));
 	case ETutorialStep::WaitingForComputerPuzzle:
-		return FText::FromString(TEXT("Go to the computer and press E."));
+		return FText::FromString(FString::Printf(TEXT("Go to the computer and press %s."), *InteractKey));
 	case ETutorialStep::WaitingForCabledDriveCraft:
 		return FText::FromString(TEXT("In your inventory combine the hard drive and cable. Then connect it to the server rack."));
 	case ETutorialStep::ServerRackPlaceholder:
-		return FText::FromString(TEXT("Go to the server rack and press Connect."));
+		return FText::FromString(FString::Printf(TEXT("Go to the server rack, press %s, and then press Connect. Make sure you craft the cabled hard drive."), *InteractKey));
 	case ETutorialStep::BedRestPrompt:
 		return FText::FromString(TEXT("Rest in bed to recover sanity."));
 	case ETutorialStep::BedRecoveryTip:
@@ -187,6 +194,16 @@ void UTutorialSequence::RestoreCurrentObjectivePrompt()
 		ShowTutorialPrompt(Prompt, 0.f);
 	}
 	RefreshAllZoneTutorialDisplays();
+}
+
+void UTutorialSequence::RefreshInputHintVisuals()
+{
+	if (!IsActive())
+	{
+		return;
+	}
+
+	RestoreCurrentObjectivePrompt();
 }
 
 
@@ -432,21 +449,10 @@ void UTutorialSequence::StartSequence()
 
 void UTutorialSequence::StartStepWASDPrompt()
 {
+	CurrentStep = ETutorialStep::WaitingForWASD;
 	HideGameNotification();
-	ShowTutorialPrompt(FText::FromString(TEXT("To look around use WASD.")), 0.f);
+	ShowTutorialPrompt(GetCurrentObjectivePrompt(), 0.f);
 	RefreshAllZoneTutorialDisplays();
-
-	UWorld* World = Owner ? Owner->GetWorld() : nullptr;
-	if (World)
-	{
-		World->GetTimerManager().SetTimer(
-			StepTimerHandle,
-			FTimerDelegate::CreateWeakLambda(this, [this]()
-			{
-				CurrentStep = ETutorialStep::WaitingForWASD;
-			}),
-			0.5f, false);
-	}
 }
 
 void UTutorialSequence::HandleWASDPressed()
@@ -480,7 +486,7 @@ void UTutorialSequence::HandleClickToMove()
 void UTutorialSequence::StartStepInventoryPrompt()
 {
 	CurrentStep = ETutorialStep::WaitingForInventoryOpen;
-	ShowTutorialPrompt(FText::FromString(TEXT("To use your inventory press I.")), 0.f);
+	ShowTutorialPrompt(GetCurrentObjectivePrompt(), 0.f);
 	RefreshAllZoneTutorialDisplays();
 }
 
@@ -627,7 +633,7 @@ void UTutorialSequence::EndBinaryEncounterAndPromptComputer()
 
 	Owner->SetFacingYaw(Owner->TutorialEndYaw);
 	Owner->DimWorldLights(6.6666665f);
-	ShowTutorialPrompt(FText::FromString(TEXT("Go to the computer and press E.")), 0.f);
+	ShowTutorialPrompt(GetCurrentObjectivePrompt(), 0.f);
 	RefreshAllZoneTutorialDisplays();
 }
 
@@ -664,8 +670,7 @@ void UTutorialSequence::BeginServerRackPlaceholder()
 	if (!Owner) return;
 
 	HideGameNotification();
-	ShowTutorialPrompt(
-		FText::FromString(TEXT("Go to the server rack, press E, and then press Connect. Make sure you craft the cabled hard drive.")), 0.f);
+	ShowTutorialPrompt(GetCurrentObjectivePrompt(), 0.f);
 	RefreshAllZoneTutorialDisplays();
 }
 

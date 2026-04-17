@@ -65,6 +65,7 @@ protected:
 	FInputChord GetCurrentActionChord(FName ActionName) const;
 	void ApplyActionRebind(FName ActionName, const FInputChord& SelectedKey);
 	void ResetKeybindsToDefault();
+	void RefreshRuntimeInputHints();
 
 	UFUNCTION()
 	void OnSharedResolutionChanged(FString Sel, ESelectInfo::Type Type);
