@@ -1,0 +1,18 @@
+<svg width="1600" height="1000" viewBox="0 0 1600 1000" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1600" height="1000" rx="32" fill="#090B11"/>
+  <rect x="34" y="34" width="1532" height="932" rx="24" fill="url(#c)" stroke="#252C40"/>
+  <circle cx="1116" cy="338" r="212" fill="#8B5CF6" fill-opacity="0.16"/>
+  <rect x="146" y="164" width="440" height="602" rx="26" fill="#101522" stroke="#283047"/>
+  <path d="M1072 250C1175.83 250 1260 334.167 1260 438V626C1260 729.833 1175.83 814 1072 814H974C870.167 814 786 729.833 786 626V438C786 334.167 870.167 250 974 250H1072Z" fill="#0F1521" stroke="#29324A"/>
+  <path d="M1022 330L1090 536H954L1022 330Z" fill="#F8FAFC" fill-opacity="0.78"/>
+  <rect x="854" y="584" width="338" height="38" rx="19" fill="#131B2C"/>
+  <rect x="854" y="644" width="278" height="24" rx="12" fill="#131B2C"/>
+  <text x="146" y="866" fill="#F8FAFC" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="700">Screenshot Placeholder 03</text>
+  <text x="146" y="920" fill="#AAB4CA" font-family="Arial, Helvetica, sans-serif" font-size="30">Enemy encounter and flashlight defense</text>
+  <defs>
+    <linearGradient id="c" x1="82" y1="92" x2="1494" y2="902" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#131928"/>
+      <stop offset="1" stop-color="#090B11"/>
+    </linearGradient>
+  </defs>
+</svg>

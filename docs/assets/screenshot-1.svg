@@ -1,0 +1,16 @@
+<svg width="1600" height="1000" viewBox="0 0 1600 1000" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1600" height="1000" rx="32" fill="#0A0C12"/>
+  <rect x="34" y="34" width="1532" height="932" rx="24" fill="url(#a)" stroke="#252C40"/>
+  <rect x="122" y="138" width="520" height="636" rx="26" fill="#111522" stroke="#283047"/>
+  <rect x="768" y="168" width="588" height="128" rx="26" fill="#111827" stroke="#25304A"/>
+  <rect x="768" y="334" width="588" height="440" rx="26" fill="#0F1521" stroke="#25304A"/>
+  <circle cx="1288" cy="760" r="108" fill="#8B5CF6" fill-opacity="0.16"/>
+  <text x="128" y="856" fill="#F8FAFC" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="700">Screenshot Placeholder 01</text>
+  <text x="128" y="918" fill="#AAB4CA" font-family="Arial, Helvetica, sans-serif" font-size="30">Bedroom exploration scene</text>
+  <defs>
+    <linearGradient id="a" x1="86" y1="88" x2="1484" y2="904" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#121725"/>
+      <stop offset="1" stop-color="#090B11"/>
+    </linearGradient>
+  </defs>
+</svg>
