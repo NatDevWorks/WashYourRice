@@ -304,6 +304,11 @@ public:
 	UTutorialSequence* GetTutorialSequence() { return TutorialSequence; }
 	const UTutorialSequence* GetTutorialSequence() const { return TutorialSequence; }
 
+	FString GetBoundActionKeyName(FName ActionName, const FString& Fallback = FString()) const;
+	FString GetInteractKeyName() const;
+	FString GetInventoryKeyName() const;
+	void RefreshInputHintVisuals();
+
 	UPROPERTY(EditAnywhere, Category="Tutorial")
 	FVector TutorialEndPosition = FVector::ZeroVector;
 
@@ -760,7 +765,6 @@ protected:
 	void UpdateNaturalSanityDrain(float DeltaSeconds);
 	void UpdateLowSanityHallucinationShake(float DeltaSeconds);
 	float GetLowSanityHallucinationShakeStrength() const;
-	FString GetInteractKeyName() const;
 	bool HasAnyActiveEnemyActors() const;
 	bool TryFindManualRadarSpawnLocation(FVector& OutLocation) const;
 	bool TryFindManualGroundSpawnLocation(float MinDistance, float MaxDistance, float CollisionRadius, float CollisionHalfHeight, FVector& OutLocation) const;

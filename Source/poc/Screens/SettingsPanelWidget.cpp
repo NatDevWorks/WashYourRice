@@ -19,6 +19,8 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Styling/SlateTypes.h"
 #include "GenericPlatform/GenericApplication.h"
+#include "GameFramework/PlayerController.h"
+#include "poc/BryceCharacter.h"
 
 namespace
 {
@@ -481,6 +483,17 @@ FInputChord USettingsPanelWidget::GetCurrentActionChord(FName ActionName) const
 	return FInputChord(Mapping.Key, Mapping.bShift, Mapping.bCtrl, Mapping.bAlt, Mapping.bCmd);
 }
 
+void USettingsPanelWidget::RefreshRuntimeInputHints()
+{
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (ABryceCharacter* Bryce = PC ? Cast<ABryceCharacter>(PC->GetPawn()) : nullptr)
+		{
+			Bryce->RefreshInputHintVisuals();
+		}
+	}
+}
+
 void USettingsPanelWidget::ApplyActionRebind(FName ActionName, const FInputChord& SelectedKey)
 {
 	if (!SelectedKey.IsValidChord())
@@ -559,6 +572,8 @@ void USettingsPanelWidget::ApplyActionRebind(FName ActionName, const FInputChord
 	{
 		Selector->SetSelectedKey(GetCurrentActionChord(TEXT("FaceRight")));
 	}
+
+	RefreshRuntimeInputHints();
 }
 
 void USettingsPanelWidget::ResetKeybindsToDefault()

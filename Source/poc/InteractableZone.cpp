@@ -47,7 +47,7 @@ AInteractableZone::AInteractableZone()
     PromptText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("PromptText"));
     PromptText->SetupAttachment(TriggerBox);
     PromptText->SetHorizontalAlignment(EHTA_Center);
-    PromptText->SetText(FText::FromString(TEXT("Press E.")));
+    PromptText->SetText(FText::FromString(TEXT("Press Interact to interact.")));
     PromptText->SetTextRenderColor(FColor::Red);
     PromptText->SetWorldSize(34.f);
     PromptText->SetRelativeLocation(FVector(0.f, 0.f, 24.f));
@@ -129,23 +129,29 @@ void AInteractableZone::RefreshPromptText(const ABryceCharacter* Bryce)
         return;
     }
 
+    const FString InteractKey = Bryce ? Bryce->GetInteractKeyName() : TEXT("E");
+
     switch (ZoneType)
     {
     case EInteractableZoneType::BedRest:
-        PromptText->SetText(FText::FromString((Bryce && Bryce->IsResting()) ? TEXT("Press E to Wake Up.") : TEXT("Press E to Rest.")));
+        PromptText->SetText(FText::FromString((Bryce && Bryce->IsResting())
+            ? FString::Printf(TEXT("Press %s to Wake Up."), *InteractKey)
+            : FString::Printf(TEXT("Press %s to Rest."), *InteractKey)));
         break;
     case EInteractableZoneType::WindowBarricade:
-        PromptText->SetText(FText::FromString(bWindowBarricadeActive ? TEXT("Press E to Barricade Window.") : TEXT("Press E.")));
+        PromptText->SetText(FText::FromString(bWindowBarricadeActive
+            ? FString::Printf(TEXT("Press %s to Barricade Window."), *InteractKey)
+            : FString::Printf(TEXT("Press %s to interact."), *InteractKey)));
         break;
     case EInteractableZoneType::Computer:
     case EInteractableZoneType::Server:
-        PromptText->SetText(FText::FromString(TEXT("Press E.")));
+        PromptText->SetText(FText::FromString(FString::Printf(TEXT("Press %s to interact."), *InteractKey)));
         break;
     case EInteractableZoneType::Door:
-        PromptText->SetText(FText::FromString(TEXT("Press E to use the Bowl of Rice.")));
+        PromptText->SetText(FText::FromString(FString::Printf(TEXT("Press %s to use the Bowl of Rice."), *InteractKey)));
         break;
     default:
-        PromptText->SetText(FText::FromString(TEXT("Press E.")));
+        PromptText->SetText(FText::FromString(FString::Printf(TEXT("Press %s to interact."), *InteractKey)));
         break;
     }
 }
@@ -192,7 +198,7 @@ void AInteractableZone::OnOverlapBegin(UPrimitiveComponent* Overlapped, AActor* 
             {
                 InputComponent->ClearActionBindings();
                 InputComponent->BindAction("Interact", IE_Pressed, this, &AInteractableZone::OnInteract);
-                SCREEN("Zone: bound Interact=E", FColor::Green);
+                SCREEN("Zone: bound Interact action", FColor::Green);
             }
         }
     }

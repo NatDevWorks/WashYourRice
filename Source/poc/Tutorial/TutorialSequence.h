@@ -53,6 +53,7 @@ public:
 	bool HandleInteractableZoneAttempt(EInteractableZoneType ZoneType, const FText& ZoneName);
 	FText GetExpectedZoneDisplayName() const;
 	FText GetCurrentObjectivePrompt() const;
+	void RefreshInputHintVisuals();
 
 	ETutorialStep GetCurrentStep() const { return CurrentStep; }
 

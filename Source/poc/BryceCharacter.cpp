@@ -2630,20 +2630,48 @@ void ABryceCharacter::UpdateNaturalSanityDrain(float DeltaSeconds)
 	SanityComponent->PassiveDrainPerSecond = Rate;
 }
 
-FString ABryceCharacter::GetInteractKeyName() const
+FString ABryceCharacter::GetBoundActionKeyName(FName ActionName, const FString& Fallback) const
 {
 	const UInputSettings* Settings = UInputSettings::GetInputSettings();
 	if (!Settings)
 	{
-		return TEXT("E");
+		return Fallback.IsEmpty() ? ActionName.ToString() : Fallback;
 	}
+
 	TArray<FInputActionKeyMapping> Mappings;
-	Settings->GetActionMappingByName(TEXT("Interact"), Mappings);
+	Settings->GetActionMappingByName(ActionName, Mappings);
 	if (Mappings.Num() > 0)
 	{
 		return Mappings[0].Key.GetDisplayName().ToString();
 	}
-	return TEXT("E");
+
+	return Fallback.IsEmpty() ? ActionName.ToString() : Fallback;
+}
+
+FString ABryceCharacter::GetInteractKeyName() const
+{
+	return GetBoundActionKeyName(TEXT("Interact"), TEXT("E"));
+}
+
+FString ABryceCharacter::GetInventoryKeyName() const
+{
+	return GetBoundActionKeyName(TEXT("ToggleInventory"), TEXT("I"));
+}
+
+void ABryceCharacter::RefreshInputHintVisuals()
+{
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AInteractableZone> It(World); It; ++It)
+		{
+			It->RefreshTutorialPresentation();
+		}
+	}
+
+	if (TutorialSequence && TutorialSequence->IsActive())
+	{
+		TutorialSequence->RefreshInputHintVisuals();
+	}
 }
 
 bool ABryceCharacter::HasAnyActiveEnemyActors() const
@@ -3160,7 +3188,9 @@ void ABryceCharacter::ClosePauseMenu()
     }
 
     bIsPauseMenuOpen = false;
-    UGameplayStatics::SetGamePaused(GetWorld(), false);
+
+    const bool bShouldRemainPausedForInventory = bIsInventoryOpen && InventoryWidgetInstance != nullptr;
+    UGameplayStatics::SetGamePaused(GetWorld(), bShouldRemainPausedForInventory);
     if (UWorld* World = GetWorld())
     {
         World->GetTimerManager().SetTimerForNextTick([this]()
@@ -3185,8 +3215,21 @@ void ABryceCharacter::ClosePauseMenu()
 
     if (PC)
     {
-        PC->bShowMouseCursor = false;
-        PC->SetInputMode(FInputModeGameOnly());
+        if (bShouldRemainPausedForInventory)
+        {
+            PC->bShowMouseCursor = true;
+
+            FInputModeGameAndUI Mode;
+            Mode.SetHideCursorDuringCapture(false);
+            Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+            Mode.SetWidgetToFocus(InventoryWidgetInstance->TakeWidget());
+            PC->SetInputMode(Mode);
+        }
+        else
+        {
+            PC->bShowMouseCursor = false;
+            PC->SetInputMode(FInputModeGameOnly());
+        }
     }
 }
 
