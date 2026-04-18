@@ -1,0 +1,27 @@
+<svg width="1200" height="900" viewBox="0 0 1200 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1200" height="900" rx="36" fill="#090B11"/>
+  <rect x="24" y="24" width="1152" height="852" rx="28" fill="url(#bg)" stroke="rgba(255,255,255,0.08)"/>
+  <circle cx="895" cy="182" r="112" fill="#8B5CF6" fill-opacity="0.28"/>
+  <circle cx="278" cy="691" r="168" fill="#EC4899" fill-opacity="0.14"/>
+  <rect x="126" y="156" width="392" height="530" rx="28" fill="#101522" stroke="#20283C"/>
+  <rect x="168" y="198" width="308" height="182" rx="18" fill="#121B2D" stroke="#27314B"/>
+  <rect x="560" y="218" width="484" height="318" rx="26" fill="#121521" stroke="#242B40"/>
+  <rect x="597" y="263" width="176" height="16" rx="8" fill="#8B5CF6" fill-opacity="0.7"/>
+  <rect x="597" y="302" width="324" height="12" rx="6" fill="#8892AC" fill-opacity="0.56"/>
+  <rect x="597" y="332" width="268" height="12" rx="6" fill="#8892AC" fill-opacity="0.36"/>
+  <rect x="597" y="398" width="122" height="44" rx="22" fill="#8B5CF6"/>
+  <rect x="747" y="398" width="122" height="44" rx="22" fill="#1A2031" stroke="#2B344F"/>
+  <path d="M888 628C888 706.307 824.307 770 746 770H690C611.693 770 548 706.307 548 628V618C548 539.693 611.693 476 690 476H746C824.307 476 888 539.693 888 618V628Z" fill="#0E111B" stroke="#2A3146"/>
+  <path d="M763 600L714 635V565L763 600Z" fill="#F8FAFC" fill-opacity="0.9"/>
+  <text x="168" y="436" fill="#F8FAFC" font-family="Arial, Helvetica, sans-serif" font-size="54" font-weight="700">WashYourRice</text>
+  <text x="168" y="494" fill="#B7C1D8" font-family="Arial, Helvetica, sans-serif" font-size="28">Marketing Site Draft</text>
+  <text x="168" y="566" fill="#DCE3F0" font-family="Arial, Helvetica, sans-serif" font-size="22">Replace this art with a hero screenshot or poster.</text>
+  <text x="597" y="580" fill="#DCE3F0" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700">Video-ready, screenshot-ready</text>
+  <text x="597" y="624" fill="#AEB8CF" font-family="Arial, Helvetica, sans-serif" font-size="22">Built for a clean GitHub Pages splash page.</text>
+  <defs>
+    <linearGradient id="bg" x1="112" y1="76" x2="1084" y2="828" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#111522"/>
+      <stop offset="1" stop-color="#090B11"/>
+    </linearGradient>
+  </defs>
+</svg>
