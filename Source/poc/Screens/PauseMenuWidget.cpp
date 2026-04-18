@@ -374,14 +374,7 @@ void UPauseMenuWidget::OnBrightnessChanged(float V)
 
 void UPauseMenuWidget::OnVolumeChanged(float V)
 {
-	UGameplayStatics::SetSoundMixClassOverride(
-		this,
-		nullptr,
-		nullptr,
-		V,
-		1.0f,
-		0.1f
-	);
+	Super::ApplyVolumeSetting(V);
 }
 
 void UPauseMenuWidget::OnResetDefault()
