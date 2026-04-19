@@ -14,12 +14,15 @@
 #include "Components/RichTextBlock.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/InputSettings.h"
+#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/App.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Styling/SlateTypes.h"
 #include "GenericPlatform/GenericApplication.h"
 #include "GameFramework/PlayerController.h"
+#include "Sound/SoundClass.h"
+#include "Sound/SoundMix.h"
 #include "poc/BryceCharacter.h"
 
 namespace
@@ -461,7 +464,36 @@ void USettingsPanelWidget::ApplyBrightnessSetting(float Value)
 
 void USettingsPanelWidget::ApplyVolumeSetting(float Value)
 {
-	FApp::SetVolumeMultiplier(FMath::Clamp(Value, 0.0f, 1.0f));
+	const float ClampedValue = FMath::Clamp(Value, 0.0f, 1.0f);
+
+	if (!MasterSoundMix || !MasterSoundClass)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[SettingsPanelWidget] MasterSoundMix or MasterSoundClass is missing.")
+		);
+		return;
+	}
+
+	UGameplayStatics::PushSoundMixModifier(this, MasterSoundMix);
+
+	UGameplayStatics::SetSoundMixClassOverride(
+		this,
+		MasterSoundMix,
+		MasterSoundClass,
+		ClampedValue,
+		1.0f,
+		0.0f,
+		true
+	);
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[SettingsPanelWidget] Applied master volume: %f"),
+		ClampedValue
+	);
 }
 
 FInputChord USettingsPanelWidget::GetCurrentActionChord(FName ActionName) const

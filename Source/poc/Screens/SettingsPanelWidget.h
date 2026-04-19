@@ -12,6 +12,8 @@ class UInputKeySelector;
 class USlider;
 class UVerticalBox;
 class UTextBlock;
+class USoundClass;
+class USoundMix;
 
 UCLASS(Abstract)
 class POC_API USettingsPanelWidget : public UUserWidget
@@ -55,6 +57,12 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	UHorizontalBox* SettingsFooterHost = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Audio")
+	USoundMix* MasterSoundMix = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Audio")
+	USoundClass* MasterSoundClass = nullptr;
 
 	virtual void NativeConstruct() override;
 	virtual void BuildSharedSettingsPanel();
