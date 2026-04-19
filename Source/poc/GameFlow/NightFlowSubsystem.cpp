@@ -712,9 +712,10 @@ void UNightFlowSubsystem::LoadOrCreateSave()
 
 		CurrentSave->NextNightToPlay = FMath::Max(1, CurrentSave->NextNightToPlay);
 
-		if (!CurrentSave->bHasPersistentInventorySnapshot && CurrentSave->InventoryItems.Num() > 0)
+		if (CurrentSave->bHasPersistentInventorySnapshot || CurrentSave->InventoryItems.Num() > 0)
 		{
-			CurrentSave->bHasPersistentInventorySnapshot = true;
+			CurrentSave->bHasPersistentInventorySnapshot = false;
+			CurrentSave->InventoryItems.Empty();
 		}
 	}
 }
@@ -734,15 +735,6 @@ void UNightFlowSubsystem::ApplySaveToRuntime(UWorld* World, ABryceCharacter* Pla
 	if (!World || !Player || !CurrentSave)
 	{
 		return;
-	}
-
-	// Inventory
-	if (UInventoryComponent* Inv = Player->GetInventoryComponent())
-	{
-		if (CurrentSave->bHasPersistentInventorySnapshot)
-		{
-			Inv->SetItems(CurrentSave->InventoryItems);
-		}
 	}
 
 	// Puzzle progress runtime
@@ -775,12 +767,8 @@ void UNightFlowSubsystem::CaptureRuntimeToSave(ABryceCharacter* Player)
 		return;
 	}
 
-	// Inventory
-	if (UInventoryComponent* Inv = Player->GetInventoryComponent())
-	{
-		CurrentSave->InventoryItems = Inv->GetItems();
-		CurrentSave->bHasPersistentInventorySnapshot = true;
-	}
+	CurrentSave->InventoryItems.Empty();
+	CurrentSave->bHasPersistentInventorySnapshot = false;
 
 	// Puzzle progress
 	if (UGameInstance* GI = GetGameInstance())

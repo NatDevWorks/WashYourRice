@@ -168,6 +168,8 @@ FText UTutorialSequence::GetCurrentObjectivePrompt() const
 		return FText::FromString(FString::Printf(TEXT("To use your inventory press %s."), *InventoryKey));
 	case ETutorialStep::WaitingForItemCombine:
 		return FText::FromString(TEXT("In your inventory, combine the circuit and plastic to create a hard-drive."));
+	case ETutorialStep::WaitingForInventoryClose:
+		return FText::FromString(TEXT("Close your inventory."));
 	case ETutorialStep::WaitingForComputerPuzzle:
 		return FText::FromString(FString::Printf(TEXT("Go to the computer and press %s."), *InteractKey));
 	case ETutorialStep::WaitingForCabledDriveCraft:
@@ -499,17 +501,23 @@ void UTutorialSequence::HandleInventoryOpened()
 	ShowTutorialPrompt(FText::FromString(
 		TEXT("You can combine items, combine the plastic and the circuit.\n"
 			 "(1 circuit + 1 plastic = 1 hard drive)")), 0.f);
+	RefreshCraftingProgressFromInventory();
 }
 
-void UTutorialSequence::HandleInventoryChanged()
+void UTutorialSequence::RefreshCraftingProgressFromInventory()
 {
-	if (!IsActive() || !Owner) return;
+	if (!IsActive() || !Owner)
+	{
+		return;
+	}
 
 	if (CurrentStep == ETutorialStep::WaitingForItemCombine
 		&& Owner->HasItem(HardDriveItemId, 1))
 	{
 		CurrentStep = ETutorialStep::WaitingForInventoryClose;
 		HideGameNotification();
+		ShowTutorialPrompt(GetCurrentObjectivePrompt(), 0.f);
+		RefreshAllZoneTutorialDisplays();
 		return;
 	}
 
@@ -517,8 +525,14 @@ void UTutorialSequence::HandleInventoryChanged()
 		&& Owner->HasItem(CabledHardDriveItemId, 1))
 	{
 		BeginServerRackPlaceholder();
-		return;
 	}
+}
+
+void UTutorialSequence::HandleInventoryChanged()
+{
+	if (!IsActive() || !Owner) return;
+
+	RefreshCraftingProgressFromInventory();
 
 	if (CurrentStep == ETutorialStep::ServerRackPlaceholder
 		&& !Owner->HasItem(CabledHardDriveItemId, 1))
@@ -658,6 +672,7 @@ void UTutorialSequence::HandlePuzzleAnswerValidated(bool bCorrect)
 	ShowTutorialPrompt(FText::FromString(
 		TEXT("In your inventory combine the hard drive and cable. Then connect it to the server rack.")), 0.f);
 	RefreshAllZoneTutorialDisplays();
+	RefreshCraftingProgressFromInventory();
 }
 
 // ---------------------------------------------------------------------

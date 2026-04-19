@@ -148,32 +148,7 @@ void UTitleWidget::NativeConstruct()
 	}
 	
 	EnsureNoticeUI();
-	BuildSharedSettingsPanel();
 	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.42f, 220.f, 720.f, 18, true);
-
-	PopulateGraphicsOptions();
-	ApplySavedGraphicsValuesToUI();
-
-	if (ResolutionDropdown)
-	{
-		ResolutionDropdown->OnSelectionChanged.Clear();
-		ResolutionDropdown->OnSelectionChanged.AddDynamic(
-			this, &UTitleWidget::OnResolutionChanged);
-	}
-
-	if (WindowModeDropdown)
-	{
-		WindowModeDropdown->OnSelectionChanged.Clear();
-		WindowModeDropdown->OnSelectionChanged.AddDynamic(
-			this, &UTitleWidget::OnWindowModeChanged);
-	}
-
-	if (QualityDropdown)
-	{
-		QualityDropdown->OnSelectionChanged.Clear();
-		QualityDropdown->OnSelectionChanged.AddDynamic(
-			this, &UTitleWidget::OnQualityChanged);
-	}
 }
 
 void UTitleWidget::EnsureNoticeUI()
