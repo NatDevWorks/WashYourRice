@@ -32,6 +32,62 @@ namespace
 		FString UnusedFilename;
 		return FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Maps/%s"), *ShortName), &UnusedFilename);
 	}
+
+	void EnsureNightOneStarterFlashlight(ABryceCharacter* Player)
+	{
+		if (!Player)
+		{
+			return;
+		}
+
+		UInventoryComponent* Inventory = Player->GetInventoryComponent();
+		if (!Inventory)
+		{
+			return;
+		}
+
+		const FName BrokenFlashlightItemId = Player->GetBrokenFlashlightItemId();
+		const FName WorkingFlashlightItemId = Player->GetFlashlightItemId();
+		if (BrokenFlashlightItemId.IsNone() || WorkingFlashlightItemId.IsNone())
+		{
+			return;
+		}
+
+		if (!Inventory->Has(BrokenFlashlightItemId, 1) && !Inventory->Has(WorkingFlashlightItemId, 1))
+		{
+			Inventory->RegisterDisplayName(BrokenFlashlightItemId, Player->GetBrokenFlashlightDisplayName());
+			Inventory->Add(BrokenFlashlightItemId, 1);
+		}
+	}
+
+	bool HasCompletedNight(const UPocSaveGame* Save, int32 NightNumber)
+	{
+		if (!Save || NightNumber <= 0)
+		{
+			return false;
+		}
+
+		if (NightNumber == 1 && Save->bNight1Completed)
+		{
+			return true;
+		}
+
+		return Save->NextNightToPlay > NightNumber;
+	}
+
+	void ResetRuntimePuzzleStateForNight(const UPocSaveGame* Save, int32 ActiveNightNumber, UComputerProgressSubsystem* Prog)
+	{
+		if (!Prog)
+		{
+			return;
+		}
+
+		Prog->ResetPuzzleProgressOnly();
+		Prog->bSumBatteryRewardGranted = HasCompletedNight(Save, 1);
+		Prog->bTutorialCircuitRewardGranted = HasCompletedNight(Save, 1);
+		Prog->bNight2WoodenBoardsRewardGranted = HasCompletedNight(Save, 2);
+		Prog->bNight3RiceBowlRewardGranted = HasCompletedNight(Save, 3);
+	}
 }
 
 bool UNightFlowSubsystem::HasBlockingEnemyThreat() const
@@ -186,7 +242,7 @@ bool UNightFlowSubsystem::BeginEndingCutsceneFlow(FName EndingMapName)
 		{
 			if (ABryceCharacter* Player = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
 			{
-				CaptureRuntimeToSave(Player);
+				CaptureRuntimeToSave(Player, true);
 			}
 			MarkNightCompletedInSave(ActiveNightNumber);
 			WriteSaveToDisk();
@@ -618,7 +674,7 @@ void UNightFlowSubsystem::SaveRuntimeProgressCheckpoint(ABryceCharacter* Player)
 
 	if (RuntimePlayer)
 	{
-		CaptureRuntimeToSave(RuntimePlayer);
+		CaptureRuntimeToSave(RuntimePlayer, false);
 		WriteSaveToDisk();
 	}
 }
@@ -712,11 +768,6 @@ void UNightFlowSubsystem::LoadOrCreateSave()
 
 		CurrentSave->NextNightToPlay = FMath::Max(1, CurrentSave->NextNightToPlay);
 
-		if (CurrentSave->bHasPersistentInventorySnapshot || CurrentSave->InventoryItems.Num() > 0)
-		{
-			CurrentSave->bHasPersistentInventorySnapshot = false;
-			CurrentSave->InventoryItems.Empty();
-		}
 	}
 }
 
@@ -737,59 +788,61 @@ void UNightFlowSubsystem::ApplySaveToRuntime(UWorld* World, ABryceCharacter* Pla
 		return;
 	}
 
-	// Puzzle progress runtime
+	if (UInventoryComponent* Inventory = Player->GetInventoryComponent())
+	{
+		if (CurrentSave->bHasPersistentInventorySnapshot)
+		{
+			Inventory->SetItems(CurrentSave->InventoryItems);
+		}
+		else
+		{
+			Inventory->ClearAll();
+		}
+	}
+
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		if (UComputerProgressSubsystem* Prog = GI->GetSubsystem<UComputerProgressSubsystem>())
 		{
-			FNightComputerSaveData* NightData = CurrentSave->NightComputerSaveDataByNight.Find(ActiveNightNumber);
-			if (!NightData)
-			{
-				NightData = &CurrentSave->NightComputerSaveDataByNight.Add(ActiveNightNumber, FNightComputerSaveData());
-			}
-
-			Prog->ResetPuzzleProgressOnly();
-			Prog->PuzzleProgress = NightData->PuzzleProgress;
-			Prog->PuzzleBinaryCodes = NightData->PuzzleBinaryCodes;
-			Prog->bSumBatteryRewardGranted = CurrentSave->bSumBatteryRewardGranted;
-			Prog->bTutorialCircuitRewardGranted = CurrentSave->bTutorialCircuitRewardGranted;
-			Prog->bNight2WoodenBoardsRewardGranted = CurrentSave->bNight2WoodenBoardsRewardGranted;
-			Prog->bNight3RiceBowlRewardGranted = CurrentSave->bNight3RiceBowlRewardGranted;
-			WriteSaveToDisk();
+			ResetRuntimePuzzleStateForNight(CurrentSave, ActiveNightNumber, Prog);
 		}
+	}
+
+	CurrentSave->NightComputerSaveDataByNight.FindOrAdd(ActiveNightNumber) = FNightComputerSaveData();
+	if (ActiveNightNumber == 1)
+	{
+		CurrentSave->PuzzleProgress = 1;
+		CurrentSave->Night1PuzzleBinaryCodes.Empty();
+	}
+	WriteSaveToDisk();
+
+	if (ActiveNightNumber == 1)
+	{
+		EnsureNightOneStarterFlashlight(Player);
 	}
 }
 
-void UNightFlowSubsystem::CaptureRuntimeToSave(ABryceCharacter* Player)
+void UNightFlowSubsystem::CaptureRuntimeToSave(ABryceCharacter* Player, bool bCapturePersistentCarryoverState)
 {
 	if (!CurrentSave || !Player)
 	{
 		return;
 	}
 
-	CurrentSave->InventoryItems.Empty();
-	CurrentSave->bHasPersistentInventorySnapshot = false;
-
-	// Puzzle progress
-	if (UGameInstance* GI = GetGameInstance())
+	if (!bCapturePersistentCarryoverState)
 	{
-		if (UComputerProgressSubsystem* Prog = GI->GetSubsystem<UComputerProgressSubsystem>())
-		{
-			FNightComputerSaveData& NightData = CurrentSave->NightComputerSaveDataByNight.FindOrAdd(FMath::Max(1, ActiveNightNumber));
-			NightData.PuzzleProgress = Prog->PuzzleProgress;
-			NightData.PuzzleBinaryCodes = Prog->PuzzleBinaryCodes;
-			
-			if (ActiveNightNumber == 1)
-			{
-				CurrentSave->PuzzleProgress = Prog->PuzzleProgress;
-				CurrentSave->Night1PuzzleBinaryCodes = Prog->PuzzleBinaryCodes;
-			}
+		return;
+	}
 
-			CurrentSave->bSumBatteryRewardGranted = Prog->bSumBatteryRewardGranted;
-			CurrentSave->bTutorialCircuitRewardGranted = Prog->bTutorialCircuitRewardGranted;
-			CurrentSave->bNight2WoodenBoardsRewardGranted = Prog->bNight2WoodenBoardsRewardGranted;
-			CurrentSave->bNight3RiceBowlRewardGranted = Prog->bNight3RiceBowlRewardGranted;
-		}
+	if (UInventoryComponent* Inventory = Player->GetInventoryComponent())
+	{
+		CurrentSave->InventoryItems = Inventory->GetItems();
+		CurrentSave->bHasPersistentInventorySnapshot = true;
+	}
+	else
+	{
+		CurrentSave->InventoryItems.Empty();
+		CurrentSave->bHasPersistentInventorySnapshot = false;
 	}
 }
 
@@ -830,7 +883,7 @@ void UNightFlowSubsystem::CompleteAndAdvanceActiveNight(float DelayBeforeTravelS
 	{
 		if (ABryceCharacter* Player = Cast<ABryceCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0)))
 		{
-			CaptureRuntimeToSave(Player);
+			CaptureRuntimeToSave(Player, true);
 		}
 
 		MarkNightCompletedInSave(CompletedNightNumber);
