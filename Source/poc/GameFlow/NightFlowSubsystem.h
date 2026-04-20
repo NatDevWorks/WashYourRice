@@ -182,7 +182,7 @@ private:
 	void LoadOrCreateSave();
 	void WriteSaveToDisk();
 	void ApplySaveToRuntime(UWorld* World, ABryceCharacter* Player);
-	void CaptureRuntimeToSave(ABryceCharacter* Player);
+	void CaptureRuntimeToSave(ABryceCharacter* Player, bool bCapturePersistentCarryoverState);
 	void MarkNightCompletedInSave(int32 NightNumber);
 	void CompleteAndAdvanceActiveNight(float DelayBeforeTravelSeconds);
 	bool ShouldEnterIntroStoryBeforeNight() const;

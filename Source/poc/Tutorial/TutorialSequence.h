@@ -71,6 +71,7 @@ private:
 	void HandleComputerUIOpened();
 	void HandlePuzzleAnswerValidated(bool bCorrect);
 	void HandleInventoryChanged();
+	void RefreshCraftingProgressFromInventory();
 
 	void StartSequence();
 	void StartStepWASDPrompt();

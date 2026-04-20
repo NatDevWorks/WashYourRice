@@ -2180,7 +2180,7 @@ void UComputerWidget::RefreshNight2MusicMemoryText()
 		else if (bNight2MusicMemoryIsPlaying)
 		{
 			Night2MusicMemoryStatusText->SetText(FText::FromString(TEXT("Listen carefully...")));
-			Night2MusicMemoryStatusText->SetColorAndOpacity(FLinearColor(0.9f, 0.9f, 0.5f, 1.f));
+			Night2MusicMemoryStatusText->SetColorAndOpacity(FLinearColor(0.95f, 0.35f, 0.10f, 1.0f));
 		}
 		else
 		{

@@ -22,6 +22,7 @@ struct FItemStack
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnInventoryChanged);
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnInventoryCombined, FName /*ItemA*/, FName /*ItemB*/, FName /*Result*/);
 USTRUCT(BlueprintType)
 struct FItemRecipe
 {
@@ -48,6 +49,8 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category="Inventory")
 	FOnInventoryChanged OnInventoryChanged;
+
+	FOnInventoryCombined OnInventoryCombined;
 
 	UFUNCTION(BlueprintCallable, Category="Inventory")
 	bool Add(FName Id, int32 Count=1);

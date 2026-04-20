@@ -789,7 +789,7 @@ void UComputerWidget::BuildHelloWorldPy(UVerticalBox* CodeVBox, bool bCompleted)
     FSlateFontInfo HintFont = HintText->GetFont();
     HintFont.Size = 20;
     HintText->SetFont(HintFont);
-    HintText->SetColorAndOpacity(FLinearColor(0.9f, 0.9f, 0.5f, 1.f));
+    HintText->SetColorAndOpacity(FLinearColor(0.95f, 0.35f, 0.10f, 1.0f));
     CodeVBox->AddChildToVerticalBox(HintText);
 }
 

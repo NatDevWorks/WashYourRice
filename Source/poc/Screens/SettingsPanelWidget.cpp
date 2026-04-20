@@ -735,12 +735,35 @@ void USettingsPanelWidget::OnSharedVolumeChanged(float Value)
 
 void USettingsPanelWidget::OnSharedResetDefault()
 {
-	const FIntPoint DefaultResolution = GetDefaultDesktopResolution();
+	const FIntPoint DefaultResolution(1920, 1080);
 	const FString DefaultResolutionText = FString::Printf(TEXT("%dx%d"), DefaultResolution.X, DefaultResolution.Y);
 	const FString DefaultWindowModeText = TEXT("Fullscreen");
+	const FString DefaultQualityText = TEXT("High");
+
+	if (GEngine)
+	{
+		if (UGameUserSettings* UserSettings = GEngine->GetGameUserSettings())
+		{
+			UserSettings->LoadSettings(false);
+			UserSettings->SetScreenResolution(DefaultResolution);
+			UserSettings->SetFullscreenMode(EWindowMode::Fullscreen);
+			ApplyPerformanceBudgetSettings(UserSettings, 2);
+			UserSettings->ApplySettings(false);
+			UserSettings->ApplyResolutionSettings(false);
+			UserSettings->SaveSettings();
+		}
+	}
+
+	SaveSharedInt(TEXT("GraphicsQuality"), 2);
+	SaveSharedFloat(TEXT("Brightness"), 0.5f);
+	SaveSharedFloat(TEXT("Volume"), 0.75f);
+	ResetKeybindsToDefault();
 
 	bSyncingSharedSettings = true;
-	if (WindowModeDropdown) WindowModeDropdown->SetSelectedOption(DefaultWindowModeText);
+	if (WindowModeDropdown)
+	{
+		WindowModeDropdown->SetSelectedOption(DefaultWindowModeText);
+	}
 	if (ResolutionDropdown)
 	{
 		if (ResolutionDropdown->FindOptionIndex(DefaultResolutionText) == INDEX_NONE)
@@ -749,17 +772,22 @@ void USettingsPanelWidget::OnSharedResetDefault()
 		}
 		ResolutionDropdown->SetSelectedOption(DefaultResolutionText);
 	}
-	if (BrightnessSlider) BrightnessSlider->SetValue(0.5f);
-	if (VolumeSlider) VolumeSlider->SetValue(0.75f);
-	if (QualityDropdown) QualityDropdown->SetSelectedOption(TEXT("High"));
+	if (BrightnessSlider)
+	{
+		BrightnessSlider->SetValue(0.5f);
+	}
+	if (VolumeSlider)
+	{
+		VolumeSlider->SetValue(0.75f);
+	}
+	if (QualityDropdown)
+	{
+		QualityDropdown->SetSelectedOption(DefaultQualityText);
+	}
 	bSyncingSharedSettings = false;
 
-	OnSharedWindowModeChanged(DefaultWindowModeText, ESelectInfo::Direct);
-	OnSharedResolutionChanged(DefaultResolutionText, ESelectInfo::Direct);
-	OnSharedQualityChanged(TEXT("High"), ESelectInfo::Direct);
-	OnSharedBrightnessChanged(0.5f);
-	OnSharedVolumeChanged(0.75f);
-	ResetKeybindsToDefault();
+	ApplyBrightnessSetting(0.5f);
+	ApplyVolumeSetting(0.75f);
 	BuildSharedSettingsPanel();
 }
 

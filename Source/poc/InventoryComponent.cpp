@@ -102,6 +102,7 @@ bool UInventoryComponent::Combine(FName A, FName B)
 	Remove(A, 1);
 	Remove(B, 1);
 	Add(Result, 1);
+	OnInventoryCombined.Broadcast(A, B, Result);
 	return true;
 }
 
