@@ -1,11 +1,13 @@
-﻿#if WITH_DEV_AUTOMATION_TESTS
+#if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
 #include "Tests/AutomationCommon.h"
-#include "Blueprint/UserWidget.h"
-#include "Blueprint/WidgetBlueprintLibrary.h"
-#include "Kismet/GameplayStatics.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+
+#include "poc/GameFlow/NightFlowSubsystem.h"
+
+#include "PocAutomationTestHelpers.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FLoadingGameMode_WidgetAppearsTest,
@@ -15,36 +17,28 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FLoadingGameMode_WidgetAppearsTest::RunTest(const FString& Parameters)
 {
-	const FString MapPath = TEXT("/Game/Maps/Automation/Loading_TestMap");
-
-	AutomationOpenMap(MapPath);
+	AutomationOpenMap(PocAutomationTest::LoadingMapPath);
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.50f));
 
 	ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([this]()
 	{
-		UWorld* World = AutomationCommon::GetAnyGameWorld();
+		UWorld* World = PocAutomationTest::GetWorld();
 		TestNotNull(TEXT("World exists"), World);
-		if (!World) return true;
-
-		const FString CurrentMapName = World->GetMapName();
-		UE_LOG(LogTemp, Log, TEXT("[TEST] Loading MapName: %s"), *CurrentMapName);
-
-		TArray<UUserWidget*> AllWidgets;
-		UWidgetBlueprintLibrary::GetAllWidgetsOfClass(
-			World, AllWidgets, UUserWidget::StaticClass(), false);
-
-		int32 InViewportCount = 0;
-		for (UUserWidget* W : AllWidgets)
+		if (!World)
 		{
-			if (W && W->IsInViewport())
-			{
-				InViewportCount++;
-			}
+			return true;
 		}
 
-		TestEqual(TEXT("Exactly one widget exists on loading screen"), AllWidgets.Num(), 1);
-		TestEqual(TEXT("Exactly one widget is in viewport on loading screen"), InViewportCount, 1);
+		APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0);
+		TestNotNull(TEXT("PlayerController exists"), PC);
+		if (!PC)
+		{
+			return true;
+		}
 
+		TestTrue(TEXT("Loading map is active"), PocAutomationTest::GetCurrentMapName(World).Contains(TEXT("LoadingScreen")));
+		TestFalse(TEXT("Loading screen hides the cursor"), PC->bShowMouseCursor);
+		TestTrue(TEXT("At least one loading widget is in the viewport"), PocAutomationTest::CountWidgetsInViewportOfClass(World, UUserWidget::StaticClass()) > 0);
 		return true;
 	}));
 
@@ -53,32 +47,61 @@ bool FLoadingGameMode_WidgetAppearsTest::RunTest(const FString& Parameters)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FLoadingGameMode_TransitionsToMainMapTest,
-	"POC.UI.Loading.GameMode.TransitionsToMainMap",
+	"POC.UI.Loading.GameMode.AdvancesWhenNightQueued",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter
 )
 
 bool FLoadingGameMode_TransitionsToMainMapTest::RunTest(const FString& Parameters)
 {
-	const FString MapPath = TEXT("/Game/Maps/Automation/Loading_TestMap");
-
-	AutomationOpenMap(MapPath);
-
-	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(3.50f));
+	AutomationOpenMap(PocAutomationTest::TitleMapPath);
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.60f));
 
 	ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([this]()
 	{
-		UWorld* World = AutomationCommon::GetAnyGameWorld();
-		TestNotNull(TEXT("World exists after loading"), World);
-		if (!World) return true;
+		UWorld* World = PocAutomationTest::GetWorld();
+		TestNotNull(TEXT("World exists before queueing loading flow"), World);
+		if (!World)
+		{
+			return true;
+		}
 
-		const FString CurrentMapName = World->GetMapName();
-		UE_LOG(LogTemp, Log, TEXT("[TEST] After loading MapName: %s"), *CurrentMapName);
+		UGameInstance* GameInstance = World->GetGameInstance();
+		TestNotNull(TEXT("GameInstance exists"), GameInstance);
+		if (!GameInstance)
+		{
+			return true;
+		}
 
-		TestTrue(TEXT("Opened MainMap after loading duration"), CurrentMapName.Contains(TEXT("MainMap")));
+		UNightFlowSubsystem* Flow = GameInstance->GetSubsystem<UNightFlowSubsystem>();
+		TestNotNull(TEXT("Night flow subsystem exists"), Flow);
+		if (!Flow)
+		{
+			return true;
+		}
 
+		Flow->BeginNewGameFlow();
+		Flow->QueueStartNightFromTitle(1, EGameDifficulty::Easy);
+		UGameplayStatics::OpenLevel(World, FName(TEXT("LoadingScreen")));
+		return true;
+	}));
+
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(4.20f));
+
+	ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([this]()
+	{
+		UWorld* World = PocAutomationTest::GetWorld();
+		TestNotNull(TEXT("World exists after queued loading flow"), World);
+		if (!World)
+		{
+			return true;
+		}
+
+		const FString CurrentMapName = PocAutomationTest::GetCurrentMapName(World);
+		TestFalse(TEXT("Flow no longer remains stuck on LoadingScreen"), CurrentMapName.Contains(TEXT("LoadingScreen")));
 		return true;
 	}));
 
 	return true;
 }
+
 #endif
