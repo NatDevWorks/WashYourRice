@@ -1726,6 +1726,13 @@ void UComputerWidget::PopulateHomeButtons()
 
 int32 UComputerWidget::GetActiveNightNumberForComputer() const
 {
+#if WITH_DEV_AUTOMATION_TESTS
+	if (TestNightNumberOverride > 0)
+	{
+		return TestNightNumberOverride;
+	}
+#endif
+
 	if (const ABryceCharacter* Bryce = Cast<ABryceCharacter>(GetOwningPlayerPawn()))
 	{
 		return FMath::Max(1, Bryce->GetCurrentNightNumber());
@@ -1850,11 +1857,61 @@ void UComputerWidget::InitTest()
 	{
 		RebuildWidget();
 	}
+
+	TestNightNumberOverride = 1;
+	bTestSkipWorldDependentRewards = true;
 }
 
 void UComputerWidget::ShowHomeTest()
 {
-	ShowHome();
+	StopNight2MusicMemoryPlayback();
+	if (ScreenSwitcher && HomeScreen)
+	{
+		ScreenSwitcher->SetActiveWidget(HomeScreen);
+	}
+	ExitMazeMode();
+	PopulateHomeButtons();
+	UpdateResponsiveLayout(false);
+}
+
+void UComputerWidget::ShowEditorTest(EComputerFile FileToShow)
+{
+	StopNight2MusicMemoryPlayback();
+	if (FileToShow == EComputerFile::FibCpp && !IsNight2RiddleFile(FileToShow) && !IsNight3CubeFile(FileToShow))
+	{
+		EnterMazeMode();
+		return;
+	}
+
+	ExitMazeMode();
+	CurrentFile = FileToShow;
+	if (ScreenSwitcher && EditorScreen)
+	{
+		ScreenSwitcher->SetActiveWidget(EditorScreen);
+	}
+	LoadFile(FileToShow);
+	if (FeedbackText)
+	{
+		FeedbackText->SetText(FText::GetEmpty());
+	}
+	UpdateSubmitButtonVisibility();
+	UpdateResponsiveLayout(false);
+}
+
+void UComputerWidget::SetTestNightNumber(int32 NightNumber)
+{
+	TestNightNumberOverride = FMath::Max(1, NightNumber);
+}
+
+void UComputerWidget::SetTestCurrentProgress(int32 InProgress)
+{
+	CurrentProgress = FMath::Clamp(InProgress, 1, AllPuzzlesCompleteProgressValue);
+	UpdateSubmitButtonVisibility();
+}
+
+void UComputerWidget::SetTestSkipWorldDependentRewards(bool bSkip)
+{
+	bTestSkipWorldDependentRewards = bSkip;
 }
 
 bool UComputerWidget::IsEditorVisibleTest() const
@@ -4825,6 +4882,22 @@ void UComputerWidget::ShowFeedback(bool bCorrect, const TArray<bool>& BoxResults
     	// Updates and saves Puzzle Progress
 	    if (static_cast<int32>(CurrentFile) == CurrentProgress)
     	{
+#if WITH_DEV_AUTOMATION_TESTS
+			if (bTestSkipWorldDependentRewards)
+			{
+				OnPuzzleCompleted.Broadcast(CurrentFile);
+				if (CurrentProgress <= MaxPuzzleCount)
+				{
+					CurrentProgress++;
+					if (CurrentProgress == AllPuzzlesCompleteProgressValue)
+					{
+						OnAllPuzzlesCompleted.Broadcast();
+					}
+				}
+				UpdateSubmitButtonVisibility();
+				return;
+			}
+#endif
 			// show 4 bit string
 			EnsureBinaryCodeForFile(CurrentFile);
 

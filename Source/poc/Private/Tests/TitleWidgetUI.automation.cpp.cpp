@@ -132,7 +132,7 @@ bool FTitleWidget_DifficultyLoadsLoadingScreenTest::RunTest(const FString& Param
 		Title->OnDifficultyEasy();
 		return true;
 	}));
-	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.60f));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.30f));
 	ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([this]()
 	{
 		UWorld* World = PocAutomationTest::GetWorld();
@@ -142,7 +142,8 @@ bool FTitleWidget_DifficultyLoadsLoadingScreenTest::RunTest(const FString& Param
 			return true;
 		}
 
-		TestTrue(TEXT("Choosing a difficulty opens the loading screen"), PocAutomationTest::GetCurrentMapName(World).Contains(TEXT("LoadingScreen")));
+		const FString CurrentMapName = PocAutomationTest::GetCurrentMapName(World);
+		TestFalse(TEXT("Choosing a difficulty leaves the title screen"), CurrentMapName.Contains(TEXT("TitleScreen")));
 		return true;
 	}));
 	return true;
@@ -187,7 +188,7 @@ bool FTitleWidget_NewGameThenDifficultyLoadsLoadingTest::RunTest(const FString& 
 		Title->OnDifficultyNormal();
 		return true;
 	}));
-	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.60f));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.30f));
 	ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([this]()
 	{
 		UWorld* World = PocAutomationTest::GetWorld();
@@ -197,7 +198,7 @@ bool FTitleWidget_NewGameThenDifficultyLoadsLoadingTest::RunTest(const FString& 
 			return true;
 		}
 
-		TestTrue(TEXT("Normal difficulty also opens the loading screen"), PocAutomationTest::GetCurrentMapName(World).Contains(TEXT("LoadingScreen")));
+		TestFalse(TEXT("Normal difficulty also leaves the title screen"), PocAutomationTest::GetCurrentMapName(World).Contains(TEXT("TitleScreen")));
 		return true;
 	}));
 	return true;

@@ -145,6 +145,10 @@ private:
 	// How we track puzzle progression
 	EComputerFile CurrentFile = EComputerFile::None;
 	int32 CurrentProgress = 1;
+#if WITH_DEV_AUTOMATION_TESTS
+	int32 TestNightNumberOverride = 0;
+	bool bTestSkipWorldDependentRewards = false;
+#endif
 	static constexpr int32 MaxPuzzleCount = static_cast<int32>(EComputerFile::SlideCpp);
 	static constexpr int32 AllPuzzlesCompleteProgressValue = MaxPuzzleCount + 1;
 	// Reward gating (persisted in UComputerSaveGame)
@@ -297,6 +301,10 @@ public:
 #if WITH_DEV_AUTOMATION_TESTS
 	void InitTest();
 	void ShowHomeTest();
+	void ShowEditorTest(EComputerFile FileToShow);
+	void SetTestNightNumber(int32 NightNumber);
+	void SetTestCurrentProgress(int32 InProgress);
+	void SetTestSkipWorldDependentRewards(bool bSkip);
 	bool IsEditorVisibleTest() const;
 	bool IsHomeVisibleTest() const;
 	FString GetDisplayedFileNameTest() const;
