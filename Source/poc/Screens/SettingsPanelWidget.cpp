@@ -465,6 +465,7 @@ void USettingsPanelWidget::ApplyBrightnessSetting(float Value)
 void USettingsPanelWidget::ApplyVolumeSetting(float Value)
 {
 	const float ClampedValue = FMath::Clamp(Value, 0.0f, 1.0f);
+	const float AppliedVolume = (ClampedValue <= 0.0f) ? 0.001f : ClampedValue;
 
 	if (!MasterSoundMix || !MasterSoundClass)
 	{
@@ -482,7 +483,7 @@ void USettingsPanelWidget::ApplyVolumeSetting(float Value)
 		this,
 		MasterSoundMix,
 		MasterSoundClass,
-		ClampedValue,
+		AppliedVolume,
 		1.0f,
 		0.0f,
 		true
@@ -491,7 +492,8 @@ void USettingsPanelWidget::ApplyVolumeSetting(float Value)
 	UE_LOG(
 		LogTemp,
 		Warning,
-		TEXT("[SettingsPanelWidget] Applied master volume: %f"),
+		TEXT("[SettingsPanelWidget] Applied master volume: %f (requested: %f)"),
+		AppliedVolume,
 		ClampedValue
 	);
 }

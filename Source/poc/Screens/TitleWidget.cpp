@@ -149,6 +149,33 @@ void UTitleWidget::NativeConstruct()
 	
 	EnsureNoticeUI();
 	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.42f, 220.f, 720.f, 18, true);
+
+	if (MenuMusicSound)
+	{
+		MenuMusicComponent = UGameplayStatics::SpawnSound2D(
+			this,
+			MenuMusicSound,
+			1.0f,
+			1.0f,
+			0.0f,
+			nullptr,
+			true,
+			true
+		);
+
+		if (MenuMusicComponent)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Menu music STARTED"));
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error, TEXT("Menu music FAILED to start"));
+		}
+	}
+	else
+	{
+		UE_LOG(LogTemp, Error, TEXT("MenuMusicSound is NULL"));
+	}
 }
 
 void UTitleWidget::EnsureNoticeUI()
