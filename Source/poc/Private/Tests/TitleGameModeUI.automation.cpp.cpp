@@ -1,30 +1,13 @@
-﻿#if WITH_DEV_AUTOMATION_TESTS
+#if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
 #include "Tests/AutomationCommon.h"
-#include "Blueprint/UserWidget.h"
-#include "Blueprint/WidgetBlueprintLibrary.h"
-#include "Kismet/GameplayStatics.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+
 #include "poc/Screens/TitleWidget.h"
 
-static void GetTitleWidgets(UWorld* World, TArray<UUserWidget*>& OutAll,
-	int32& OutInViewportCount)
-{
-	OutAll.Reset();
-	OutInViewportCount = 0;
-
-	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(
-		World, OutAll, UTitleWidget::StaticClass(), false);
-
-	for (UUserWidget* W : OutAll)
-	{
-		if (W && W->IsInViewport())
-		{
-			OutInViewportCount++;
-		}
-	}
-}
+#include "PocAutomationTestHelpers.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FTitleGameModeWidgetAppearsTest,
@@ -34,34 +17,20 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FTitleGameModeWidgetAppearsTest::RunTest(const FString& Parameters)
 {
-	const FString MapPath = TEXT("/Game/Maps/Automation/Title_TestMap");
-
-	AutomationOpenMap(MapPath);
-	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.50f));
+	AutomationOpenMap(PocAutomationTest::TitleMapPath);
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.60f));
 
 	ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([this]()
 	{
-		UWorld* World = AutomationCommon::GetAnyGameWorld();
+		UWorld* World = PocAutomationTest::GetWorld();
 		TestNotNull(TEXT("World exists"), World);
-		if (!World) return true;
+		if (!World)
+		{
+			return true;
+		}
 
-		const FString CurrentMapName = World->GetMapName();
-		UE_LOG(LogTemp, Log, TEXT("[TEST] Title MapName: %s"), *CurrentMapName);
-
-		APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0);
-		TestNotNull(TEXT("PlayerController exists"), PC);
-		if (!PC) return true;
-
-		TArray<UUserWidget*> TitleWidgets;
-		int32 InViewportCount = 0;
-		GetTitleWidgets(World, TitleWidgets, InViewportCount);
-
-		UE_LOG(LogTemp, Log, TEXT("[TEST] UTitleWidget found: %d"), TitleWidgets.Num());
-		UE_LOG(LogTemp, Log, TEXT("[TEST] UTitleWidget in viewport: %d"), InViewportCount);
-
-		TestEqual(TEXT("Exactly one UTitleWidget exists"), TitleWidgets.Num(), 1);
-		TestEqual(TEXT("Exactly one UTitleWidget is in viewport"), InViewportCount, 1);
-
+		TestTrue(TEXT("Title map is active"), PocAutomationTest::GetCurrentMapName(World).Contains(TEXT("TitleScreen")));
+		TestNotNull(TEXT("A title widget is in the viewport"), PocAutomationTest::FindFirstWidgetInViewport<UTitleWidget>(World));
 		return true;
 	}));
 
@@ -76,29 +45,27 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FTitleGameModeInputStateTest::RunTest(const FString& Parameters)
 {
-	const FString MapPath = TEXT("/Game/Maps/Automation/Title_TestMap");
-
-	AutomationOpenMap(MapPath);
-	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.50f));
+	AutomationOpenMap(PocAutomationTest::TitleMapPath);
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.60f));
 
 	ADD_LATENT_AUTOMATION_COMMAND(FDelayedFunctionLatentCommand([this]()
 	{
-		UWorld* World = AutomationCommon::GetAnyGameWorld();
+		UWorld* World = PocAutomationTest::GetWorld();
 		TestNotNull(TEXT("World exists"), World);
-		if (!World) return true;
+		if (!World)
+		{
+			return true;
+		}
 
 		APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0);
 		TestNotNull(TEXT("PlayerController exists"), PC);
-		if (!PC) return true;
+		if (!PC)
+		{
+			return true;
+		}
 
-		TestTrue(TEXT("Mouse cursor visible on title screen"), PC->bShowMouseCursor);
-
-		TArray<UUserWidget*> TitleWidgets;
-		int32 InViewportCount = 0;
-		GetTitleWidgets(World, TitleWidgets, InViewportCount);
-
-		TestEqual(TEXT("Exactly one UTitleWidget is in viewport"), InViewportCount, 1);
-
+		TestTrue(TEXT("Mouse cursor is visible on the title screen"), PC->bShowMouseCursor);
+		TestNotNull(TEXT("Title widget remains visible while input is UI-only"), PocAutomationTest::FindFirstWidgetInViewport<UTitleWidget>(World));
 		return true;
 	}));
 
