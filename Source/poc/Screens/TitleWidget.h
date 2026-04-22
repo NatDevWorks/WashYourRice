@@ -110,6 +110,11 @@ public:
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidgetOptional))
 	UTextBlock* Exit = nullptr;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio")
+	USoundBase* MenuMusicSound;
+
+	UAudioComponent* MenuMusicComponent;
+
 private:
 	void EnsureNoticeUI();
 	void ShowNotice(const FString& Message);
