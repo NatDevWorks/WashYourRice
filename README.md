@@ -3,8 +3,8 @@ This is a horror game made in Unreal Engine 5 that incorporates elements from ga
 You are a student who forgot to wash your rice when making a meal for an all nighter. Out of nowhere, creepy enemies subject you to a nightmare because they had been watching you for a while and were upset at how negligent you were for your own health. You have to solve countless puzzles at your computer and in your room to progress and escape the nightmare.
 Try to survive the night!
 
-Initial Concepts: https://github.com/SCCapstone/WashYourRice/wiki/Design
-Website: https://sccapstone.github.io/WashYourRice/
+- Initial Concepts: https://github.com/SCCapstone/WashYourRice/wiki/Design
+- Website: https://sccapstone.github.io/WashYourRice/
 
 # External Requirements
 ### For accessing the project directly in-engine and inspecting code / assets
