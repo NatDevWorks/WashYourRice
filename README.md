@@ -4,6 +4,7 @@ You are a student who forgot to wash your rice when making a meal for an all nig
 Try to survive the night!
 
 Initial Concepts: https://github.com/SCCapstone/WashYourRice/wiki/Design
+Website: https://sccapstone.github.io/WashYourRice/
 
 # External Requirements
 ### For accessing the project directly in-engine and inspecting code / assets
