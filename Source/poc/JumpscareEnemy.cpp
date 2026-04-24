@@ -9,6 +9,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundBase.h"
+#include "poc/Audio/PocAudioUtils.h"
 #include "TimerManager.h"
 
 namespace
@@ -61,7 +62,7 @@ void AJumpscareEnemy::BeginPlay()
 
 void AJumpscareEnemy::PlaySpawnAudio()
 {
-	if (!SpawnSound)
+	if (!SpawnSound || PocAudioUtils::IsMasterVolumeMuted())
 	{
 		return;
 	}
@@ -71,7 +72,7 @@ void AJumpscareEnemy::PlaySpawnAudio()
 		SpawnSound,
 		GetActorLocation(),
 		GetActorRotation(),
-		SpawnSoundVolumeMultiplier,
+		PocAudioUtils::ScaleByMasterVolume(SpawnSoundVolumeMultiplier),
 		SpawnSoundPitchMultiplier,
 		0.0f,
 		SpawnSoundAttenuationSettings

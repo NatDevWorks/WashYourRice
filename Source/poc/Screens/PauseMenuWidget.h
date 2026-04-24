@@ -4,6 +4,7 @@
 
 #include "Sound/SoundBase.h"
 #include "Kismet/GameplayStatics.h"
+#include "poc/Audio/PocAudioUtils.h"
 #include "CoreMinimal.h"
 #include "SettingsPanelWidget.h"
 #include "PauseMenuWidget.generated.h"
@@ -80,9 +81,9 @@ private:
 
 	void PlayBtnClick()
 	{
-		if (BtnClickSound)
+		if (BtnClickSound && !PocAudioUtils::IsMasterVolumeMuted())
 		{
-			UGameplayStatics::PlaySound2D(GetWorld(), BtnClickSound);
+			UGameplayStatics::PlaySound2D(GetWorld(), BtnClickSound, PocAudioUtils::ScaleByMasterVolume(1.0f));
 		}
 	}
 

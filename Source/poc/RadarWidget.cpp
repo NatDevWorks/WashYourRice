@@ -7,6 +7,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Components/AudioComponent.h"
 #include "poc/UI/UIResponsiveUtils.h"
+#include "poc/Audio/PocAudioUtils.h"
 
 void URadarWidget::NativeConstruct()
 {
@@ -41,9 +42,9 @@ void URadarWidget::NativeConstruct()
 	BuildRandomRow();
 	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.42f, 1.0f, 0.45f, 220.f, 900.f, 18, true);
 
-	if (RadarBeepSound)
+	if (RadarBeepSound && !PocAudioUtils::IsMasterVolumeMuted())
 	{
-		AudioComp = UGameplayStatics::SpawnSound2D(GetWorld(), RadarBeepSound);
+		AudioComp = UGameplayStatics::SpawnSound2D(GetWorld(), RadarBeepSound, PocAudioUtils::ScaleByMasterVolume(1.0f));
 	}
 }
 

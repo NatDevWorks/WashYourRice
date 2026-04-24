@@ -55,6 +55,7 @@
 #include "GameFlow/NightFlowSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "poc/GameFlow/NightFlowSubsystem.h"
+#include "poc/Audio/PocAudioUtils.h"
 
 #ifndef SCREEN
 #define SCREEN(MSG,COL) if(GEngine){ GEngine->AddOnScreenDebugMessage(-1,1.25f,COL,TEXT(MSG)); }
@@ -68,6 +69,16 @@ namespace
 		if (GConfig)
 		{
 			GConfig->GetFloat(TEXT("WashYourRice.Settings"), TEXT("Brightness"), Value, GGameUserSettingsIni);
+		}
+		return FMath::Clamp(Value, 0.0f, 1.0f);
+	}
+
+	float LoadSavedMasterVolumeValue()
+	{
+		float Value = 0.75f;
+		if (GConfig)
+		{
+			GConfig->GetFloat(TEXT("WashYourRice.Settings"), TEXT("Volume"), Value, GGameUserSettingsIni);
 		}
 		return FMath::Clamp(Value, 0.0f, 1.0f);
 	}
@@ -156,9 +167,23 @@ void ABryceCharacter::ShowJumpscare(const FText& Text, float DisplayDurationSeco
     {
         JumpscareWidgetInstance = CreateWidget<UJumpscareWidget>(GetWorld(), JumpscareWidgetClass);
     }
-    if (JumpscareWidgetInstance)
+
+    if (!JumpscareWidgetInstance)
     {
-        JumpscareWidgetInstance->AddToViewport(1000);
+        return;
+    }
+
+    JumpscareWidgetInstance->AddToViewport(1000);
+    JumpscareWidgetInstance->SetVisibility(ESlateVisibility::Visible);
+    JumpscareWidgetInstance->ForceLayoutPrepass();
+
+    // WBP_Jumpscare plays the catch jumpscare sound inside its Blueprint event.
+    // When the master volume slider is intentionally set to 0, do not call the
+    // Blueprint event, otherwise that embedded sound can bypass the C++ spawn
+    // sound scaling and still play at full volume. The widget still appears, but
+    // the Blueprint-driven audio/animation event is suppressed while muted.
+    if (!PocAudioUtils::IsMasterVolumeMuted())
+    {
         JumpscareWidgetInstance->PlayJumpscare();
     }
 }
@@ -438,6 +463,24 @@ void ABryceCharacter::ShowGameNotificationOnce(FName Id, const FText& Text)
     ShowGameNotification(Text);
 }
 
+
+void ABryceCharacter::ShowMutedAudioEnemySpawnNotification()
+{
+	// The volume slider saves the requested value, so an intentional 0 can also drive visual enemy spawn warnings.
+	// Reading the saved slider value lets us treat an intentional 0 as muted.
+	if (LoadSavedMasterVolumeValue() > KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+
+	if (!GameNotificationInstance)
+	{
+		return;
+	}
+
+	GameNotificationInstance->ClearQueueAndHide();
+	GameNotificationInstance->Show(FText::FromString(TEXT("An enemy has spawned.")), 4.f);
+}
 void ABryceCharacter::ShowDialogue(const FText& Text, float DisplayDuration, FLinearColor TextColor)
 {
     if (!DialogueInstance) return;
@@ -2848,6 +2891,8 @@ bool ABryceCharacter::DevSpawnRadarEnemy()
 		ForceDelaySeconds,
 		false);
 
+	ShowMutedAudioEnemySpawnNotification();
+
 	UE_LOG(LogTemp, Log, TEXT("[Dev] Spawned Radar enemy and armed attack in %.2f seconds."), ForceDelaySeconds);
 	return true;
 }
@@ -2890,6 +2935,7 @@ bool ABryceCharacter::DevSpawnJumpscareEnemy()
 	}
 
 	Enemy->BeginApproach();
+	ShowMutedAudioEnemySpawnNotification();
 	return true;
 }
 
@@ -2943,6 +2989,7 @@ bool ABryceCharacter::DevSpawnStalkerEnemy()
 	}
 
 	Enemy->BeginApproach();
+	ShowMutedAudioEnemySpawnNotification();
 	return true;
 }
 
@@ -3476,10 +3523,10 @@ void ABryceCharacter::OnAnyKeyPressed(FKey Key)
 
 	const double NowSeconds = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 
-	if (KeyboardClickSound && (LastKeyboardClickTimeSeconds < 0.0 || (NowSeconds - LastKeyboardClickTimeSeconds) >= KeyboardClickCooldownSeconds))
+	if (KeyboardClickSound && !PocAudioUtils::IsMasterVolumeMuted() && (LastKeyboardClickTimeSeconds < 0.0 || (NowSeconds - LastKeyboardClickTimeSeconds) >= KeyboardClickCooldownSeconds))
 	{
 		LastKeyboardClickTimeSeconds = NowSeconds;
-		UGameplayStatics::PlaySound2D(this, KeyboardClickSound);
+		UGameplayStatics::PlaySound2D(this, KeyboardClickSound, PocAudioUtils::ScaleByMasterVolume(1.0f));
 	}
 }
 bool ABryceCharacter::IsDevModeEnabled() const

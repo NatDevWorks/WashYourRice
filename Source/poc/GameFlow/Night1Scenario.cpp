@@ -6,6 +6,7 @@
 #include "poc/InteractableZone.h"
 #include "poc/ItemPickup.h"
 #include "poc/JumpscareEnemy.h"
+#include "poc/Audio/PocAudioUtils.h"
 #include "poc/RadarEnemy.h"
 #include "poc/StalkerEnemy.h"
 #include "poc/StalkerSpawnPoint.h"
@@ -834,6 +835,7 @@ void UNight1Scenario::SpawnRadarEnemy()
 
 	ActiveRadarEnemy = Enemy;
 	Enemy->OnDestroyed.AddDynamic(this, &UNight1Scenario::HandleActiveRadarEnemyDestroyed);
+	LocalPlayer->ShowMutedAudioEnemySpawnNotification();
 
 	LocalWorld->GetTimerManager().ClearTimer(RadarForcePuzzleTimerHandle);
 	LocalWorld->GetTimerManager().SetTimer(
@@ -984,6 +986,7 @@ void UNight1Scenario::SpawnJumpscareEnemy()
 
 	ActiveJumpscareEnemy = Enemy;
 	Enemy->OnDestroyed.AddDynamic(this, &UNight1Scenario::HandleActiveJumpscareEnemyDestroyed);
+	LocalPlayer->ShowMutedAudioEnemySpawnNotification();
 
 	LocalWorld->GetTimerManager().ClearTimer(JumpscareApproachTimerHandle);
 	LocalWorld->GetTimerManager().SetTimer(
@@ -1044,6 +1047,7 @@ void UNight1Scenario::BeginStalkerWarning()
 	WindowZone->SetWindowBarricadeActive(true);
 
 	PlayStalkerWarningAudio(SpawnPoint->GetActorLocation());
+	LocalPlayer->ShowMutedAudioEnemySpawnNotification();
 
 	LocalWorld->GetTimerManager().ClearTimer(StalkerWarningTimerHandle);
 	LocalWorld->GetTimerManager().SetTimer(
@@ -1179,7 +1183,7 @@ void UNight1Scenario::PlayStalkerWarningAudio(const FVector& Location)
 
 	TSubclassOf<AStalkerEnemy> EnemyClass = LocalPlayer->GetStalkerEnemyClassForNight(GetScenarioNightNumber());
 	const AStalkerEnemy* EnemyCDO = EnemyClass ? Cast<AStalkerEnemy>(EnemyClass->GetDefaultObject()) : nullptr;
-	if (!EnemyCDO || !EnemyCDO->WarningSound)
+	if (!EnemyCDO || !EnemyCDO->WarningSound || PocAudioUtils::IsMasterVolumeMuted())
 	{
 		return;
 	}
@@ -1189,7 +1193,7 @@ void UNight1Scenario::PlayStalkerWarningAudio(const FVector& Location)
 		EnemyCDO->WarningSound,
 		Location,
 		FRotator::ZeroRotator,
-		EnemyCDO->WarningSoundVolumeMultiplier,
+		PocAudioUtils::ScaleByMasterVolume(EnemyCDO->WarningSoundVolumeMultiplier),
 		EnemyCDO->WarningSoundPitchMultiplier,
 		0.0f,
 		EnemyCDO->WarningSoundAttenuationSettings

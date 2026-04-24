@@ -118,6 +118,15 @@ void UGameNotificationWidget::SetBottomCenterUsesBlackBackground(bool bUseBlackB
 	}
 }
 
+void UGameNotificationWidget::SetBottomCenterVerticalOffset(float InOffsetY)
+{
+	BottomCenterVerticalOffset = InOffsetY;
+	if (ActiveLayout == EGameNotificationLayout::BottomCenter || ActiveLayout == EGameNotificationLayout::BottomCenterLarge)
+	{
+		ApplyLayout(ActiveLayout);
+	}
+}
+
 void UGameNotificationWidget::ApplyLayout(EGameNotificationLayout Layout)
 {
 	if (!NotificationSlot || !BackgroundBorder) return;
@@ -133,7 +142,7 @@ void UGameNotificationWidget::ApplyLayout(EGameNotificationLayout Layout)
 			const FVector2D ViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
 			const float WrapWidth = FMath::Clamp(ViewportSize.X * 0.72f, 420.f, 960.f);
 			const float PanelHeight = (ViewportSize.X < 1400.f || ViewportSize.Y < 900.f) ? 260.f : 220.f;
-			NotificationSlot->SetPosition(FVector2D(0.f, -150.f));
+			NotificationSlot->SetPosition(FVector2D(0.f, BottomCenterVerticalOffset));
 			NotificationSlot->SetSize(FVector2D(0.f, PanelHeight));
 			BackgroundBorder->SetPadding(FMargin(18.f, 12.f));
 			BackgroundBorder->SetBrush(FSlateColorBrush(

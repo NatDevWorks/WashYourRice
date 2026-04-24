@@ -5,6 +5,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "GameFramework/PlayerController.h"
 #include "poc/UI/UIResponsiveUtils.h"
+#include "poc/Notification/GameNotificationWidget.h"
 
 ALoadingGameMode::ALoadingGameMode()
 {
@@ -64,6 +65,17 @@ void ALoadingGameMode::BeginPlay()
 			LoadingWidgetInstance->AddToViewport(9999);
 			PocUIResponsive::ApplyUniformRootScale(LoadingWidgetInstance, FVector2D(1920.f, 1080.f), 0.60f, 1.0f);
 			PocUIResponsive::ApplyTextWrappingToTree(LoadingWidgetInstance, 0.42f, 220.f, 720.f, 18);
+
+			LoadingAudioNoteInstance = CreateWidget<UGameNotificationWidget>(GetWorld(), UGameNotificationWidget::StaticClass());
+			if (LoadingAudioNoteInstance)
+			{
+				LoadingAudioNoteInstance->AddToViewport(10000);
+				LoadingAudioNoteInstance->SetBottomCenterUsesBlackBackground(true);
+				LoadingAudioNoteInstance->SetBottomCenterVerticalOffset(-59.f);
+				LoadingAudioNoteInstance->ShowCenteredNormal(
+					FText::FromString(TEXT("Playing with audio is recommended because enemy spawn cues and puzzle noises are important.")),
+					0.f);
+			}
 			UE_LOG(LogTemp, Log, TEXT("[LoadingGameMode] Loading widget added to viewport."));
 		}
 		else

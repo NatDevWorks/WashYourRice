@@ -7,6 +7,7 @@
 #include "GameFramework/Character.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundBase.h"
+#include "poc/Audio/PocAudioUtils.h"
 #include "TimerManager.h"
 
 namespace
@@ -58,7 +59,7 @@ void ARadarEnemy::BeginPlay()
 
 void ARadarEnemy::PlaySpawnAudio()
 {
-	if (!SpawnSound)
+	if (!SpawnSound || PocAudioUtils::IsMasterVolumeMuted())
 	{
 		return;
 	}
@@ -68,7 +69,7 @@ void ARadarEnemy::PlaySpawnAudio()
 		SpawnSound,
 		GetActorLocation(),
 		GetActorRotation(),
-		SpawnSoundVolumeMultiplier,
+		PocAudioUtils::ScaleByMasterVolume(SpawnSoundVolumeMultiplier),
 		SpawnSoundPitchMultiplier,
 		0.0f,
 		SpawnSoundAttenuationSettings

@@ -63,6 +63,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Notification")
 	void SetBottomCenterUsesBlackBackground(bool bUseBlackBackground);
 
+	UFUNCTION(BlueprintCallable, Category = "Notification")
+	void SetBottomCenterVerticalOffset(float InOffsetY);
+
 	void TextBuffer();
 
 protected:
@@ -96,6 +99,7 @@ private:
 	TArray<FPendingNotification> NotificationQueue;
 	bool bIsCurrentlyShowing = false;
 	bool bBottomCenterUsesBlackBackground = false;
+	float BottomCenterVerticalOffset = -150.0f;
 	EGameNotificationLayout ActiveLayout = EGameNotificationLayout::BottomCenter;
 
 	void ShowImmediate(const FText& InText, float DisplayDuration, EGameNotificationLayout Layout);

@@ -18,6 +18,7 @@
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
 #include "poc/UI/UIResponsiveUtils.h"
+#include "poc/Audio/PocAudioUtils.h"
 #include "TitleGameMode.h"
 
 namespace
@@ -137,12 +138,12 @@ void UTitleWidget::NativeConstruct()
 		Btn_Tutorial->OnClicked.AddDynamic(this, &UTitleWidget::OnTutorialClicked);
 	}
 
-	if (BtnClickSound)
+	if (BtnClickSound && !PocAudioUtils::IsMasterVolumeMuted())
 	{
 		UE_LOG(LogTemp, Warning, TEXT("TEST: Playing button sound on construct"));
-		UGameplayStatics::PlaySound2D(GetWorld(), BtnClickSound);
+		UGameplayStatics::PlaySound2D(GetWorld(), BtnClickSound, PocAudioUtils::ScaleByMasterVolume(1.0f));
 	}
-	else
+	else if (!BtnClickSound)
 	{
 		UE_LOG(LogTemp, Error, TEXT("TEST: BtnClickSound is NULL"));
 	}
@@ -150,12 +151,12 @@ void UTitleWidget::NativeConstruct()
 	EnsureNoticeUI();
 	PocUIResponsive::ApplyResponsiveWidget(this, FVector2D(1920.f, 1080.f), 0.35f, 1.0f, 0.42f, 220.f, 720.f, 18, true);
 
-	if (MenuMusicSound)
+	if (MenuMusicSound && !PocAudioUtils::IsMasterVolumeMuted())
 	{
 		MenuMusicComponent = UGameplayStatics::SpawnSound2D(
 			this,
 			MenuMusicSound,
-			1.0f,
+			PocAudioUtils::ScaleByMasterVolume(1.0f),
 			1.0f,
 			0.0f,
 			nullptr,
@@ -515,9 +516,9 @@ void UTitleWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 void UTitleWidget::PlayBtnClick()
 {
-	if (BtnClickSound)
+	if (BtnClickSound && !PocAudioUtils::IsMasterVolumeMuted())
 	{
-		UGameplayStatics::PlaySound2D(this, BtnClickSound);
+		UGameplayStatics::PlaySound2D(this, BtnClickSound, PocAudioUtils::ScaleByMasterVolume(1.0f));
 	}
 }
 

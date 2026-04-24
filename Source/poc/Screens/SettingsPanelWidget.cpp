@@ -465,14 +465,24 @@ void USettingsPanelWidget::ApplyBrightnessSetting(float Value)
 void USettingsPanelWidget::ApplyVolumeSetting(float Value)
 {
 	const float ClampedValue = FMath::Clamp(Value, 0.0f, 1.0f);
-	const float AppliedVolume = (ClampedValue <= 0.0f) ? 0.001f : ClampedValue;
+	const float AppliedVolume = ClampedValue;
+
+	if (!MasterSoundMix)
+	{
+		MasterSoundMix = NewObject<USoundMix>(this, TEXT("RuntimeMasterVolumeSoundMix"));
+	}
+
+	if (!MasterSoundClass)
+	{
+		MasterSoundClass = LoadObject<USoundClass>(nullptr, TEXT("/Engine/EngineSounds/Master.Master"));
+	}
 
 	if (!MasterSoundMix || !MasterSoundClass)
 	{
 		UE_LOG(
 			LogTemp,
 			Warning,
-			TEXT("[SettingsPanelWidget] MasterSoundMix or MasterSoundClass is missing.")
+			TEXT("[SettingsPanelWidget] MasterSoundMix or MasterSoundClass is missing; C++ sounds will still read the saved volume directly.")
 		);
 		return;
 	}
