@@ -281,6 +281,7 @@ public:
     /** Open the pause menu. */
     void OpenPauseMenu();
     /** Closes the pause menu. */
+    UFUNCTION()
     void ClosePauseMenu();
     // Toggles the visibility of the pause menu */
     void TogglePauseMenu();

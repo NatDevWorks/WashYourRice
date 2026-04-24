@@ -4263,7 +4263,31 @@ void UComputerWidget::EnterMazeMode()
 		CodeScroll->AddChild(MazeRenderText);
 	}
 
-	MazeGame.Reset();
+	float RemapIntervalSeconds = 5.f;
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UNightFlowSubsystem* Flow = GI->GetSubsystem<UNightFlowSubsystem>())
+		{
+			switch (Flow->GetActiveDifficulty())
+			{
+			case EGameDifficulty::Easy:
+				RemapIntervalSeconds = 10.f;
+				break;
+
+			case EGameDifficulty::Normal:
+				RemapIntervalSeconds = 7.5f;
+				break;
+
+			case EGameDifficulty::Hard:
+			default:
+				RemapIntervalSeconds = 5.f;
+				break;
+			}
+		}
+	}
+
+	MazeGame.Reset(RemapIntervalSeconds);
 	UpdateMazeRender();
 	UpdateResponsiveLayout(true);
 

@@ -17,7 +17,7 @@ public:
 
 	FMazeGame();
 
-	void Reset();
+	void Reset(float InRemapIntervalSeconds = 5.f);
 	void Tick(float DeltaSeconds);
 	bool HandleKey(const FKey& Key);
 	void ForceComplete();

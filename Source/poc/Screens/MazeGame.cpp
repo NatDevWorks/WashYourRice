@@ -5,8 +5,10 @@ FMazeGame::FMazeGame()
     Reset();
 }
 
-void FMazeGame::Reset()
+void FMazeGame::Reset(float InRemapIntervalSeconds)
 {
+    RemapIntervalSeconds = FMath::Max(1.f, InRemapIntervalSeconds);
+
     MazeRows = {
         TEXT("###############"),
         TEXT("#S....#.......#"),
