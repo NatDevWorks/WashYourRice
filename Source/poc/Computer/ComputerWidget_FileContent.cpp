@@ -75,7 +75,7 @@ void UComputerWidget::BuildNight2MusicMemory(UVerticalBox* CodeVBox, bool bCompl
     Night2MusicMemoryBypassInput = nullptr;
 
     UTextBlock* Intro = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-    Intro->SetText(FText::FromString(TEXT("A corrupted melody keeps repeating. Listen to the six notes, watch the highlighted pad, then replay the pattern.")));
+    Intro->SetText(FText::FromString(TEXT("A corrupted melody keeps repeating. Listen to the six notes, watch the large yellow pad flashes, then replay the pattern.")));
     Intro->SetAutoWrapText(true);
     {
         FSlateFontInfo IntroFont = Intro->GetFont();
