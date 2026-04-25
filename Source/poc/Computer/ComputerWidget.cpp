@@ -59,9 +59,22 @@ const float Night2TrapHallwayHazardPhases[Night2TrapHallwayHazardCount] = { 0.00
 constexpr int32 Night2RedLightTrackCells = 30;
 constexpr float Night2RedLightGoalProgress = 33.0f;
 constexpr float Night2RedLightMoveSpeed = 8.25f;
-constexpr float Night2RedLightGreenDuration = 1.35f;
-constexpr float Night2RedLightRedDuration = 1.10f;
-constexpr float Night2RedLightCycleDuration = Night2RedLightGreenDuration + Night2RedLightRedDuration;
+constexpr float Night2RedLightGreenPhaseMinSeconds = 0.75f;
+constexpr float Night2RedLightGreenPhaseMaxSeconds = 4.0f;
+constexpr float Night2RedLightRedPhaseMinSeconds = 1.0f;
+constexpr float Night2RedLightRedPhaseMaxSeconds = 4.0f;
+
+/** Skews green length toward the 0.75–1s band while still allowing the full 0.5–3s range. */
+float RandomNight2RedLightGreenPhaseDurationSeconds()
+{
+	constexpr float ShortGreenEnd = 1.0f;
+	constexpr float ShortGreenWeight = 0.62f;
+	if (FMath::FRand() < ShortGreenWeight)
+	{
+		return FMath::RandRange(Night2RedLightGreenPhaseMinSeconds, ShortGreenEnd);
+	}
+	return FMath::RandRange(ShortGreenEnd, Night2RedLightGreenPhaseMaxSeconds);
+}
 constexpr int32 Night2WordleMaxAttempts = 6;
 constexpr int32 Night2WordleMaxWordLength = 5;
 constexpr int32 Night2WordleWordCount = 4;
@@ -2226,7 +2239,6 @@ void UComputerWidget::RefreshNight2MusicMemoryText()
 {
 	static const TCHAR* NoteNames[9] = { TEXT("C"), TEXT("D"), TEXT("E"), TEXT("F"), TEXT("G"), TEXT("A"), TEXT("B"), TEXT("C5"), TEXT("D5") };
 	const bool bCompleted = (static_cast<int32>(CurrentFile) < CurrentProgress);
-	const bool bCanInteract = (!bCompleted && static_cast<int32>(CurrentFile) == CurrentProgress && !bNight2MusicMemoryIsPlaying);
 
 	if (Night2MusicMemoryStatusText)
 	{
@@ -2237,7 +2249,7 @@ void UComputerWidget::RefreshNight2MusicMemoryText()
 		}
 		else if (bNight2MusicMemoryIsPlaying)
 		{
-			Night2MusicMemoryStatusText->SetText(FText::FromString(TEXT("Listen carefully...")));
+			Night2MusicMemoryStatusText->SetText(FText::FromString(TEXT("Watch the flashing yellow pad...")));
 			Night2MusicMemoryStatusText->SetColorAndOpacity(FLinearColor(0.95f, 0.35f, 0.10f, 1.0f));
 		}
 		else
@@ -2266,11 +2278,14 @@ void UComputerWidget::RefreshNight2MusicMemoryText()
 		Night2MusicMemoryInputText->SetText(FText::FromString(InputLine));
 	}
 
+	// Keep the pads enabled while the melody plays so Unreal does not apply the dimmed
+	// disabled-button style over the accessibility flash. Clicks during playback are
+	// still ignored by HandleNight2MusicMemoryButtonPressed.
 	for (UButton* Button : Night2MusicMemoryButtons)
 	{
 		if (Button)
 		{
-			Button->SetIsEnabled(bCanInteract);
+			Button->SetIsEnabled(!bCompleted);
 		}
 	}
 
@@ -2294,21 +2309,35 @@ void UComputerWidget::RefreshNight2MusicMemoryText()
 
 void UComputerWidget::UpdateNight2MusicMemoryButtonVisuals()
 {
+	static const TCHAR* NoteNames[9] = { TEXT("C"), TEXT("D"), TEXT("E"), TEXT("F"), TEXT("G"), TEXT("A"), TEXT("B"), TEXT("C5"), TEXT("D5") };
+
 	for (int32 Index = 0; Index < Night2MusicMemoryButtons.Num(); ++Index)
 	{
+		const bool bHighlighted = (Index == Night2MusicMemoryHighlightedIndex);
+		const FLinearColor BaseColor = Night2MusicMemoryButtonBaseColors.IsValidIndex(Index)
+			? Night2MusicMemoryButtonBaseColors[Index]
+			: FLinearColor(0.75f, 0.82f, 0.95f, 1.f);
+
 		if (UButton* Button = Night2MusicMemoryButtons[Index])
 		{
-			const bool bHighlighted = (Index == Night2MusicMemoryHighlightedIndex);
-			const FLinearColor BaseColor = Night2MusicMemoryButtonBaseColors.IsValidIndex(Index)
-				? Night2MusicMemoryButtonBaseColors[Index]
-				: FLinearColor(0.75f, 0.82f, 0.95f, 1.f);
-			Button->SetBackgroundColor(bHighlighted ? FLinearColor::White : BaseColor);
+			// High-contrast flash for players who cannot hear the melody.
+			// Dim non-active pads during playback so the active note stands out.
+			Button->SetBackgroundColor(bHighlighted ? FLinearColor(1.0f, 0.92f, 0.05f, 1.f) : BaseColor);
+			Button->SetRenderOpacity((Night2MusicMemoryHighlightedIndex != INDEX_NONE && !bHighlighted) ? 0.52f : 1.0f);
 		}
 
 		if (Night2MusicMemoryButtonTexts.IsValidIndex(Index) && Night2MusicMemoryButtonTexts[Index])
 		{
-			Night2MusicMemoryButtonTexts[Index]->SetColorAndOpacity((Index == Night2MusicMemoryHighlightedIndex)
-				? FLinearColor(0.05f, 0.05f, 0.05f, 1.f)
+			UTextBlock* Label = Night2MusicMemoryButtonTexts[Index];
+			const FString NoteLabel = (Index >= 0 && Index < 9) ? FString(NoteNames[Index]) : FString(TEXT("?"));
+			Label->SetText(FText::FromString(bHighlighted ? FString::Printf(TEXT(">> %s <<"), *NoteLabel) : NoteLabel));
+
+			FSlateFontInfo LabelFont = Label->GetFont();
+			LabelFont.Size = bHighlighted ? 34 : 24;
+			Label->SetFont(LabelFont);
+
+			Label->SetColorAndOpacity(bHighlighted
+				? FLinearColor(0.02f, 0.02f, 0.02f, 1.f)
 				: FLinearColor(0.f, 0.f, 0.f, 1.f));
 		}
 	}
@@ -2360,7 +2389,13 @@ void UComputerWidget::HighlightNight2MusicMemoryButton(int32 ButtonIndex, float 
 void UComputerWidget::PlayNight2MusicMemoryButtonSound(int32 ButtonIndex)
 {
 	const int32 SafeIndex = FMath::Clamp(ButtonIndex, 0, 8);
-	HighlightNight2MusicMemoryButton(SafeIndex, 0.30f);
+	HighlightNight2MusicMemoryButton(SafeIndex, 0.55f);
+
+	if (Night2MusicMemoryStatusText && bNight2MusicMemoryIsPlaying)
+	{
+		const int32 VisibleStep = FMath::Clamp(Night2MusicMemoryPlaybackIndex + 1, 1, Night2MusicMemorySequence.Num());
+		Night2MusicMemoryStatusText->SetText(FText::FromString(FString::Printf(TEXT("Watch the flashing yellow pad... %d / %d"), VisibleStep, Night2MusicMemorySequence.Num())));
+	}
 
 	if (Night2MusicMemorySounds.Num() <= SafeIndex || !Night2MusicMemorySounds[SafeIndex])
 	{
@@ -3697,8 +3732,7 @@ void UComputerWidget::TickNight2TrapHallway(float InDeltaTime)
 
 bool UComputerWidget::IsNight2RedLightCurrentlyRed() const
 {
-	const float LocalTime = FMath::Fmod(FMath::Max(0.0f, Night2RedLightElapsed), Night2RedLightCycleDuration);
-	return LocalTime >= Night2RedLightGreenDuration;
+	return bNight2RedLightPhaseIsRed;
 }
 
 void UComputerWidget::EnsureNight2RedLightStateInitialized()
@@ -3734,16 +3768,22 @@ void UComputerWidget::ResetNight2RedLightState(bool bResetElapsedTime)
 	{
 		Night2RedLightElapsed = 0.0f;
 		Night2RedLightStrikes = 0;
+		Night2RedLightPhaseElapsed = 0.0f;
+		bNight2RedLightPhaseIsRed = false;
+		Night2RedLightPhaseDuration = RandomNight2RedLightGreenPhaseDurationSeconds();
 	}
 }
 
 FString UComputerWidget::SerializeNight2RedLightState() const
 {
-	return FString::Printf(TEXT("%.3f|%.3f|%d|%d"),
+	return FString::Printf(TEXT("%.3f|%.3f|%d|%d|%.3f|%d|%.3f"),
 		Night2RedLightProgress,
 		Night2RedLightElapsed,
 		bNight2RedLightIsMoving ? 1 : 0,
-		Night2RedLightStrikes);
+		Night2RedLightStrikes,
+		Night2RedLightPhaseElapsed,
+		bNight2RedLightPhaseIsRed ? 1 : 0,
+		Night2RedLightPhaseDuration);
 }
 
 void UComputerWidget::DeserializeNight2RedLightState(const FString& InText)
@@ -3756,6 +3796,20 @@ void UComputerWidget::DeserializeNight2RedLightState(const FString& InText)
 		Night2RedLightElapsed = FCString::Atof(*Parts[1]);
 		bNight2RedLightIsMoving = FCString::Atoi(*Parts[2]) != 0;
 		Night2RedLightStrikes = FCString::Atoi(*Parts[3]);
+		if (Parts.Num() >= 7)
+		{
+			Night2RedLightPhaseElapsed = FMath::Max(0.0f, FCString::Atof(*Parts[4]));
+			bNight2RedLightPhaseIsRed = FCString::Atoi(*Parts[5]) != 0;
+			const float PhaseMin = bNight2RedLightPhaseIsRed ? Night2RedLightRedPhaseMinSeconds : Night2RedLightGreenPhaseMinSeconds;
+			const float PhaseMax = bNight2RedLightPhaseIsRed ? Night2RedLightRedPhaseMaxSeconds : Night2RedLightGreenPhaseMaxSeconds;
+			Night2RedLightPhaseDuration = FMath::Clamp(FCString::Atof(*Parts[6]), PhaseMin, PhaseMax);
+		}
+		else
+		{
+			Night2RedLightPhaseElapsed = 0.0f;
+			bNight2RedLightPhaseIsRed = false;
+			Night2RedLightPhaseDuration = RandomNight2RedLightGreenPhaseDurationSeconds();
+		}
 	}
 }
 
@@ -3851,6 +3905,15 @@ void UComputerWidget::TickNight2RedLight(float InDeltaTime)
 	}
 
 	Night2RedLightElapsed += InDeltaTime;
+	Night2RedLightPhaseElapsed += InDeltaTime;
+	while (Night2RedLightPhaseElapsed >= Night2RedLightPhaseDuration)
+	{
+		Night2RedLightPhaseElapsed -= Night2RedLightPhaseDuration;
+		bNight2RedLightPhaseIsRed = !bNight2RedLightPhaseIsRed;
+		Night2RedLightPhaseDuration = bNight2RedLightPhaseIsRed
+			? FMath::RandRange(Night2RedLightRedPhaseMinSeconds, Night2RedLightRedPhaseMaxSeconds)
+			: RandomNight2RedLightGreenPhaseDurationSeconds();
+	}
 
 	if (bNight2RedLightIsMoving && IsNight2RedLightCurrentlyRed())
 	{

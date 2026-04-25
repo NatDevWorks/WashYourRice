@@ -407,9 +407,12 @@ private:
 	UPROPERTY() UEditableTextBox* Night2RedLightBypassInput = nullptr;
 	float Night2RedLightProgress = 0.0f;
 	float Night2RedLightElapsed = 0.0f;
+	float Night2RedLightPhaseElapsed = 0.0f;
+	float Night2RedLightPhaseDuration = 2.5f;
 	int32 Night2RedLightStrikes = 0;
 	bool bNight2RedLightInitialized = false;
 	bool bNight2RedLightIsMoving = false;
+	bool bNight2RedLightPhaseIsRed = false;
 
 	UPROPERTY() UTextBlock* Night2WordleStatusText = nullptr;
 	UPROPERTY() UUniformGridPanel* Night2WordleGrid = nullptr;
