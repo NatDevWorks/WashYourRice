@@ -32,6 +32,7 @@
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Engine/Texture2D.h"
 #include "Sound/SoundBase.h"
+#include "poc/Audio/PocAudioUtils.h"
 #include "Components/AudioComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Styling/SlateBrush.h"
@@ -2366,7 +2367,10 @@ void UComputerWidget::PlayNight2MusicMemoryButtonSound(int32 ButtonIndex)
 		return;
 	}
 
-	UGameplayStatics::SpawnSound2D(this, Night2MusicMemorySounds[SafeIndex]);
+	if (!PocAudioUtils::IsMasterVolumeMuted())
+	{
+		UGameplayStatics::SpawnSound2D(this, Night2MusicMemorySounds[SafeIndex], PocAudioUtils::ScaleByMasterVolume(1.0f));
+	}
 }
 
 void UComputerWidget::StopNight2MusicMemoryPlayback()

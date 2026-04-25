@@ -4,6 +4,8 @@
 #include "GameFramework/GameModeBase.h"
 #include "LoadingGameMode.generated.h"
 
+class UGameNotificationWidget;
+
 
 UCLASS()
 class POC_API ALoadingGameMode : public AGameModeBase
@@ -22,4 +24,7 @@ protected:
 private:
 	UPROPERTY()
 	TObjectPtr<class UUserWidget> LoadingWidgetInstance;
+
+	UPROPERTY()
+	TObjectPtr<UGameNotificationWidget> LoadingAudioNoteInstance;
 };

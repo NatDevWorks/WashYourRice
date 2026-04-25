@@ -161,7 +161,7 @@ FText UTutorialSequence::GetCurrentObjectivePrompt() const
 	switch (CurrentStep)
 	{
 	case ETutorialStep::WaitingForWASD:
-		return FText::FromString(FString::Printf(TEXT("To look around use %s, %s, %s, and %s."), *ForwardKey, *LeftKey, *BackKey, *RightKey));
+		return FText::FromString(FString::Printf(TEXT("To look around use %s, %s, %s, and %s. Hold two look keys together to look diagonally."), *ForwardKey, *LeftKey, *BackKey, *RightKey));
 	case ETutorialStep::WaitingForClickToMove:
 		return FText::FromString(TEXT("To move around click on an interactable zone."));
 	case ETutorialStep::WaitingForInventoryOpen:

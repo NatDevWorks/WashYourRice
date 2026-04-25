@@ -334,6 +334,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
 	void ShowGameNotificationOnce(FName Id, const FText& Text);
 	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
+	void ShowMutedAudioEnemySpawnNotification();
+	UFUNCTION(BlueprintCallable, Category = "UI|Popups")
 	void ShowDialogue(const FText& Text, float DisplayDuration = 6.f, FLinearColor TextColor = FLinearColor::White);
 
 	UGameNotificationWidget* GetGameNotificationWidget() const { return GameNotificationInstance; }

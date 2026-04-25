@@ -6,6 +6,7 @@
 #include "HallucinationWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "poc/Audio/PocAudioUtils.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -340,7 +341,12 @@ void USanityComponent::PlayRandomAuditoryHallucination(const FHallucinationTier&
 		return;
 	}
 
-	const float Vol = FMath::Max(0.f, Entry.VolumeMultiplier);
+	if (PocAudioUtils::IsMasterVolumeMuted())
+	{
+		return;
+	}
+
+	const float Vol = PocAudioUtils::ScaleByMasterVolume(Entry.VolumeMultiplier);
 	const float Pitch = FMath::Clamp(Entry.PitchMultiplier, 0.25f, 4.0f);
 
 	if (Entry.bPlay2D)

@@ -7,6 +7,7 @@
 #include "poc/BryceCharacter.h"
 #include "poc/GameFlow/NightFlowSubsystem.h"
 #include "poc/UI/UIResponsiveUtils.h"
+#include "poc/Audio/PocAudioUtils.h"
 
 void UGameOverWidget::NativeConstruct()
 {
@@ -101,9 +102,9 @@ void UGameOverWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 void UGameOverWidget::PlayBtnClick()
 {
-	if (BtnClickSound)
+	if (BtnClickSound && !PocAudioUtils::IsMasterVolumeMuted())
 	{
-		UGameplayStatics::PlaySound2D(GetWorld(), BtnClickSound);
+		UGameplayStatics::PlaySound2D(GetWorld(), BtnClickSound, PocAudioUtils::ScaleByMasterVolume(1.0f));
 	}
 }
 
