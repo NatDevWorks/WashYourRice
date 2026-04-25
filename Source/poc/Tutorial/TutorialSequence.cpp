@@ -546,6 +546,8 @@ void UTutorialSequence::HandleInventoryClosed()
 	if (CurrentStep != ETutorialStep::WaitingForInventoryClose) return;
 
 	CurrentStep = ETutorialStep::TransitionToBinary;
+	HideGameNotification();
+	RefreshAllZoneTutorialDisplays();
 	if (!Owner) return;
 
 	Owner->ShowDialogue(
