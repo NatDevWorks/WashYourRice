@@ -59,9 +59,22 @@ const float Night2TrapHallwayHazardPhases[Night2TrapHallwayHazardCount] = { 0.00
 constexpr int32 Night2RedLightTrackCells = 30;
 constexpr float Night2RedLightGoalProgress = 33.0f;
 constexpr float Night2RedLightMoveSpeed = 8.25f;
-constexpr float Night2RedLightGreenDuration = 1.35f;
-constexpr float Night2RedLightRedDuration = 1.10f;
-constexpr float Night2RedLightCycleDuration = Night2RedLightGreenDuration + Night2RedLightRedDuration;
+constexpr float Night2RedLightGreenPhaseMinSeconds = 0.75f;
+constexpr float Night2RedLightGreenPhaseMaxSeconds = 4.0f;
+constexpr float Night2RedLightRedPhaseMinSeconds = 1.0f;
+constexpr float Night2RedLightRedPhaseMaxSeconds = 4.0f;
+
+/** Skews green length toward the 0.75–1s band while still allowing the full 0.5–3s range. */
+float RandomNight2RedLightGreenPhaseDurationSeconds()
+{
+	constexpr float ShortGreenEnd = 1.0f;
+	constexpr float ShortGreenWeight = 0.62f;
+	if (FMath::FRand() < ShortGreenWeight)
+	{
+		return FMath::RandRange(Night2RedLightGreenPhaseMinSeconds, ShortGreenEnd);
+	}
+	return FMath::RandRange(ShortGreenEnd, Night2RedLightGreenPhaseMaxSeconds);
+}
 constexpr int32 Night2WordleMaxAttempts = 6;
 constexpr int32 Night2WordleMaxWordLength = 5;
 constexpr int32 Night2WordleWordCount = 4;
@@ -3697,8 +3710,7 @@ void UComputerWidget::TickNight2TrapHallway(float InDeltaTime)
 
 bool UComputerWidget::IsNight2RedLightCurrentlyRed() const
 {
-	const float LocalTime = FMath::Fmod(FMath::Max(0.0f, Night2RedLightElapsed), Night2RedLightCycleDuration);
-	return LocalTime >= Night2RedLightGreenDuration;
+	return bNight2RedLightPhaseIsRed;
 }
 
 void UComputerWidget::EnsureNight2RedLightStateInitialized()
@@ -3734,16 +3746,22 @@ void UComputerWidget::ResetNight2RedLightState(bool bResetElapsedTime)
 	{
 		Night2RedLightElapsed = 0.0f;
 		Night2RedLightStrikes = 0;
+		Night2RedLightPhaseElapsed = 0.0f;
+		bNight2RedLightPhaseIsRed = false;
+		Night2RedLightPhaseDuration = RandomNight2RedLightGreenPhaseDurationSeconds();
 	}
 }
 
 FString UComputerWidget::SerializeNight2RedLightState() const
 {
-	return FString::Printf(TEXT("%.3f|%.3f|%d|%d"),
+	return FString::Printf(TEXT("%.3f|%.3f|%d|%d|%.3f|%d|%.3f"),
 		Night2RedLightProgress,
 		Night2RedLightElapsed,
 		bNight2RedLightIsMoving ? 1 : 0,
-		Night2RedLightStrikes);
+		Night2RedLightStrikes,
+		Night2RedLightPhaseElapsed,
+		bNight2RedLightPhaseIsRed ? 1 : 0,
+		Night2RedLightPhaseDuration);
 }
 
 void UComputerWidget::DeserializeNight2RedLightState(const FString& InText)
@@ -3756,6 +3774,20 @@ void UComputerWidget::DeserializeNight2RedLightState(const FString& InText)
 		Night2RedLightElapsed = FCString::Atof(*Parts[1]);
 		bNight2RedLightIsMoving = FCString::Atoi(*Parts[2]) != 0;
 		Night2RedLightStrikes = FCString::Atoi(*Parts[3]);
+		if (Parts.Num() >= 7)
+		{
+			Night2RedLightPhaseElapsed = FMath::Max(0.0f, FCString::Atof(*Parts[4]));
+			bNight2RedLightPhaseIsRed = FCString::Atoi(*Parts[5]) != 0;
+			const float PhaseMin = bNight2RedLightPhaseIsRed ? Night2RedLightRedPhaseMinSeconds : Night2RedLightGreenPhaseMinSeconds;
+			const float PhaseMax = bNight2RedLightPhaseIsRed ? Night2RedLightRedPhaseMaxSeconds : Night2RedLightGreenPhaseMaxSeconds;
+			Night2RedLightPhaseDuration = FMath::Clamp(FCString::Atof(*Parts[6]), PhaseMin, PhaseMax);
+		}
+		else
+		{
+			Night2RedLightPhaseElapsed = 0.0f;
+			bNight2RedLightPhaseIsRed = false;
+			Night2RedLightPhaseDuration = RandomNight2RedLightGreenPhaseDurationSeconds();
+		}
 	}
 }
 
@@ -3851,6 +3883,15 @@ void UComputerWidget::TickNight2RedLight(float InDeltaTime)
 	}
 
 	Night2RedLightElapsed += InDeltaTime;
+	Night2RedLightPhaseElapsed += InDeltaTime;
+	while (Night2RedLightPhaseElapsed >= Night2RedLightPhaseDuration)
+	{
+		Night2RedLightPhaseElapsed -= Night2RedLightPhaseDuration;
+		bNight2RedLightPhaseIsRed = !bNight2RedLightPhaseIsRed;
+		Night2RedLightPhaseDuration = bNight2RedLightPhaseIsRed
+			? FMath::RandRange(Night2RedLightRedPhaseMinSeconds, Night2RedLightRedPhaseMaxSeconds)
+			: RandomNight2RedLightGreenPhaseDurationSeconds();
+	}
 
 	if (bNight2RedLightIsMoving && IsNight2RedLightCurrentlyRed())
 	{
