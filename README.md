@@ -27,7 +27,7 @@ git lfs track "*.uasset" "*.umap" "*.wav" "*.png" "*.jpg" "*.tga" "*.psd" "*.upl
 git add .gitattributes
 ```
 - Access directory -> Right click the .uproject file -> Generate visual studio project files (this is fine even if you are not using visual studio) -> Open the .uproject file inside of Unreal Engine 5 to access the project, otherwise you can open the .uproject / .sln file inside of your IDE. For accessing the entire project's contents properly, it is recommended that you simply open the repository directory in your IDE rather than just the .sln or .uproject file.
-- Once the project is open in Unreal Engine 5, press Tab to open the assets drawer, select the Maps folder, and select "MainMap".
+- Once the project is open in Unreal Engine 5, press Tab to open the assets drawer, select the Maps folder, and select "TitleScreen".
 - After this level is loaded, simply press the green play button at the top.
 - Note: As development progresses, this section will change and some of these steps may change and will be updated accordingly.
 
@@ -45,6 +45,7 @@ git add .gitattributes
 - *Functional Testing*: Use UFunctionalTest actors for map specific tests under /Content/Tests/
 - For inspection using development builds, you can implement functions such as IMPLEMENT_SIMPLE_AUTOMATION_TEST or IMPLEMENT_COMPLEX_AUTOMATION_TEST to set up specific tests that aren't already present. There is also a plugin called "Functional Testing Plugin" that you can search in the plugin marketplace, which our team will also be using.
 ### General Guide
+- NOTE: To actually do these in UE5, do not download the binary release, download the packaged zip from the main repo and then access it in Rider. You will need UE5 installed to do these tests.
 - Unit Tests Location: Source/poc/Private/Tests/*Unit*.spec.cpp
 - Behavior Tests Location: Source/poc/Private/Tests/*Behavior*.spec.cpp
 - Inside of Unreal Engine and after opening the .uproject file, you will see tabs at the top. Click Tools -> Session Frontend -> Automation.
